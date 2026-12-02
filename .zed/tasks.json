@@ -30,6 +30,12 @@
 		"allow_concurrent_runs": false
 	},
 	{
+		"label": "Webapp: Build & Flash LittleFS",
+		"command": "cd webapp && bun run build && cd .. && rm -rf firmware/www && mkdir -p firmware/www && cp -r webapp/build/. firmware/www/ && export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x310000 build/storage.bin",
+		"use_new_terminal": false,
+		"allow_concurrent_runs": false
+	},
+	{
 		"label": "ESP-IDF: Build & Flash All",
 		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x0 build/bootloader/bootloader.bin && python3 scripts/flash_client.py 0x8000 build/partition_table/partition-table.bin && python3 scripts/flash_client.py 0x10000 && python3 scripts/flash_client.py 0x310000 build/storage.bin",
 		"use_new_terminal": false,
