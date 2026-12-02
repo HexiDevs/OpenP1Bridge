@@ -221,6 +221,10 @@
 			<p class="text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>
 		{/if}
 
+		<p class="text-[11px] leading-relaxed text-muted-foreground">
+			Wijzigingen worden pas toegepast nadat je de bridge herstart.
+		</p>
+
 		<button
 			type="button"
 			onclick={save}

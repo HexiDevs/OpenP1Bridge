@@ -1,6 +1,7 @@
 import type { IpMode, NodeHealth, P1Source } from '#lib/types.js';
 
 const STORAGE_KEY = 'openp1bridge-settings';
+const PENDING_KEY = 'openp1bridge-pending';
 
 export interface EditableSettings {
 	name: string;
@@ -42,6 +43,10 @@ class BridgeStore {
 	p1Source = $state<P1Source>('onboard');
 	p1Topic = $state('esphome/p1/sensor/power/state');
 
+	/** Nog niet toegepaste wijzigingen; worden pas actief na een herstart. */
+	pending = $state<Partial<EditableSettings>>({});
+	hasPendingChanges = $derived(Object.keys(this.pending).length > 0);
+
 	history = $state<number[]>([
 		-1120, -1380, -1650, -1490, -1910, -2140, -1780, -1620, -1950, -2080, -1740, -1840
 	]);
@@ -62,17 +67,38 @@ class BridgeStore {
 		} catch {
 			// Storage kan geblokkeerd zijn (bijv. privémodus).
 		}
-		if (!raw) return;
+		if (raw) {
+			try {
+				this.apply(JSON.parse(raw) as Partial<EditableSettings>);
+			} catch {
+				// Ongeldige opgeslagen waarden negeren.
+			}
+		}
 
+		let pendingRaw: string | null = null;
 		try {
-			this.apply(JSON.parse(raw) as Partial<EditableSettings>);
+			pendingRaw = localStorage.getItem(PENDING_KEY);
 		} catch {
-			// Ongeldige opgeslagen waarden negeren.
+			// Storage kan geblokkeerd zijn.
+		}
+		if (pendingRaw) {
+			try {
+				this.pending = JSON.parse(pendingRaw) as Partial<EditableSettings>;
+			} catch {
+				// Ongeldige wachtende waarden negeren.
+			}
 		}
 	}
 
 	update(patch: Partial<EditableSettings>): void {
-		this.apply(patch);
+		this.pending = { ...this.pending, ...patch };
+		this.persist();
+	}
+
+	/** Pas alle wachtende wijzigingen toe (na een herstart). */
+	restart(): void {
+		this.apply(this.pending);
+		this.pending = {};
 		this.persist();
 	}
 
@@ -117,6 +143,16 @@ class BridgeStore {
 
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+		} catch {
+			// Negeer opslagfouten.
+		}
+
+		try {
+			if (Object.keys(this.pending).length > 0) {
+				localStorage.setItem(PENDING_KEY, JSON.stringify(this.pending));
+			} else {
+				localStorage.removeItem(PENDING_KEY);
+			}
 		} catch {
 			// Negeer opslagfouten.
 		}

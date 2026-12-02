@@ -10,6 +10,10 @@
 
 	let actionFeedback = $state<string | null>(null);
 
+	const p1Source = $derived(bridge.pending.p1Source ?? bridge.p1Source);
+	const ipMode = $derived(bridge.pending.ipMode ?? bridge.ipMode);
+	const apMode = $derived(bridge.pending.apMode ?? bridge.apMode);
+
 	const bridgeToggle = {
 		label: 'Bridge actief',
 		description:
@@ -39,6 +43,14 @@
 			if (actionFeedback === message) actionFeedback = null;
 		}, 2200);
 	}
+
+	function restart() {
+		const hadPending = bridge.hasPendingChanges;
+		bridge.restart();
+		triggerAction(
+			hadPending ? 'Herstart uitgevoerd · wijzigingen toegepast' : 'Herstartopdracht verstuurd'
+		);
+	}
 </script>
 
 <svelte:head>
@@ -67,10 +79,18 @@
 
 		<button
 			type="button"
-			onclick={() => triggerAction('Herstartopdracht verstuurd')}
-			class="flex flex-col items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+			onclick={restart}
+			class={`flex flex-col items-center gap-2 text-xs transition-colors hover:text-foreground ${
+				bridge.hasPendingChanges ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
+			}`}
 		>
-			<span class="flex size-12 items-center justify-center rounded-full bg-muted text-foreground">
+			<span
+				class={`flex size-12 items-center justify-center rounded-full transition-colors ${
+					bridge.hasPendingChanges
+						? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+						: 'bg-muted text-foreground'
+				}`}
+			>
 				<RestartLinearIcon size={20} />
 			</span>
 			<span>Herstarten</span>
@@ -87,6 +107,23 @@
 			<span>OTA-update</span>
 		</button>
 	</div>
+
+	{#if bridge.hasPendingChanges}
+		<div
+			class="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+		>
+			<p class="text-xs font-medium text-amber-700 dark:text-amber-300">
+				Wijzigingen wachten op een herstart.
+			</p>
+			<button
+				type="button"
+				onclick={restart}
+				class="shrink-0 rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/30 dark:text-amber-300"
+			>
+				Nu herstarten
+			</button>
+		</div>
+	{/if}
 
 	{#if actionFeedback}
 		<p class="text-center text-xs font-medium text-emerald-600 dark:text-emerald-400">
@@ -106,7 +143,7 @@
 			value={settingValue('ip-mode')}
 			href="/instellingen/ip-mode"
 		/>
-		{#if bridge.ipMode === 'static'}
+		{#if ipMode === 'static'}
 			<SettingsLink
 				label="IP-adres"
 				value={settingValue('ip-address')}
@@ -143,7 +180,7 @@
 		<SettingsToggle
 			label={apToggle.label}
 			description={apToggle.description}
-			bind:checked={bridge.apMode}
+			checked={apMode}
 			onchange={(value) => bridge.update({ apMode: value })}
 		/>
 	</div>
@@ -154,7 +191,7 @@
 	<div class="pt-2">
 		<h2 class="pb-1 text-sm font-semibold text-foreground">P1-bron</h2>
 		<SettingsLink label="Bron" value={settingValue('p1-source')} href="/instellingen/p1-source" />
-		{#if bridge.p1Source === 'external'}
+		{#if p1Source === 'external'}
 			<SettingsLink
 				label="P1-topic"
 				value={settingValue('p1-topic')}
