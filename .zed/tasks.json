@@ -24,6 +24,18 @@
 		"allow_concurrent_runs": false
 	},
 	{
+		"label": "ESP-IDF: Flash LittleFS (Storage)",
+		"command": "cd firmware && python3 scripts/flash_client.py 0x310000 build/storage.bin",
+		"use_new_terminal": false,
+		"allow_concurrent_runs": false
+	},
+	{
+		"label": "ESP-IDF: Build & Flash All",
+		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x0 build/bootloader/bootloader.bin && python3 scripts/flash_client.py 0x8000 build/partition_table/partition-table.bin && python3 scripts/flash_client.py 0x10000 && python3 scripts/flash_client.py 0x310000 build/storage.bin",
+		"use_new_terminal": false,
+		"allow_concurrent_runs": false
+	},
+	{
 		"label": "ESP-IDF: Debug (GDB)",
 		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && APP=$(python3 -c \"import json; print(json.load(open('build/project_description.json'))['project_name'])\") && xtensa-esp32s3-elf-gdb -ex 'target remote 127.0.0.1:3333' -ex 'monitor reset halt' -ex 'maintenance flush register-cache' -ex 'thb app_main' -ex 'c' build/${APP}.elf",
 		"use_new_terminal": true,

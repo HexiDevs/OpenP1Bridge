@@ -1,8 +1,10 @@
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_err.h"
 #include "esp_event.h"
 #include "esp_http_server.h"
+#include "esp_littlefs.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
@@ -24,6 +26,9 @@
 #ifndef WIFI_PASS
 #define WIFI_PASS CONFIG_WIFI_PASSWORD
 #endif
+
+#define WWW_BASE_PATH "/www"
+#define HTTP_CHUNK_SIZE 1024
 
 #define LED_GPIO 48
 #define LED_COUNT 1
@@ -61,7 +66,8 @@ static void wifi_init_sta(void) {
 
   esp_netif_init();
   esp_event_loop_create_default();
-  esp_netif_create_default_wifi_sta();
+  esp_netif_t *sta_netif = esp_netif_create_default_wifi_sta();
+  esp_netif_set_hostname(sta_netif, "openp1bridge");
 
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
   esp_wifi_init(&cfg);
@@ -91,12 +97,111 @@ static void mdns_start(void) {
   mdns_init();
   mdns_hostname_set("openp1bridge");
   mdns_instance_name_set("OpenP1Bridge");
-  mdns_service_add(NULL, "_openp1", "_tcp", 80, NULL, 0);
+
+  mdns_txt_item_t http_txt[] = {
+      {"path", "/"},
+  };
+  mdns_service_add("OpenP1Bridge Web", "_http", "_tcp", 80, http_txt,
+                   sizeof(http_txt) / sizeof(http_txt[0]));
+
+  ESP_LOGI(TAG, "mDNS started: http://openp1bridge.local");
+}
+
+static void littlefs_init(void) {
+  esp_vfs_littlefs_conf_t conf = {
+      .base_path = WWW_BASE_PATH,
+      .partition_label = "storage",
+      .format_if_mount_failed = false,
+      .dont_mount = false,
+  };
+
+  esp_err_t ret = esp_vfs_littlefs_register(&conf);
+  if (ret != ESP_OK) {
+    ESP_LOGE(TAG, "Failed to mount LittleFS (%s)", esp_err_to_name(ret));
+    return;
+  }
+
+  size_t total = 0, used = 0;
+  if (esp_littlefs_info("storage", &total, &used) == ESP_OK) {
+    ESP_LOGI(TAG, "LittleFS mounted: %u/%u bytes used", (unsigned)used,
+             (unsigned)total);
+  }
+}
+
+static const char *get_content_type(const char *path) {
+  const char *ext = strrchr(path, '.');
+  if (!ext) {
+    return "application/octet-stream";
+  }
+  if (strcmp(ext, ".html") == 0)
+    return "text/html";
+  if (strcmp(ext, ".css") == 0)
+    return "text/css";
+  if (strcmp(ext, ".js") == 0)
+    return "application/javascript";
+  if (strcmp(ext, ".json") == 0)
+    return "application/json";
+  if (strcmp(ext, ".svg") == 0)
+    return "image/svg+xml";
+  if (strcmp(ext, ".png") == 0)
+    return "image/png";
+  if (strcmp(ext, ".ico") == 0)
+    return "image/x-icon";
+  return "application/octet-stream";
 }
 
 static esp_err_t hello_get_handler(httpd_req_t *req) {
   const char *resp_str = (const char *)req->user_ctx;
   httpd_resp_send(req, resp_str, HTTPD_RESP_USE_STRLEN);
+  return ESP_OK;
+}
+
+static esp_err_t static_file_get_handler(httpd_req_t *req) {
+  char rel_path[128];
+  const char *uri = req->uri;
+  const char *query = strchr(uri, '?');
+  size_t uri_len = query ? (size_t)(query - uri) : strlen(uri);
+
+  if (uri_len == 0 || (uri_len == 1 && uri[0] == '/')) {
+    snprintf(rel_path, sizeof(rel_path), "/index.html");
+  } else {
+    if (uri_len >= sizeof(rel_path)) {
+      httpd_resp_send_err(req, HTTPD_414_URI_TOO_LONG, "URI too long");
+      return ESP_FAIL;
+    }
+    memcpy(rel_path, uri, uri_len);
+    rel_path[uri_len] = '\0';
+  }
+
+  if (strstr(rel_path, "..") != NULL) {
+    httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Forbidden");
+    return ESP_FAIL;
+  }
+
+  char filepath[sizeof(WWW_BASE_PATH) + sizeof(rel_path)];
+  snprintf(filepath, sizeof(filepath), "%s%s", WWW_BASE_PATH, rel_path);
+
+  FILE *f = fopen(filepath, "rb");
+  if (!f) {
+    ESP_LOGW(TAG, "File not found: %s", filepath);
+    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "File not found");
+    return ESP_FAIL;
+  }
+
+  httpd_resp_set_type(req, get_content_type(filepath));
+
+  char buf[HTTP_CHUNK_SIZE];
+  size_t read_bytes;
+  while ((read_bytes = fread(buf, 1, sizeof(buf), f)) > 0) {
+    if (httpd_resp_send_chunk(req, buf, read_bytes) != ESP_OK) {
+      fclose(f);
+      httpd_resp_sendstr_chunk(req, NULL);
+      return ESP_FAIL;
+    }
+  }
+
+  fclose(f);
+  httpd_resp_send_chunk(req, NULL, 0);
   return ESP_OK;
 }
 
@@ -107,14 +212,22 @@ static const httpd_uri_t hello_uri = {
     .user_ctx = "Hello World!",
 };
 
+static const httpd_uri_t static_uri = {
+    .uri = "/*",
+    .method = HTTP_GET,
+    .handler = static_file_get_handler,
+};
+
 static httpd_handle_t start_webserver(void) {
   httpd_handle_t server = NULL;
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.lru_purge_enable = true;
+  config.uri_match_fn = httpd_uri_match_wildcard;
 
   ESP_LOGI(TAG, "Starting HTTP server on port %d", config.server_port);
   if (httpd_start(&server, &config) == ESP_OK) {
     httpd_register_uri_handler(server, &hello_uri);
+    httpd_register_uri_handler(server, &static_uri);
     return server;
   }
 
@@ -147,6 +260,7 @@ static led_strip_handle_t configure_led(void) {
 void app_main(void) {
   ESP_LOGI(TAG, "OpenP1Bridge firmware started");
 
+  littlefs_init();
   wifi_init_sta();
   mdns_start();
   start_webserver();
