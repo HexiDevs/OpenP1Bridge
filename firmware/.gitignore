@@ -1,0 +1,21 @@
+# ESP-IDF build output
+build/
+
+# IDF Component Manager (keep dependencies.lock tracked)
+managed_components/
+
+# Kconfig / menuconfig backups
+sdkconfig.old
+# Uncomment below if you manage configuration via sdkconfig.defaults instead of tracking sdkconfig
+# sdkconfig
+
+# Clangd / language server cache
+.cache/
+.clangd/
+compile_commands.json
+
+# Python / pytest-embedded artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+pytest_embedded_log/

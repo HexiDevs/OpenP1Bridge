@@ -1,0 +1,15 @@
+{
+	"lsp": {
+		"clangd": {
+			"binary": {
+				"path": "/usr/local/bin/esp-clangd",
+				"arguments": [
+					"--compile-commands-dir=firmware/build",
+					"--query-driver=/root/.espressif/tools/xtensa-esp-elf/**/*-gcc",
+					"--header-insertion=never",
+					"--background-index"
+				]
+			}
+		}
+	}
+}
