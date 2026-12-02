@@ -9,9 +9,13 @@
 	import type { LayoutProps } from './$types';
 
 	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	let { children }: LayoutProps = $props();
 
 	const tabOrder = ['/', '/apparaten', '/instellingen'];
+
+	// Detailpagina's (bijv. /instellingen/naam) tonen geen bottomnavigatie.
+	const isDetail = $derived(/^\/instellingen\/[^/]+/.test(page.url.pathname));
 
 	function tabIndex(pathname: string): number {
 		const index = tabOrder.findIndex((href) =>
@@ -20,7 +24,12 @@
 		return index === -1 ? 0 : index;
 	}
 
+	function isDetailPath(pathname: string): boolean {
+		return /^\/instellingen\/[^/]+/.test(pathname);
+	}
+
 	onMount(() => {
+		bridge.init();
 		theme.init();
 		return bridge.retain();
 	});
@@ -31,8 +40,31 @@
 
 		const from = navigation.from?.url.pathname ?? '/';
 		const to = navigation.to?.url.pathname ?? '/';
-		const direction = tabIndex(to) >= tabIndex(from) ? 1 : -1;
-		document.documentElement.style.setProperty('--page-dir', String(direction));
+
+		// Alleen detailnavigatie gebruikt de drawer-overgang; tabs houden de standaard overgang.
+		const toDetail = isDetailPath(to);
+		const fromDetail = isDetailPath(from);
+		const isDrawer = toDetail || fromDetail;
+		const direction = isDrawer
+			? toDetail && !fromDetail
+				? 1
+				: -1
+			: tabIndex(to) >= tabIndex(from)
+				? 1
+				: -1;
+
+		const root = document.documentElement;
+		root.classList.toggle('drawer-transition', isDrawer);
+
+		if (isDrawer) {
+			// Drawer-gevoel: vooruit schuift de nieuwe pagina van rechts naar binnen,
+			// terug schuift de oude pagina naar rechts weg. De andere laag blijft stil.
+			const forward = direction > 0;
+			root.style.setProperty('--enter-from', forward ? '100%' : '0%');
+			root.style.setProperty('--exit-to', forward ? '0%' : '100%');
+			root.style.setProperty('--old-z', forward ? '0' : '2');
+			root.style.setProperty('--new-z', forward ? '2' : '0');
+		}
 
 		return new Promise<void>((resolve) => {
 			document.startViewTransition(async () => {
@@ -59,10 +91,12 @@
 	>
 		<Header />
 
-		<main class="page-view sCpace-y-4 flex-1 px-2 pt-3 pb-24">
+		<main class={`page-view sCpace-y-4 flex-1 px-2 pt-3 ${isDetail ? 'pb-8' : 'pb-24'}`}>
 			{@render children()}
 		</main>
 
-		<BottomNav />
+		{#if !isDetail}
+			<BottomNav />
+		{/if}
 	</div>
 </div>

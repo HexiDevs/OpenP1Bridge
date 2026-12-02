@@ -3,9 +3,10 @@
 		label: string;
 		description: string;
 		checked: boolean;
+		onchange?: (checked: boolean) => void;
 	}
 
-	let { label, description, checked = $bindable() }: Props = $props();
+	let { label, description, checked = $bindable(), onchange }: Props = $props();
 </script>
 
 <div class="flex items-start justify-between gap-4 py-2.5">
@@ -19,7 +20,10 @@
 		role="switch"
 		aria-checked={checked}
 		aria-label={label}
-		onclick={() => (checked = !checked)}
+		onclick={() => {
+			checked = !checked;
+			onchange?.(checked);
+		}}
 		class={`relative mt-0.5 inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 ${
 			checked
 				? 'border-emerald-500 bg-emerald-500'

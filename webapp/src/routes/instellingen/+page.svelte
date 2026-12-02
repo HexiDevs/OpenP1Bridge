@@ -2,11 +2,36 @@
 	import PowerLinearIcon from '@solar-icons/svelte/linear/power';
 	import RestartLinearIcon from '@solar-icons/svelte/linear/restart';
 	import UploadLinearIcon from '@solar-icons/svelte/linear/upload';
+	import SettingsLink from '#lib/components/SettingsLink.svelte';
 	import SettingsRow from '#lib/components/SettingsRow.svelte';
 	import SettingsToggle from '#lib/components/SettingsToggle.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
+	import { settingValue } from '#lib/settings.js';
 
 	let actionFeedback = $state<string | null>(null);
+
+	const bridgeToggle = {
+		label: 'Bridge actief',
+		description:
+			'Lees actuele P1-meterwaarden uit en stuur deze via SunSpec RS485 naar de SolarEdge omvormer.'
+	};
+	const watchdogToggle = {
+		label: 'P1 watchdog',
+		description:
+			'Zet teruglevering automatisch naar 0 W als er langer dan de ingestelde tijd geen geldig P1-telegram binnenkomt.'
+	};
+	const apToggle = {
+		label: 'Access point-modus',
+		description:
+			'Laat de bridge een eigen Wi-Fi-netwerk uitzenden om in te stellen, in plaats van te verbinden met een bestaand netwerk.'
+	};
+
+	function displayValue(id: string): string {
+		if (id === 'wifi-password') {
+			return bridge.wifiPassword ? '••••••••' : 'Niet ingesteld';
+		}
+		return settingValue(id);
+	}
 
 	function triggerAction(message: string) {
 		actionFeedback = message;
@@ -71,33 +96,96 @@
 
 	<hr class="border-border" />
 
-	<!-- Netwerk & apparaatgegevens -->
-	<div>
-		<SettingsRow label="Naam" value="OpenP1Bridge" />
-		<SettingsRow label="Hostnaam" value="openp1bridge.local" />
-		<SettingsRow
-			label="Wi-Fi"
-			value={bridge.wifiConnected ? `${bridge.wifiSsid} (${bridge.wifiRssi} dBm)` : 'Offline'}
+	<!-- Apparaat -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">Apparaat</h2>
+		<SettingsLink label="Naam" value={settingValue('name')} href="/instellingen/name" />
+		<SettingsLink label="Hostnaam" value={settingValue('hostname')} href="/instellingen/hostname" />
+		<SettingsLink
+			label="IP-configuratie"
+			value={settingValue('ip-mode')}
+			href="/instellingen/ip-mode"
 		/>
-		<SettingsRow label="IP-adres" value={bridge.ipAddress} />
+		{#if bridge.ipMode === 'static'}
+			<SettingsLink
+				label="IP-adres"
+				value={settingValue('ip-address')}
+				href="/instellingen/ip-address"
+			/>
+		{:else}
+			<SettingsRow label="IP-adres" value={`${bridge.ipAddress} · automatisch`} />
+		{/if}
 	</div>
 
 	<hr class="border-border" />
 
-	<!-- Apparaatfuncties met schakelaars -->
+	<!-- Wi-Fi -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">Wi-Fi</h2>
+		<SettingsRow
+			label="Status"
+			value={bridge.apMode
+				? 'Access point actief'
+				: bridge.wifiConnected
+					? `${bridge.wifiSsid} (${bridge.wifiRssi} dBm)`
+					: 'Offline'}
+		/>
+		<SettingsLink
+			label="Netwerk (SSID)"
+			value={settingValue('wifi-ssid')}
+			href="/instellingen/wifi-ssid"
+		/>
+		<SettingsLink
+			label="Wachtwoord"
+			value={displayValue('wifi-password')}
+			href="/instellingen/wifi-password"
+		/>
+		<SettingsToggle
+			label={apToggle.label}
+			description={apToggle.description}
+			bind:checked={bridge.apMode}
+			onchange={(value) => bridge.update({ apMode: value })}
+		/>
+	</div>
+
+	<hr class="border-border" />
+
+	<!-- P1-bron -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">P1-bron</h2>
+		<SettingsLink label="Bron" value={settingValue('p1-source')} href="/instellingen/p1-source" />
+		{#if bridge.p1Source === 'external'}
+			<SettingsLink
+				label="P1-topic"
+				value={settingValue('p1-topic')}
+				href="/instellingen/p1-topic"
+			/>
+		{/if}
+		<SettingsLink label="Baudrate" value={settingValue('baudrate')} href="/instellingen/baudrate" />
+	</div>
+
+	<hr class="border-border" />
+
+	<!-- Bridgefuncties met schakelaars -->
 	<div class="pt-2">
 		<h2 class="pb-1 text-sm font-semibold text-foreground">Bridgefuncties</h2>
 
 		<SettingsToggle
-			label="Bridge actief"
-			description="Lees actuele P1-meterwaarden uit en stuur deze via SunSpec RS485 naar de SolarEdge omvormer."
+			label={bridgeToggle.label}
+			description={bridgeToggle.description}
 			bind:checked={bridge.enabled}
 		/>
 
 		<SettingsToggle
-			label={`P1 watchdog (${bridge.watchdogSec}s)`}
-			description="Zet teruglevering automatisch naar 0 W als er langer dan 5 seconden geen geldig P1-telegram binnenkomt."
+			label={watchdogToggle.label}
+			description={watchdogToggle.description}
 			bind:checked={bridge.failSafeEnabled}
+		/>
+
+		<SettingsLink
+			label="Watchdog-tijd"
+			value={settingValue('watchdog')}
+			href="/instellingen/watchdog"
 		/>
 	</div>
 
@@ -106,7 +194,11 @@
 	<!-- MQTT -->
 	<div class="pt-2">
 		<h2 class="pb-1 text-sm font-semibold text-foreground">MQTT-koppeling</h2>
-		<SettingsRow label="Broker" value={bridge.mqttBroker} />
+		<SettingsLink
+			label="Broker"
+			value={settingValue('mqtt-broker')}
+			href="/instellingen/mqtt-broker"
+		/>
 		<SettingsRow label="Topics" value="p1bridge/activated · status · power" />
 	</div>
 
@@ -115,6 +207,16 @@
 	<!-- Technische informatie -->
 	<div class="space-y-1.5 py-2">
 		<h2 class="text-sm font-semibold text-foreground">Technische informatie</h2>
+		<SettingsLink
+			label="LED-helderheid"
+			value={settingValue('led-brightness')}
+			href="/instellingen/led-brightness"
+		/>
+		<SettingsLink
+			label="SunSpec ID"
+			value={settingValue('sunspec-id')}
+			href="/instellingen/sunspec-id"
+		/>
 		<div class="space-y-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
 			<p>Versie: v{bridge.version}</p>
 			<p>Chip: ESP32-S3 (4 MB Flash)</p>

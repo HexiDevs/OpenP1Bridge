@@ -129,3 +129,45 @@
 		@apply font-mono;
 	}
 }
+
+/* Paginaovergangen (View Transitions API) — alleen detailnavigatie gebruikt de drawer. */
+html.drawer-transition::view-transition-old(root),
+html.drawer-transition::view-transition-new(root) {
+	animation-duration: 300ms;
+	animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html.drawer-transition::view-transition-old(root) {
+	animation-name: drawer-out;
+	z-index: var(--old-z, 0);
+}
+
+html.drawer-transition::view-transition-new(root) {
+	animation-name: drawer-in;
+	z-index: var(--new-z, 2);
+}
+
+@keyframes drawer-in {
+	from {
+		transform: translateX(var(--enter-from, 100%));
+	}
+	to {
+		transform: translateX(0);
+	}
+}
+
+@keyframes drawer-out {
+	from {
+		transform: translateX(0);
+	}
+	to {
+		transform: translateX(var(--exit-to, 0%));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html.drawer-transition::view-transition-old(root),
+	html.drawer-transition::view-transition-new(root) {
+		animation: none;
+	}
+}

@@ -1,13 +1,26 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import AltArrowLeftLinearIcon from '@solar-icons/svelte/linear/alt-arrow-left';
 	import MoonLineDuotoneIcon from '@solar-icons/svelte/line-duotone/moon';
 	import PowerLineDuotoneIcon from '@solar-icons/svelte/line-duotone/power';
 	import Sun2LineDuotoneIcon from '@solar-icons/svelte/line-duotone/sun-2';
 	import { cn } from 'tailwind-variants';
+	import { settings } from '#lib/settings.js';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
 
+	const settingId = $derived.by(() => {
+		const path = page.url.pathname;
+		if (!path.startsWith('/instellingen/')) return null;
+		return path.split('/').filter(Boolean)[1] ?? null;
+	});
+
+	const setting = $derived(settingId ? settings[settingId] : undefined);
+	const isDetail = $derived(!!setting);
+
 	const title = $derived.by(() => {
+		if (setting) return setting.label;
 		const path = page.url.pathname;
 		if (path.startsWith('/apparaten')) return 'Apparaten';
 		if (path.startsWith('/instellingen')) return 'Instellingen';
@@ -16,6 +29,14 @@
 
 	// Op Instellingen staat de bridge-schakelaar al in de pagina zelf.
 	const showPowerButton = $derived(!page.url.pathname.startsWith('/instellingen'));
+
+	function goBack() {
+		if (typeof window !== 'undefined' && window.history.length > 1) {
+			window.history.back();
+		} else {
+			void goto('/instellingen');
+		}
+	}
 </script>
 
 <header
@@ -24,7 +45,20 @@
 		page.url.pathname == '/' ? 'pb-12' : 'pb-2'
 	)}
 >
-	<h1 class="font-display text-lg tracking-wide uppercase">{title}</h1>
+	<div class="flex min-w-0 items-center gap-1">
+		{#if isDetail}
+			<button
+				type="button"
+				onclick={goBack}
+				aria-label="Terug"
+				title="Terug"
+				class="-ml-2 flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70 active:bg-white/25"
+			>
+				<AltArrowLeftLinearIcon size={22} />
+			</button>
+		{/if}
+		<h1 class="truncate font-display text-lg tracking-wide uppercase">{title}</h1>
+	</div>
 
 	<div class="flex shrink-0 items-center gap-2">
 		{#if showPowerButton}

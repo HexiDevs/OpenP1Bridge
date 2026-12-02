@@ -1,11 +1,33 @@
-import type { NodeHealth } from '#lib/types.js';
+import type { IpMode, NodeHealth, P1Source } from '#lib/types.js';
+
+const STORAGE_KEY = 'openp1bridge-settings';
+
+export interface EditableSettings {
+	name: string;
+	hostname: string;
+	wifiSsid: string;
+	wifiPassword: string;
+	apMode: boolean;
+	ipMode: IpMode;
+	ipAddress: string;
+	mqttBroker: string;
+	watchdogSec: number;
+	ledBrightness: number;
+	sunspecId: number;
+	baudRate: number;
+	p1Source: P1Source;
+	p1Topic: string;
+}
 
 class BridgeStore {
 	enabled = $state(true);
 	failSafeEnabled = $state(true);
 	wifiConnected = $state(true);
 	wifiSsid = $state('ThuisNetwerk');
+	wifiPassword = $state('');
+	apMode = $state(false);
 	wifiRssi = $state(-58);
+	ipMode = $state<IpMode>('dhcp');
 	ipAddress = $state('192.168.1.42');
 	mqttConnected = $state(true);
 	mqttBroker = $state('192.168.1.10:1883');
@@ -14,6 +36,11 @@ class BridgeStore {
 	sunspecId = $state(2);
 	baudRate = $state(115200);
 	version = $state('1.0.0');
+
+	name = $state('OpenP1Bridge');
+	hostname = $state('openp1bridge.local');
+	p1Source = $state<P1Source>('onboard');
+	p1Topic = $state('esphome/p1/sensor/power/state');
 
 	history = $state<number[]>([
 		-1120, -1380, -1650, -1490, -1910, -2140, -1780, -1620, -1950, -2080, -1740, -1840
@@ -25,6 +52,75 @@ class BridgeStore {
 
 	health = $derived<NodeHealth>(this.enabled ? 'ok' : 'off');
 	latestPower = $derived(this.history[this.history.length - 1] ?? 0);
+
+	init(): void {
+		if (typeof window === 'undefined') return;
+
+		let raw: string | null = null;
+		try {
+			raw = localStorage.getItem(STORAGE_KEY);
+		} catch {
+			// Storage kan geblokkeerd zijn (bijv. privémodus).
+		}
+		if (!raw) return;
+
+		try {
+			this.apply(JSON.parse(raw) as Partial<EditableSettings>);
+		} catch {
+			// Ongeldige opgeslagen waarden negeren.
+		}
+	}
+
+	update(patch: Partial<EditableSettings>): void {
+		this.apply(patch);
+		this.persist();
+	}
+
+	private apply(patch: Partial<EditableSettings>): void {
+		if (typeof patch.name === 'string') this.name = patch.name;
+		if (typeof patch.hostname === 'string') this.hostname = patch.hostname;
+		if (typeof patch.wifiSsid === 'string') this.wifiSsid = patch.wifiSsid;
+		if (typeof patch.wifiPassword === 'string') this.wifiPassword = patch.wifiPassword;
+		if (typeof patch.apMode === 'boolean') this.apMode = patch.apMode;
+		if (patch.ipMode === 'dhcp' || patch.ipMode === 'static') this.ipMode = patch.ipMode;
+		if (typeof patch.ipAddress === 'string') this.ipAddress = patch.ipAddress;
+		if (typeof patch.mqttBroker === 'string') this.mqttBroker = patch.mqttBroker;
+		if (typeof patch.watchdogSec === 'number') this.watchdogSec = patch.watchdogSec;
+		if (typeof patch.ledBrightness === 'number') this.ledBrightness = patch.ledBrightness;
+		if (typeof patch.sunspecId === 'number') this.sunspecId = patch.sunspecId;
+		if (typeof patch.baudRate === 'number') this.baudRate = patch.baudRate;
+		if (patch.p1Source === 'onboard' || patch.p1Source === 'external') {
+			this.p1Source = patch.p1Source;
+		}
+		if (typeof patch.p1Topic === 'string') this.p1Topic = patch.p1Topic;
+	}
+
+	private persist(): void {
+		if (typeof window === 'undefined') return;
+
+		const snapshot: EditableSettings = {
+			name: this.name,
+			hostname: this.hostname,
+			wifiSsid: this.wifiSsid,
+			wifiPassword: this.wifiPassword,
+			apMode: this.apMode,
+			ipMode: this.ipMode,
+			ipAddress: this.ipAddress,
+			mqttBroker: this.mqttBroker,
+			watchdogSec: this.watchdogSec,
+			ledBrightness: this.ledBrightness,
+			sunspecId: this.sunspecId,
+			baudRate: this.baudRate,
+			p1Source: this.p1Source,
+			p1Topic: this.p1Topic
+		};
+
+		try {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+		} catch {
+			// Negeer opslagfouten.
+		}
+	}
 
 	toggle() {
 		this.enabled = !this.enabled;
