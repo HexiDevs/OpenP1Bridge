@@ -1,0 +1,21 @@
+{
+	"diagnostics": {
+		"inline": {
+			"enabled": true
+		}
+	},
+	"lsp": {
+		"clangd": {
+			"binary": {
+				"path": "/root/.espressif/tools/esp-clangd/esp-22.1.4_20260825/esp-clangd/bin/clangd",
+				"arguments": [
+					"--compile-commands-dir=firmware/build",
+					"--query-driver=/root/.espressif/tools/xtensa-esp-elf/**/*-gcc",
+					"--header-insertion=never",
+					"--background-index",
+					"--clang-tidy"
+				]
+			}
+		}
+	}
+}
