@@ -141,6 +141,8 @@ static const char *get_content_type(const char *path) {
     return "application/javascript";
   if (strcmp(ext, ".json") == 0)
     return "application/json";
+  if (strcmp(ext, ".webmanifest") == 0)
+    return "application/manifest+json";
   if (strcmp(ext, ".svg") == 0)
     return "image/svg+xml";
   if (strcmp(ext, ".png") == 0)
@@ -178,17 +180,38 @@ static esp_err_t static_file_get_handler(httpd_req_t *req) {
     return ESP_FAIL;
   }
 
-  char filepath[sizeof(WWW_BASE_PATH) + sizeof(rel_path)];
+  char filepath[sizeof(WWW_BASE_PATH) + sizeof(rel_path) + 8];
   snprintf(filepath, sizeof(filepath), "%s%s", WWW_BASE_PATH, rel_path);
 
   FILE *f = fopen(filepath, "rb");
+  if (!f && strchr(rel_path, '.') == NULL) {
+    snprintf(filepath, sizeof(filepath), "%s%s.html", WWW_BASE_PATH, rel_path);
+    f = fopen(filepath, "rb");
+  }
+  if (!f) {
+    snprintf(filepath, sizeof(filepath), "%s/200.html", WWW_BASE_PATH);
+    f = fopen(filepath, "rb");
+  }
   if (!f) {
     ESP_LOGW(TAG, "File not found: %s", filepath);
     httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "File not found");
     return ESP_FAIL;
   }
 
-  httpd_resp_set_type(req, get_content_type(filepath));
+  const char *content_type = get_content_type(filepath);
+  httpd_resp_set_type(req, content_type);
+
+  if (strncmp(filepath, WWW_BASE_PATH "/_app/immutable/",
+              strlen(WWW_BASE_PATH "/_app/immutable/")) == 0) {
+    httpd_resp_set_hdr(req, "Cache-Control",
+                       "public, max-age=31536000, immutable");
+  } else if (strcmp(content_type, "text/html") == 0 ||
+             strstr(filepath, "service-worker.js") != NULL ||
+             strstr(filepath, "manifest.webmanifest") != NULL) {
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  } else {
+    httpd_resp_set_hdr(req, "Cache-Control", "public, max-age=86400");
+  }
 
   char buf[HTTP_CHUNK_SIZE];
   size_t read_bytes;

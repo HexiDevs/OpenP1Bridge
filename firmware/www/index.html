@@ -1,37 +1,62 @@
 <!doctype html>
-<html lang="en">
+<html lang="nl">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="text-scale" content="scale" />
-		<link href="./_app/immutable/entry/start.ChJJO68B.js" rel="modulepreload">
+		<meta name="theme-color" content="#2d303f" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+		<meta name="apple-mobile-web-app-title" content="OpenP1Bridge" />
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<link rel="apple-touch-icon" href="/icon-192.png" />
+		<link href="./_app/immutable/entry/start.Cg1YTTBH.js" rel="modulepreload">
 		<link href="./_app/immutable/entry/payload.DSmR2FwN.js" rel="modulepreload">
 		<link href="./_app/immutable/chunks/DUTjbZNf.js" rel="modulepreload">
-		<link href="./_app/immutable/chunks/C_NKr8vP.js" rel="modulepreload">
-		<link href="./_app/immutable/chunks/CCNFXnbT.js" rel="modulepreload">
-		<link href="./_app/immutable/chunks/CpqTZ5dH.js" rel="modulepreload">
-		<link href="./_app/immutable/entry/app.B3noM9cc.js" rel="modulepreload">
-		<link href="./_app/immutable/nodes/0.BsoB33Vs.js" rel="modulepreload">
-		<link href="./_app/immutable/nodes/2.yAWSr89u.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/DRV9KdFK.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/B4gMCtt5.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/CmX6E9gY.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/mRIuJ6RC.js" rel="modulepreload">
+		<link href="./_app/immutable/entry/app.BM8cLAyT.js" rel="modulepreload">
+		<link href="./_app/immutable/nodes/0.CbcEHV_W.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/xnCKypxc.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/BU6xe6do.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/d7MH37_e.js" rel="modulepreload">
+		<link href="./_app/immutable/nodes/2.rpobNfFv.js" rel="modulepreload">
+		<link href="./_app/immutable/chunks/CZcSGW9a.js" rel="modulepreload">
 		
-		<link href="./_app/immutable/assets/0.Bybo1A1c.css" rel="stylesheet">
+		<link href="./_app/immutable/assets/0.BofV8pHE.css" rel="stylesheet">
+		<link href="./_app/immutable/assets/2.BWX4ihp1.css" rel="stylesheet">
 	</head>
 	<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">
 			<script>
 				{
-					__sveltekit_ndxftp = {
+					__sveltekit_148b4op = {
 						base: new URL(".", location).pathname.slice(0, -1),
-						version: "1796223558846"
+						version: "1796233981117"
 					};
 
 					const element = document.currentScript.parentElement;
 
-					import("./_app/immutable/entry/start.ChJJO68B.js").then(async (kit) => {
-						kit.init(__sveltekit_ndxftp);
-						const app = await import("./_app/immutable/entry/app.B3noM9cc.js");
+					import("./_app/immutable/entry/start.Cg1YTTBH.js").then(async (kit) => {
+						kit.init(__sveltekit_148b4op);
+						const app = await import("./_app/immutable/entry/app.BM8cLAyT.js");
 						kit.start(app, element);
 					});
+
+					if ('serviceWorker' in navigator) {
+						const script_url = './service-worker.js';
+						const policy = globalThis?.window?.trustedTypes?.createPolicy(
+							'sveltekit-trusted-url',
+							{ createScriptURL(url) { return url; } }
+						);
+						const sanitised = policy?.createScriptURL(script_url) ?? script_url;
+						addEventListener('load', function () {
+							navigator.serviceWorker.register(sanitised, { type: 'module' });
+						});
+					}
 				}
 			</script>
 		</div>

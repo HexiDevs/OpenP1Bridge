@@ -1,0 +1,63 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import MoonLineDuotoneIcon from '@solar-icons/svelte/line-duotone/moon';
+	import PowerLineDuotoneIcon from '@solar-icons/svelte/line-duotone/power';
+	import Sun2LineDuotoneIcon from '@solar-icons/svelte/line-duotone/sun-2';
+	import { cn } from 'tailwind-variants';
+	import { bridge } from '#lib/stores/bridge.svelte.js';
+	import { theme } from '#lib/stores/theme.svelte.js';
+
+	const title = $derived.by(() => {
+		const path = page.url.pathname;
+		if (path.startsWith('/apparaten')) return 'Apparaten';
+		if (path.startsWith('/instellingen')) return 'Instellingen';
+		return 'Status';
+	});
+
+	// Op Instellingen staat de bridge-schakelaar al in de pagina zelf.
+	const showPowerButton = $derived(!page.url.pathname.startsWith('/instellingen'));
+</script>
+
+<header
+	class={cn(
+		'flex items-center justify-between gap-3 bg-[#00bc7d] px-4 pt-5 text-white',
+		page.url.pathname == '/' ? 'pb-12' : 'pb-2'
+	)}
+>
+	<h1 class="font-display text-lg tracking-wide uppercase">{title}</h1>
+
+	<div class="flex shrink-0 items-center gap-2">
+		{#if showPowerButton}
+			<button
+				type="button"
+				onclick={() => bridge.toggle()}
+				aria-pressed={bridge.enabled}
+				aria-label={bridge.enabled ? 'Bridge uitschakelen' : 'Bridge inschakelen'}
+				title={bridge.enabled ? 'Bridge uitschakelen' : 'Bridge inschakelen'}
+				class={cn(
+					'flex size-9 shrink-0 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+					bridge.enabled
+						? 'bg-white text-emerald-600 shadow-xs hover:bg-white/90 active:bg-white/80'
+						: 'bg-white/15 text-white/70 hover:bg-white/25 active:bg-white/30'
+				)}
+			>
+				<PowerLineDuotoneIcon size={20} />
+			</button>
+		{/if}
+
+		<button
+			type="button"
+			onclick={() => theme.toggle()}
+			aria-pressed={theme.dark}
+			aria-label={theme.dark ? 'Schakel naar lichte modus' : 'Schakel naar donkere modus'}
+			title={theme.dark ? 'Lichte modus' : 'Donkere modus'}
+			class="-mr-1 flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-colors outline-none hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70 active:bg-white/30"
+		>
+			{#if theme.dark}
+				<Sun2LineDuotoneIcon size={20} />
+			{:else}
+				<MoonLineDuotoneIcon size={20} />
+			{/if}
+		</button>
+	</div>
+</header>
