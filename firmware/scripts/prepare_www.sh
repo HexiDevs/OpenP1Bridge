@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copy the precompressed webapp build into firmware/www.
 # Only the gzip versions are uploaded; the firmware serves them with
-# Content-Encoding: gzip (see open_asset() in main/main.c).
+# Content-Encoding: gzip (see open_asset() in main/http_server.c).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

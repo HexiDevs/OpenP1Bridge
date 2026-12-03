@@ -12,7 +12,22 @@ firmware/
 ├── main/
 │   ├── CMakeLists.txt
 │   ├── Kconfig.projbuild
-│   └── main.c
+│   ├── main.c                 # app_main: boot sequence only
+│   ├── app_config.h           # shared constants (name, version, paths)
+│   ├── wifi.{c,h}             # STA connect + retry, status getters
+│   ├── mdns_service.{c,h}     # mDNS advertisement
+│   ├── storage.{c,h}          # NVS + LittleFS (web assets)
+│   ├── led.{c,h}              # WS2812 rainbow task + brightness
+│   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
+│   ├── http_server.{c,h}      # static/gzip SPA server + /ws registration
+│   ├── websocket.{c,h}        # /ws endpoint, send + broadcast queue
+│   ├── jsonrpc.{c,h}          # JSON-RPC 2.0 builders/parser (cJSON)
+│   └── commands/
+│       ├── commands.{c,h}     # command_ctx_t + dispatch + method table
+│       ├── cmd_ping.c
+│       ├── cmd_status.c
+│       ├── cmd_settings.c
+│       └── cmd_restart.c
 ├── partitions.csv              # 4 MB layout (classic ESP32)
 ├── partitions_8mb.csv          # 8 MB layout (ESP32-S3)
 ├── sdkconfig.defaults          # shared defaults
@@ -98,3 +113,42 @@ endpoint, and `PORT` / `MONITOR_BAUD` for local monitoring.
 
 Build artifacts (such as `build/firmware.bin` and `build/firmware.elf`) are
 written to `firmware/build/`.
+
+## WebSocket / JSON-RPC API
+
+The HTTP server serves the Svelte web app and exposes a WebSocket endpoint at
+`ws://<host>/ws`. Messages are JSON-RPC 2.0 (built with cJSON; see
+`main/jsonrpc.c`).
+
+```jsonc
+// request
+{"jsonrpc":"2.0","id":1,"method":"get_status","params":{}}
+// success
+{"jsonrpc":"2.0","id":1,"result":{"version":"0.1.0","uptime_ms":1234,
+  "wifi":{"connected":true,"ssid":"…","ip":"…","rssi":-58},
+  "led":{"brightness":30}}}
+// error
+{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}
+// unsolicited push (notification, no id)
+{"jsonrpc":"2.0","method":"settings","params":{…}}
+```
+
+| Method         | Params          | Result                          |
+| -------------- | --------------- | ------------------------------- |
+| `ping`         | –               | `{pong:true}`                   |
+| `get_status`   | –               | version, uptime, Wi-Fi, LED     |
+| `get_settings` | –               | `{active, pending, has_pending}`|
+| `set_settings` | partial object  | updated settings state + push   |
+| `restart`      | –               | `{restarting:true}`             |
+
+Adding a command: drop a new `commands/cmd_<name>.c` defining a
+`void cmd_<name>(command_ctx_t *)` and add one row to `k_commands[]` in
+`commands/commands.c`.
+
+### Settings lifecycle
+
+`set_settings` only stages a RAM **pending** patch; live behaviour does not
+change. `restart` merges pending into the active set, writes it to NVS and then
+reboots. The browser client lives in `webapp/src/lib/ws.ts` (`BridgeClient`) and
+is wired into `webapp/src/lib/stores/bridge.svelte.ts`.
+

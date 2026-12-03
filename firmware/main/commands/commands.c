@@ -1,0 +1,111 @@
+#include "commands.h"
+
+#include <string.h>
+
+#include "app_config.h"
+#include "jsonrpc.h"
+#include "websocket.h"
+
+#include "esp_log.h"
+
+static const char *TAG = APP_LOG_TAG;
+
+// One handler per command. Adding a command means adding a file and one row
+// below.
+extern void cmd_ping(command_ctx_t *ctx);
+extern void cmd_get_status(command_ctx_t *ctx);
+extern void cmd_get_settings(command_ctx_t *ctx);
+extern void cmd_set_settings(command_ctx_t *ctx);
+extern void cmd_restart(command_ctx_t *ctx);
+
+typedef struct {
+  const char *method;
+  void (*handler)(command_ctx_t *ctx);
+} command_entry_t;
+
+static const command_entry_t k_commands[] = {
+    {"ping", cmd_ping},
+    {"get_status", cmd_get_status},
+    {"get_settings", cmd_get_settings},
+    {"set_settings", cmd_set_settings},
+    {"restart", cmd_restart},
+};
+
+static const size_t k_commands_count =
+    sizeof(k_commands) / sizeof(k_commands[0]);
+
+void cmd_result(command_ctx_t *ctx, cJSON *result) {
+  ctx->result = result;
+  ctx->failed = false;
+}
+
+void cmd_error(command_ctx_t *ctx, int code, const char *message) {
+  ctx->failed = true;
+  ctx->error_code = code;
+  ctx->error_message = message;
+}
+
+static void send_error(int fd, int id, int code, const char *message) {
+  cJSON *resp = jsonrpc_error_new(id, code, message);
+  websocket_send_json(fd, resp);
+  cJSON_Delete(resp);
+}
+
+void commands_dispatch(int fd, const char *text) {
+  cJSON *root = cJSON_Parse(text);
+  if (!root) {
+    ESP_LOGW(TAG, "Failed to parse command: %s", text);
+    send_error(fd, JSONRPC_NO_ID, JSONRPC_PARSE_ERROR, "Parse error");
+    return;
+  }
+
+  jsonrpc_request_t req;
+  if (!jsonrpc_parse(root, &req)) {
+    send_error(fd, JSONRPC_NO_ID, JSONRPC_INVALID_REQUEST,
+               "Invalid Request");
+    cJSON_Delete(root);
+    return;
+  }
+
+  void (*handler)(command_ctx_t *) = NULL;
+  for (size_t i = 0; i < k_commands_count; i++) {
+    if (strcmp(k_commands[i].method, req.method) == 0) {
+      handler = k_commands[i].handler;
+      break;
+    }
+  }
+
+  if (!handler) {
+    ESP_LOGW(TAG, "Unknown method: %s", req.method);
+    send_error(fd, req.has_id ? req.id : JSONRPC_NO_ID,
+               JSONRPC_METHOD_NOT_FOUND, "Method not found");
+    cJSON_Delete(root);
+    return;
+  }
+
+  command_ctx_t ctx = {
+      .id = req.id,
+      .has_id = req.has_id,
+      .params = req.params,
+  };
+  handler(&ctx);
+
+  if (ctx.has_id) {
+    cJSON *resp;
+    if (ctx.failed) {
+      if (ctx.result) {
+        cJSON_Delete(ctx.result);
+      }
+      resp = jsonrpc_error_new(ctx.id, ctx.error_code, ctx.error_message);
+    } else {
+      resp = jsonrpc_result_new(ctx.id, ctx.result);
+    }
+    websocket_send_json(fd, resp);
+    cJSON_Delete(resp);
+  } else if (ctx.result) {
+    // Notification produced a result; nothing to send it to.
+    cJSON_Delete(ctx.result);
+  }
+
+  cJSON_Delete(root);
+}

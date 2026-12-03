@@ -16,3 +16,25 @@ export interface StatusNode {
 	status: string;
 	health: NodeHealth;
 }
+
+/** Reply shape for the firmware `get_settings` / `set_settings` commands. */
+export interface SettingsState {
+	active: Record<string, unknown>;
+	pending: Record<string, unknown>;
+	has_pending: boolean;
+}
+
+/** Reply shape for the firmware `get_status` command. */
+export interface BridgeStatus {
+	version: string;
+	uptime_ms: number;
+	wifi: {
+		connected: boolean;
+		ssid: string;
+		ip: string;
+		rssi: number;
+	};
+	led: {
+		brightness: number;
+	};
+}

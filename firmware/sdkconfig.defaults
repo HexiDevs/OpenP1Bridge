@@ -13,6 +13,9 @@
 # which regenerate sdkconfig from these defaults.
 CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
 
+# WebSocket support in the HTTP server (used by the /ws endpoint).
+CONFIG_HTTPD_WS_SUPPORT=y
+
 # Custom partition table: dual OTA + LittleFS (see partitions.csv).
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

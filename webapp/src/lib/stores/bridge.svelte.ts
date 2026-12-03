@@ -1,4 +1,5 @@
-import type { IpMode, NodeHealth, P1Source } from '#lib/types.js';
+import type { BridgeStatus, IpMode, NodeHealth, P1Source, SettingsState } from '#lib/types.js';
+import { bridgeClient } from '#lib/ws.js';
 
 const STORAGE_KEY = 'openp1bridge-settings';
 const PENDING_KEY = 'openp1bridge-pending';
@@ -22,6 +23,8 @@ export interface EditableSettings {
 
 class BridgeStore {
 	enabled = $state(true);
+	/** Live WebSocket connection to the firmware `/ws` endpoint. */
+	connected = $state(false);
 	failSafeEnabled = $state(true);
 	wifiConnected = $state(true);
 	wifiSsid = $state('ThuisNetwerk');
@@ -93,17 +96,56 @@ class BridgeStore {
 				// Ongeldige wachtende waarden negeren.
 			}
 		}
+
+		this.connectToBridge();
 	}
 
 	update(patch: Partial<EditableSettings>): void {
 		this.pending = { ...this.pending, ...patch };
 		this.persist();
+		// Stage the patch on the device; it is only persisted on restart.
+		void bridgeClient.call('set_settings', patch).catch(() => {});
 	}
 
 	/** Pas alle wachtende wijzigingen toe (na een herstart). */
 	restart(): void {
 		this.apply(this.pending);
 		this.pending = {};
+		this.persist();
+		// The device commits settings to NVS and reboots.
+		void bridgeClient.call('restart').catch(() => {});
+	}
+
+	private connectToBridge(): void {
+		bridgeClient.onConnection((state) => {
+			this.connected = state === 'open';
+			if (state === 'open') void this.hydrate();
+		});
+		bridgeClient.on('settings', (params) => {
+			this.applyState(params as SettingsState);
+		});
+		bridgeClient.connect();
+	}
+
+	private async hydrate(): Promise<void> {
+		try {
+			const settings = await bridgeClient.call<SettingsState>('get_settings');
+			this.applyState(settings);
+			const status = await bridgeClient.call<BridgeStatus>('get_status');
+			this.version = status.version;
+			this.wifiConnected = status.wifi.connected;
+			if (status.wifi.ssid) this.wifiSsid = status.wifi.ssid;
+			this.wifiRssi = status.wifi.rssi;
+			this.ledBrightness = status.led.brightness;
+		} catch {
+			// Device not reachable yet; keep the local/mock state.
+		}
+	}
+
+	private applyState(state: SettingsState): void {
+		if (!state || typeof state !== 'object') return;
+		this.apply((state.active ?? {}) as Partial<EditableSettings>);
+		this.pending = (state.pending ?? {}) as Partial<EditableSettings>;
 		this.persist();
 	}
 
