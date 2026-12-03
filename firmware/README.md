@@ -14,7 +14,8 @@ firmware/
 │   ├── Kconfig.projbuild
 │   ├── main.c                 # app_main: boot sequence only
 │   ├── app_config.h           # shared constants (name, version, paths)
-│   ├── wifi.{c,h}             # STA connect + retry, status getters
+│   ├── wifi.{c,h}             # STA connect + retry, status getters, soft-AP
+│   ├── captive_portal.{c,h}   # DNS hijack + AP IP for the captive portal
 │   ├── mdns_service.{c,h}     # mDNS advertisement
 │   ├── storage.{c,h}          # NVS + LittleFS (web assets)
 │   ├── led.{c,h}              # WS2812 rainbow task + brightness
@@ -159,8 +160,22 @@ fallback access point (SSID from `apSsid`, default `OpenP1Bridge-XXXX` where the
 suffix is derived from the device MAC) so the device stays reachable. The AP
 name (`apSsid`) and optional password (`apPassword`) are independent of the
 station credentials and editable in the UI. This fallback is runtime-only: it is
-not written to `apMode`, so the next boot tries the station again. The browser
-client
+not written to `apMode`, so the next boot tries the station again.
+
+### Captive portal
+
+Whenever the soft AP is up (either because `apMode` is set or via the fallback
+above), the device runs a captive portal. A small DNS server
+(`captive_portal.c`) answers every A lookup with the AP address, so a joining
+client believes it has connectivity and runs its OS connectivity probe. The
+HTTP server intercepts the usual probe endpoints (`/generate_204`,
+`/hotspot-detect.html`, `/connecttest.txt`, …) and any request whose `Host` is
+not the device itself, replying with a `302` to `http://<ap-ip>/`. The OS then
+shows its "sign in to network" sheet and opens the device's web UI
+automatically. Requests to the device directly (by IP, hostname or
+`<hostname>.local`) are served normally.
+
+The browser client
 lives in `webapp/src/lib/ws.ts` (`BridgeClient`) and is wired into
 `webapp/src/lib/stores/bridge.svelte.ts`; it no longer stores settings in
 localStorage.

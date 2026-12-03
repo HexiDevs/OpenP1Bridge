@@ -1,6 +1,7 @@
 #include "wifi.h"
 
 #include "app_config.h"
+#include "captive_portal.h"
 #include "settings.h"
 
 #include <stdlib.h>
@@ -65,6 +66,10 @@ static void configure_ap(void) {
   s_status.rssi = 0;
 
   ESP_LOGI(TAG, "Access point active: SSID '%s'", ap_ssid);
+
+  // A client that joins the AP has no Internet, so hijack DNS and redirect its
+  // connectivity probes to the web UI (captive portal).
+  captive_portal_start();
 }
 
 static void fallback_ap_timer_cb(void *arg) {

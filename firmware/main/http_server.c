@@ -3,8 +3,11 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "app_config.h"
+#include "settings.h"
+#include "wifi.h"
 #include "websocket.h"
 
 #include "esp_log.h"
@@ -14,6 +17,60 @@
 static const char *TAG = APP_LOG_TAG;
 
 static httpd_handle_t s_server = NULL;
+
+// Send a 302 pointing the client at the device's own page. Used to turn the
+// OS captive-portal probes (and any other host reached while in AP mode) into
+// an automatic redirect to the web UI.
+static esp_err_t captive_redirect(httpd_req_t *req) {
+  wifi_status_t status = wifi_get_status();
+  const char *ip = status.ap_mode && status.ip[0] ? status.ip : "192.168.4.1";
+
+  char location[48];
+  snprintf(location, sizeof(location), "http://%s/", ip);
+
+  httpd_resp_set_status(req, "302 Found");
+  httpd_resp_set_hdr(req, "Location", location);
+  httpd_resp_set_hdr(req, "Connection", "close");
+  return httpd_resp_send(req, NULL, 0);
+}
+
+static esp_err_t captive_probe_handler(httpd_req_t *req) {
+  return captive_redirect(req);
+}
+
+// True when the request's Host is one of the names the portal itself is served
+// under, meaning the client already reached the device directly.
+static bool host_is_local(httpd_req_t *req) {
+  char host[80];
+  if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK ||
+      host[0] == '\0') {
+    return false;
+  }
+
+  // Strip an optional :port suffix.
+  char name[80];
+  size_t len = strcspn(host, ":");
+  if (len >= sizeof(name)) {
+    len = sizeof(name) - 1;
+  }
+  memcpy(name, host, len);
+  name[len] = '\0';
+
+  wifi_status_t status = wifi_get_status();
+  if (strcmp(name, status.ip) == 0) {
+    return true;
+  }
+
+  const char *hostname = settings_get_string("hostname", APP_HOSTNAME_DEFAULT);
+  if (strcasecmp(name, hostname) == 0) {
+    return true;
+  }
+
+  char mdns[96];
+  snprintf(mdns, sizeof(mdns), "%s.local", hostname);
+  return strcasecmp(name, mdns) == 0;
+}
+
 
 static const char *get_content_type(const char *path) {
   const char *ext = strrchr(path, '.');
@@ -61,6 +118,12 @@ static FILE *open_asset(const char *path, bool *gzipped) {
 }
 
 static esp_err_t static_file_get_handler(httpd_req_t *req) {
+  // While in AP/captive-portal mode, a request for any host other than the
+  // device itself is a client trying to reach the Internet: send it to the UI.
+  if (wifi_get_status().ap_mode && !host_is_local(req)) {
+    return captive_redirect(req);
+  }
+
   char rel_path[128];
   const char *uri = req->uri;
   const char *query = strchr(uri, '?');
@@ -141,6 +204,21 @@ static const httpd_uri_t hello_uri = {
     .user_ctx = "Hello World!",
 };
 
+// OS connectivity-probe endpoints. Intercepting these (before the static
+// catch-all) is what makes the OS notice the captive portal and open the page.
+static const httpd_uri_t captive_probe_uris[] = {
+    {.uri = "/generate_204", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/gen_204", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/hotspot-detect.html", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/library/test/success.html", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/connecttest.txt", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/redirect", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/ncsi.txt", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/canonical.html", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/success.txt", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/kindle-wifi/wifistub.html", .method = HTTP_GET, .handler = captive_probe_handler},
+};
+
 static const httpd_uri_t static_uri = {
     .uri = "/*",
     .method = HTTP_GET,
@@ -168,6 +246,11 @@ esp_err_t http_server_start(void) {
   httpd_register_uri_handler(s_server, &hello_uri);
   // Register the WebSocket endpoint before the catch-all static handler.
   websocket_register(s_server);
+  // Captive-portal probes must also win over the catch-all.
+  for (size_t i = 0; i < sizeof(captive_probe_uris) / sizeof(captive_probe_uris[0]);
+       i++) {
+    httpd_register_uri_handler(s_server, &captive_probe_uris[i]);
+  }
   httpd_register_uri_handler(s_server, &static_uri);
   return ESP_OK;
 }

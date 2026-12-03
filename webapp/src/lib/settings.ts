@@ -64,7 +64,17 @@ export const settings: Record<string, SettingDef> = {
 		scan: async () => {
 			try {
 				const result = await bridgeClient.call<{ networks: WifiNetwork[] }>('wifi_scan');
-				return [...(result.networks ?? [])].sort((a, b) => b.rssi - a.rssi);
+				// Collapse networks that share an SSID (mesh/repeater setups) to the
+				// strongest signal. The list is rendered as a keyed each on the SSID,
+				// so duplicate keys would otherwise throw.
+				const bySsid = new Map<string, WifiNetwork>();
+				for (const network of result.networks ?? []) {
+					const existing = bySsid.get(network.ssid);
+					if (!existing || network.rssi > existing.rssi) {
+						bySsid.set(network.ssid, network);
+					}
+				}
+				return [...bySsid.values()].sort((a, b) => b.rssi - a.rssi);
 			} catch {
 				// Device unreachable: show an empty list instead of fake data.
 				return [];

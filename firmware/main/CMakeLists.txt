@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "main.c"
         "wifi.c"
+        "captive_portal.c"
         "mdns_service.c"
         "storage.c"
         "led.c"
@@ -16,7 +17,7 @@ idf_component_register(
         "commands/cmd_wifi_scan.c"
         "commands/cmd_restart.c"
     INCLUDE_DIRS "." "commands"
-    REQUIRES esp_wifi esp_http_server esp_netif nvs_flash esp_event esp_timer
+    REQUIRES esp_wifi esp_http_server esp_netif nvs_flash esp_event esp_timer lwip
 )
 
 littlefs_create_partition_image(storage ../www FLASH_IN_PROJECT)
