@@ -30,7 +30,7 @@
 #define WWW_BASE_PATH "/www"
 #define HTTP_CHUNK_SIZE 1024
 
-#define LED_GPIO 48
+#define LED_GPIO CONFIG_LED_GPIO
 #define LED_COUNT 1
 #define LED_BRIGHTNESS 30 // 0-255
 #define RAINBOW_STEP_MS 20

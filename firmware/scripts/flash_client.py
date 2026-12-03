@@ -1,9 +1,42 @@
 import json
 import os
+import re
 import socket
+import struct
 import sys
 
-offset = sys.argv[1] if len(sys.argv) > 1 else "0x10000"
+
+def resolve_offset(arg):
+    """Resolve a CLI argument to a hex flash offset.
+
+    Accepts a literal offset ("0x290000" or "2695168") or a partition label
+    ("storage"), in which case the offset is read from the built partition
+    table so it stays correct across flash sizes and partition layouts.
+    """
+    if re.fullmatch(r"0x[0-9a-fA-F]+", arg) or arg.isdigit():
+        return arg
+
+    path = os.path.join("build", "partition_table", "partition-table.bin")
+    if not os.path.exists(path):
+        sys.exit(
+            f"cannot resolve partition '{arg}': {path} not found "
+            "(run 'idf.py build' first)"
+        )
+
+    data = open(path, "rb").read()
+    for i in range(0, len(data), 32):
+        entry = data[i : i + 32]
+        if entry[0:2] != b"\xaa\x50":
+            continue
+        label = entry[12:28].split(b"\x00", 1)[0].decode(errors="ignore")
+        if label == arg:
+            offset = struct.unpack("<I", entry[4:8])[0]
+            return f"0x{offset:x}"
+
+    sys.exit(f"partition '{arg}' not found in {path}")
+
+
+offset = resolve_offset(sys.argv[1]) if len(sys.argv) > 1 else "0x10000"
 
 with open("build/project_description.json") as f:
     app_name = json.load(f)["project_name"]

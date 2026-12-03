@@ -1,5 +1,7 @@
 # ESP32 (classic) specific defaults.
 # 4 MB flash matches the layout in partitions.csv.
-# Change to CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y (and grow the storage partition)
-# if your board has more flash.
+# If your board has more flash, switch to CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y and
+# point CONFIG_PARTITION_TABLE_CUSTOM_FILENAME at partitions_8mb.csv (and grow
+# the storage partition) — see sdkconfig.defaults.esp32s3.
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
