@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -158,6 +159,21 @@ static esp_err_t hello_get_handler(httpd_req_t *req) {
   return ESP_OK;
 }
 
+// Open a precompressed asset when available, falling back to the plain file.
+static FILE *open_asset(const char *path, bool *gzipped) {
+  char gz_path[200];
+  snprintf(gz_path, sizeof(gz_path), "%s.gz", path);
+
+  FILE *f = fopen(gz_path, "rb");
+  if (f) {
+    *gzipped = true;
+    return f;
+  }
+
+  *gzipped = false;
+  return fopen(path, "rb");
+}
+
 static esp_err_t static_file_get_handler(httpd_req_t *req) {
   char rel_path[128];
   const char *uri = req->uri;
@@ -180,17 +196,18 @@ static esp_err_t static_file_get_handler(httpd_req_t *req) {
     return ESP_FAIL;
   }
 
-  char filepath[sizeof(WWW_BASE_PATH) + sizeof(rel_path) + 8];
+  char filepath[192];
   snprintf(filepath, sizeof(filepath), "%s%s", WWW_BASE_PATH, rel_path);
 
-  FILE *f = fopen(filepath, "rb");
+  bool gzipped = false;
+  FILE *f = open_asset(filepath, &gzipped);
   if (!f && strchr(rel_path, '.') == NULL) {
     snprintf(filepath, sizeof(filepath), "%s%s.html", WWW_BASE_PATH, rel_path);
-    f = fopen(filepath, "rb");
+    f = open_asset(filepath, &gzipped);
   }
   if (!f) {
     snprintf(filepath, sizeof(filepath), "%s/200.html", WWW_BASE_PATH);
-    f = fopen(filepath, "rb");
+    f = open_asset(filepath, &gzipped);
   }
   if (!f) {
     ESP_LOGW(TAG, "File not found: %s", filepath);
@@ -200,6 +217,9 @@ static esp_err_t static_file_get_handler(httpd_req_t *req) {
 
   const char *content_type = get_content_type(filepath);
   httpd_resp_set_type(req, content_type);
+  if (gzipped) {
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+  }
 
   if (strncmp(filepath, WWW_BASE_PATH "/_app/immutable/",
               strlen(WWW_BASE_PATH "/_app/immutable/")) == 0) {
@@ -246,6 +266,9 @@ static httpd_handle_t start_webserver(void) {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.lru_purge_enable = true;
   config.uri_match_fn = httpd_uri_match_wildcard;
+  // Serving the precompressed webapp (many chunks + LittleFS) needs more stack
+  // than the 4 KB default; too little shows up as a FreeRTOS mutex assert.
+  config.stack_size = 8192;
 
   ESP_LOGI(TAG, "Starting HTTP server on port %d", config.server_port);
   if (httpd_start(&server, &config) == ESP_OK) {

@@ -6,6 +6,12 @@
 		"allow_concurrent_runs": false
 	},
 	{
+		"label": "ESP-IDF: Set Target ESP32 (Regular) (Clean)",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py fullclean && idf.py set-target esp32",
+		"use_new_terminal": false,
+		"allow_concurrent_runs": false
+	},
+	{
 		"label": "ESP-IDF: Build",
 		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build",
 		"use_new_terminal": false,
@@ -31,7 +37,7 @@
 	},
 	{
 		"label": "Webapp: Build & Flash LittleFS",
-		"command": "cd webapp && bun run build && cd .. && rm -rf firmware/www && mkdir -p firmware/www && cp -r webapp/build/. firmware/www/ && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x310000 build/storage.bin",
+		"command": "cd webapp && bun run build && cd .. && bash firmware/scripts/prepare_www.sh && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x310000 build/storage.bin",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
