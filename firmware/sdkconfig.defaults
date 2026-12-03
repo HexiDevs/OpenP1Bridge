@@ -1,0 +1,6 @@
+# The espressif/mdns component defaults MDNS_ENABLE_CONSOLE_CLI to y, which makes
+# it require the 'console' component. This project uses MINIMAL_BUILD and does not
+# pull console into the build, so disable the mdns on-device CLI here.
+# Kept in sdkconfig.defaults so it survives 'idf.py set-target' / 'fullclean',
+# which regenerate sdkconfig from these defaults.
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
