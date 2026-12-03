@@ -7,8 +7,8 @@
 
 #include "app_config.h"
 #include "settings.h"
-#include "wifi.h"
 #include "websocket.h"
+#include "wifi.h"
 
 #include "esp_log.h"
 
@@ -70,7 +70,6 @@ static bool host_is_local(httpd_req_t *req) {
   snprintf(mdns, sizeof(mdns), "%s.local", hostname);
   return strcasecmp(name, mdns) == 0;
 }
-
 
 static const char *get_content_type(const char *path) {
   const char *ext = strrchr(path, '.');
@@ -207,16 +206,30 @@ static const httpd_uri_t hello_uri = {
 // OS connectivity-probe endpoints. Intercepting these (before the static
 // catch-all) is what makes the OS notice the captive portal and open the page.
 static const httpd_uri_t captive_probe_uris[] = {
-    {.uri = "/generate_204", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/generate_204",
+     .method = HTTP_GET,
+     .handler = captive_probe_handler},
     {.uri = "/gen_204", .method = HTTP_GET, .handler = captive_probe_handler},
-    {.uri = "/hotspot-detect.html", .method = HTTP_GET, .handler = captive_probe_handler},
-    {.uri = "/library/test/success.html", .method = HTTP_GET, .handler = captive_probe_handler},
-    {.uri = "/connecttest.txt", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/hotspot-detect.html",
+     .method = HTTP_GET,
+     .handler = captive_probe_handler},
+    {.uri = "/library/test/success.html",
+     .method = HTTP_GET,
+     .handler = captive_probe_handler},
+    {.uri = "/connecttest.txt",
+     .method = HTTP_GET,
+     .handler = captive_probe_handler},
     {.uri = "/redirect", .method = HTTP_GET, .handler = captive_probe_handler},
     {.uri = "/ncsi.txt", .method = HTTP_GET, .handler = captive_probe_handler},
-    {.uri = "/canonical.html", .method = HTTP_GET, .handler = captive_probe_handler},
-    {.uri = "/success.txt", .method = HTTP_GET, .handler = captive_probe_handler},
-    {.uri = "/kindle-wifi/wifistub.html", .method = HTTP_GET, .handler = captive_probe_handler},
+    {.uri = "/canonical.html",
+     .method = HTTP_GET,
+     .handler = captive_probe_handler},
+    {.uri = "/success.txt",
+     .method = HTTP_GET,
+     .handler = captive_probe_handler},
+    {.uri = "/kindle-wifi/wifistub.html",
+     .method = HTTP_GET,
+     .handler = captive_probe_handler},
 };
 
 static const httpd_uri_t static_uri = {
@@ -231,6 +244,10 @@ esp_err_t http_server_start(void) {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.lru_purge_enable = true;
   config.uri_match_fn = httpd_uri_match_wildcard;
+  // hello + websocket + 10 captive-probe URIs + the static catch-all exceed the
+  // default of 8 handlers; if the catch-all fails to register every request
+  // 404s.
+  config.max_uri_handlers = 16;
   // Serving the precompressed webapp (many chunks + LittleFS) needs more stack
   // than the 4 KB default; too little shows up as a FreeRTOS mutex assert.
   config.stack_size = 8192;
@@ -247,10 +264,14 @@ esp_err_t http_server_start(void) {
   // Register the WebSocket endpoint before the catch-all static handler.
   websocket_register(s_server);
   // Captive-portal probes must also win over the catch-all.
-  for (size_t i = 0; i < sizeof(captive_probe_uris) / sizeof(captive_probe_uris[0]);
-       i++) {
+  for (size_t i = 0;
+       i < sizeof(captive_probe_uris) / sizeof(captive_probe_uris[0]); i++) {
     httpd_register_uri_handler(s_server, &captive_probe_uris[i]);
   }
-  httpd_register_uri_handler(s_server, &static_uri);
+  esp_err_t static_ret = httpd_register_uri_handler(s_server, &static_uri);
+  if (static_ret != ESP_OK) {
+    ESP_LOGE(TAG, "Failed to register static handler: %s",
+             esp_err_to_name(static_ret));
+  }
   return ESP_OK;
 }
