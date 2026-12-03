@@ -18,32 +18,32 @@
 		"allow_concurrent_runs": false
 	},
 	{
-		"label": "ESP-IDF: Flash (via OpenOCD Tunnel)",
-		"command": "cd firmware && python3 scripts/flash_client.py 0x10000",
+		"label": "ESP-IDF: Flash App",
+		"command": ". $IDF_PATH/export.sh && cd firmware && bash scripts/flash.sh app",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
 	{
 		"label": "ESP-IDF: Build & Flash",
-		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x10000",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && bash scripts/flash.sh app",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
 	{
 		"label": "ESP-IDF: Flash LittleFS (Storage)",
-		"command": "cd firmware && python3 scripts/flash_client.py storage build/storage.bin",
+		"command": ". $IDF_PATH/export.sh && cd firmware && bash scripts/flash.sh storage",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
 	{
 		"label": "Webapp: Build & Flash LittleFS",
-		"command": "cd webapp && bun run build && cd .. && bash firmware/scripts/prepare_www.sh && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py storage build/storage.bin",
+		"command": "cd webapp && bun run build && cd .. && bash firmware/scripts/prepare_www.sh && . $IDF_PATH/export.sh && cd firmware && idf.py build && bash scripts/flash.sh storage",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
 	{
 		"label": "ESP-IDF: Build & Flash All",
-		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x0 build/bootloader/bootloader.bin && python3 scripts/flash_client.py 0x8000 build/partition_table/partition-table.bin && python3 scripts/flash_client.py 0x10000 && python3 scripts/flash_client.py storage build/storage.bin",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && bash scripts/flash.sh all",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},

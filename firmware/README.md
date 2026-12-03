@@ -50,14 +50,35 @@ idf.py set-target esp32s3      # or: idf.py set-target esp32
 
 idf.py build
 
-# Flash over the OpenOCD tunnel. "storage" is resolved from the built
-# partition table, so the offset is correct for whichever target is active.
-python3 scripts/flash_client.py 0x10000            # app
-python3 scripts/flash_client.py storage build/storage.bin  # web UI (LittleFS)
+# Flash. This auto-detects how the board is connected:
+#   app      -> just the application
+#   storage  -> just the LittleFS web assets
+#   all      -> bootloader + partition table + app + storage
+bash scripts/flash.sh app
 ```
 
+### How flashing is routed
+
+`scripts/flash.sh` supports two setups and picks one automatically:
+
+- **OpenOCD tunnel** (the shared rig): if `127.0.0.1:4445` accepts a
+  connection — i.e. a teammate is running `scripts/flash_receiver.py` — the
+  image is uploaded over that tunnel with `scripts/flash_client.py`.
+- **Directly attached board** (your own USB-serial): otherwise it flashes the
+  local board with `idf.py`/`esptool`. Pass the serial port explicitly if
+  auto-detection is ambiguous:
+
+```bash
+PORT=/dev/ttyUSB0 bash scripts/flash.sh all
+```
+
+Handy overrides: `FLASH_MODE=direct` (or `tunnel`) forces a path,
+`FLASH_TUNNEL_HOST` / `FLASH_TUNNEL_PORT` change the tunnel endpoint. The
+`storage` offset is resolved from the built partition table, so it is correct
+for whichever target is active.
+
 The equivalent editor tasks live in `.zed/tasks.json` (set target, build,
-flash, flash storage, build+flash all, debug, monitor).
+flash app, flash storage, build+flash all, debug, monitor).
 
 Build artifacts (such as `build/firmware.bin` and `build/firmware.elf`) are
 written to `firmware/build/`.

@@ -36,6 +36,10 @@ def resolve_offset(arg):
     sys.exit(f"partition '{arg}' not found in {path}")
 
 
+if len(sys.argv) >= 3 and sys.argv[1] == "--print-offset":
+    print(resolve_offset(sys.argv[2]))
+    sys.exit(0)
+
 offset = resolve_offset(sys.argv[1]) if len(sys.argv) > 1 else "0x10000"
 
 with open("build/project_description.json") as f:
