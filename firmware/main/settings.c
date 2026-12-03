@@ -6,6 +6,7 @@
 #include "app_config.h"
 
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "nvs.h"
 #include "sdkconfig.h"
 
@@ -17,15 +18,31 @@ static const char *TAG = APP_LOG_TAG;
 static cJSON *s_active = NULL;
 static cJSON *s_pending = NULL;
 
+// Default setup-AP name: "OpenP1Bridge-" + 4 hex chars derived from the MAC, so
+// every device has a stable, unique name without storing anything up front.
+static void default_ap_ssid(char *out, size_t len) {
+  uint8_t mac[6] = {0};
+  if (esp_read_mac(mac, ESP_MAC_BASE) == ESP_OK) {
+    snprintf(out, len, "%s-%02X%02X", APP_NAME, mac[4], mac[5]);
+  } else {
+    snprintf(out, len, "%s", APP_NAME);
+  }
+}
+
 // Built-in defaults. Mirrors the webapp's EditableSettings so unsupported keys
 // are still stored and round-tripped until the firmware starts acting on them.
 static cJSON *build_defaults(void) {
+  char ap_ssid[40];
+  default_ap_ssid(ap_ssid, sizeof(ap_ssid));
+
   cJSON *o = cJSON_CreateObject();
   cJSON_AddStringToObject(o, "name", APP_NAME);
   cJSON_AddStringToObject(o, "hostname", APP_HOSTNAME_DEFAULT);
   cJSON_AddStringToObject(o, "wifiSsid", CONFIG_WIFI_SSID);
   cJSON_AddStringToObject(o, "wifiPassword", CONFIG_WIFI_PASSWORD);
   cJSON_AddBoolToObject(o, "apMode", false);
+  cJSON_AddStringToObject(o, "apSsid", ap_ssid);
+  cJSON_AddStringToObject(o, "apPassword", "");
   cJSON_AddStringToObject(o, "ipMode", "dhcp");
   cJSON_AddStringToObject(o, "ipAddress", "192.168.1.42");
   cJSON_AddStringToObject(o, "mqttBroker", "192.168.1.10:1883");

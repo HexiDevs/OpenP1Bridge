@@ -81,6 +81,32 @@ export const settings: Record<string, SettingDef> = {
 		get: () => bridge.pending.wifiPassword ?? bridge.wifiPassword,
 		save: (raw) => bridge.update({ wifiPassword: raw })
 	},
+	'ap-ssid': {
+		id: 'ap-ssid',
+		label: 'Access point-naam',
+		description:
+			'Naam van het Wi-Fi-netwerk dat de bridge uitzendt in access point-modus (bijv. bij de eerste installatie).',
+		type: 'text',
+		required: true,
+		placeholder: 'OpenP1Bridge-1A2B',
+		get: () => bridge.pending.apSsid ?? bridge.apSsid,
+		save: (raw) => bridge.update({ apSsid: raw.trim() })
+	},
+	'ap-password': {
+		id: 'ap-password',
+		label: 'Access point-wachtwoord',
+		description:
+			'Optioneel wachtwoord voor het access point (minimaal 8 tekens). Laat leeg voor een open netwerk.',
+		type: 'text',
+		secret: true,
+		placeholder: 'Open (geen wachtwoord)',
+		validate: (raw) =>
+			raw.length === 0 || raw.length >= 8
+				? null
+				: 'Minimaal 8 tekens, of laat leeg voor een open netwerk',
+		get: () => bridge.pending.apPassword ?? bridge.apPassword,
+		save: (raw) => bridge.update({ apPassword: raw })
+	},
 	'ip-mode': {
 		id: 'ip-mode',
 		label: 'IP-configuratie',

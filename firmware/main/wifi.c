@@ -33,9 +33,12 @@ static bool ssid_is_unset(const char *ssid) {
 }
 
 // Configure and enable the soft access point. Safe to call while WiFi is
-// running (used both at boot and as a runtime fallback).
-static void configure_ap(const char *ssid, const char *pass) {
-  const char *ap_ssid = (ssid && ssid[0]) ? ssid : APP_NAME;
+// running (used both at boot and as a runtime fallback). The AP name/password
+// are independent of the station credentials (`apSsid`/`apPassword`).
+static void configure_ap(void) {
+  const char *name = settings_get_string("apSsid", "");
+  const char *pass = settings_get_string("apPassword", "");
+  const char *ap_ssid = (name && name[0]) ? name : APP_NAME;
 
   wifi_config_t ap_config = {0};
   snprintf((char *)ap_config.ap.ssid, sizeof(ap_config.ap.ssid), "%s", ap_ssid);
@@ -66,7 +69,7 @@ static void configure_ap(const char *ssid, const char *pass) {
 
 static void fallback_ap_timer_cb(void *arg) {
   (void)arg;
-  configure_ap(APP_NAME, settings_get_string("wifiPassword", ""));
+  configure_ap();
 }
 
 // Defer the mode switch out of the WiFi event handler.
@@ -171,7 +174,7 @@ void wifi_init(void) {
     if (!ap_setting) {
       ESP_LOGW(TAG, "No Wi-Fi network configured, starting setup access point");
     }
-    configure_ap(ap_setting ? ssid : APP_NAME, pass);
+    configure_ap();
     esp_wifi_start();
     return;
   }

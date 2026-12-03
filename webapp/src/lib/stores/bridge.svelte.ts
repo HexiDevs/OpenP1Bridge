@@ -7,6 +7,8 @@ export interface EditableSettings {
 	wifiSsid: string;
 	wifiPassword: string;
 	apMode: boolean;
+	apSsid: string;
+	apPassword: string;
 	ipMode: IpMode;
 	ipAddress: string;
 	mqttBroker: string;
@@ -31,6 +33,8 @@ class BridgeStore {
 	wifiSsid = $state('');
 	wifiPassword = $state('');
 	apMode = $state(false);
+	apSsid = $state('');
+	apPassword = $state('');
 	wifiRssi = $state(0);
 	ipMode = $state<IpMode>('dhcp');
 	ipAddress = $state('192.168.1.42');
@@ -147,6 +151,8 @@ class BridgeStore {
 		if (typeof patch.wifiSsid === 'string') this.wifiSsid = patch.wifiSsid;
 		if (typeof patch.wifiPassword === 'string') this.wifiPassword = patch.wifiPassword;
 		if (typeof patch.apMode === 'boolean') this.apMode = patch.apMode;
+		if (typeof patch.apSsid === 'string') this.apSsid = patch.apSsid;
+		if (typeof patch.apPassword === 'string') this.apPassword = patch.apPassword;
 		if (patch.ipMode === 'dhcp' || patch.ipMode === 'static') this.ipMode = patch.ipMode;
 		if (typeof patch.ipAddress === 'string') this.ipAddress = patch.ipAddress;
 		if (typeof patch.mqttBroker === 'string') this.mqttBroker = patch.mqttBroker;

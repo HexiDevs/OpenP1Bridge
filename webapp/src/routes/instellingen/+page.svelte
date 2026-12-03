@@ -34,6 +34,9 @@
 		if (id === 'wifi-password') {
 			return bridge.wifiPassword ? '••••••••' : 'Niet ingesteld';
 		}
+		if (id === 'ap-password') {
+			return bridge.apPassword ? '••••••••' : 'Open';
+		}
 		return settingValue(id);
 	}
 
@@ -178,6 +181,16 @@
 			description={apToggle.description}
 			checked={apMode}
 			onchange={(value) => bridge.update({ apMode: value })}
+		/>
+		<SettingsLink
+			label="Access point-naam"
+			value={settingValue('ap-ssid')}
+			href="/instellingen/ap-ssid"
+		/>
+		<SettingsLink
+			label="Access point-wachtwoord"
+			value={displayValue('ap-password')}
+			href="/instellingen/ap-password"
 		/>
 	</div>
 

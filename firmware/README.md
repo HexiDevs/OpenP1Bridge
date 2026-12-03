@@ -155,9 +155,12 @@ netif), `wifiSsid`/`wifiPassword`, `apMode` (soft-AP instead of station),
 `ipMode`/`ipAddress` (static IP vs DHCP) and `ledBrightness`. If no Wi-Fi
 network is configured (empty or still the `your_ssid` placeholder), or the
 station fails to connect **5** times, the firmware automatically starts a
-fallback access point (SSID `OpenP1Bridge`) so the device stays reachable. This
-fallback is runtime-only: it is not written to `apMode`, so the next boot tries
-the station again. The browser client
+fallback access point (SSID from `apSsid`, default `OpenP1Bridge-XXXX` where the
+suffix is derived from the device MAC) so the device stays reachable. The AP
+name (`apSsid`) and optional password (`apPassword`) are independent of the
+station credentials and editable in the UI. This fallback is runtime-only: it is
+not written to `apMode`, so the next boot tries the station again. The browser
+client
 lives in `webapp/src/lib/ws.ts` (`BridgeClient`) and is wired into
 `webapp/src/lib/stores/bridge.svelte.ts`; it no longer stores settings in
 localStorage.
