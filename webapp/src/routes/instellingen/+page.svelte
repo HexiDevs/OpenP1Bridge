@@ -45,11 +45,7 @@
 	}
 
 	function restart() {
-		const hadPending = bridge.hasPendingChanges;
 		bridge.restart();
-		triggerAction(
-			hadPending ? 'Herstart uitgevoerd · wijzigingen toegepast' : 'Herstartopdracht verstuurd'
-		);
 	}
 </script>
 
@@ -161,7 +157,7 @@
 		<h2 class="pb-1 text-sm font-semibold text-foreground">Wi-Fi</h2>
 		<SettingsRow
 			label="Status"
-			value={bridge.apMode
+			value={bridge.apMode || bridge.wifiApMode
 				? 'Access point actief'
 				: bridge.wifiConnected
 					? `${bridge.wifiSsid} (${bridge.wifiRssi} dBm)`

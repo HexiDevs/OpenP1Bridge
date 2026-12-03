@@ -13,6 +13,7 @@ idf_component_register(
         "commands/cmd_ping.c"
         "commands/cmd_status.c"
         "commands/cmd_settings.c"
+        "commands/cmd_wifi_scan.c"
         "commands/cmd_restart.c"
     INCLUDE_DIRS "." "commands"
     REQUIRES esp_wifi esp_http_server esp_netif nvs_flash esp_event esp_timer

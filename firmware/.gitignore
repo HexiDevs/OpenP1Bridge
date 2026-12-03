@@ -20,6 +20,3 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 pytest_embedded_log/
-
-# Local secrets (e.g. Wi-Fi credentials)
-main/secrets.h

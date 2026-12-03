@@ -30,6 +30,7 @@ export interface BridgeStatus {
 	uptime_ms: number;
 	wifi: {
 		connected: boolean;
+		ap_mode: boolean;
 		ssid: string;
 		ip: string;
 		rssi: number;

@@ -1,4 +1,5 @@
 import { bridge } from '#lib/stores/bridge.svelte.js';
+import { bridgeClient } from '#lib/ws.js';
 import type { IpMode, P1Source, WifiNetwork } from '#lib/types.js';
 
 export type SettingType = 'text' | 'number' | 'select';
@@ -61,14 +62,13 @@ export const settings: Record<string, SettingDef> = {
 		get: () => bridge.pending.wifiSsid ?? bridge.wifiSsid,
 		save: (raw) => bridge.update({ wifiSsid: raw.trim() }),
 		scan: async () => {
-			// Gesimuleerde scan; in de firmware komt hier een echte Wi-Fi-scan.
-			await new Promise((resolve) => setTimeout(resolve, 900));
-			return [
-				{ ssid: 'ThuisNetwerk', rssi: -58, secure: true },
-				{ ssid: 'Gastnetwerk', rssi: -66, secure: false },
-				{ ssid: 'KPN-4G-2.4G', rssi: -71, secure: true },
-				{ ssid: 'Ziggo-AP', rssi: -83, secure: true }
-			].sort((a, b) => b.rssi - a.rssi);
+			try {
+				const result = await bridgeClient.call<{ networks: WifiNetwork[] }>('wifi_scan');
+				return [...(result.networks ?? [])].sort((a, b) => b.rssi - a.rssi);
+			} catch {
+				// Device unreachable: show an empty list instead of fake data.
+				return [];
+			}
 		}
 	},
 	'wifi-password': {

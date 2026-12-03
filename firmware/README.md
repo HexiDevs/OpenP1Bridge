@@ -139,6 +139,7 @@ The HTTP server serves the Svelte web app and exposes a WebSocket endpoint at
 | `get_status`   | –               | version, uptime, Wi-Fi, LED     |
 | `get_settings` | –               | `{active, pending, has_pending}`|
 | `set_settings` | partial object  | updated settings state + push   |
+| `wifi_scan`    | –               | `{networks:[{ssid,rssi,secure}]}`|
 | `restart`      | –               | `{restarting:true}`             |
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
@@ -149,6 +150,15 @@ Adding a command: drop a new `commands/cmd_<name>.c` defining a
 
 `set_settings` only stages a RAM **pending** patch; live behaviour does not
 change. `restart` merges pending into the active set, writes it to NVS and then
-reboots. The browser client lives in `webapp/src/lib/ws.ts` (`BridgeClient`) and
-is wired into `webapp/src/lib/stores/bridge.svelte.ts`.
+reboots. On boot the active settings are applied: `name`/`hostname` (mDNS +
+netif), `wifiSsid`/`wifiPassword`, `apMode` (soft-AP instead of station),
+`ipMode`/`ipAddress` (static IP vs DHCP) and `ledBrightness`. If no Wi-Fi
+network is configured (empty or still the `your_ssid` placeholder), or the
+station fails to connect **5** times, the firmware automatically starts a
+fallback access point (SSID `OpenP1Bridge`) so the device stays reachable. This
+fallback is runtime-only: it is not written to `apMode`, so the next boot tries
+the station again. The browser client
+lives in `webapp/src/lib/ws.ts` (`BridgeClient`) and is wired into
+`webapp/src/lib/stores/bridge.svelte.ts`; it no longer stores settings in
+localStorage.
 

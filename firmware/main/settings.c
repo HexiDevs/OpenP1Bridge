@@ -7,18 +7,7 @@
 
 #include "esp_log.h"
 #include "nvs.h"
-
-#if __has_include("secrets.h")
-#include "secrets.h"
-#endif
-
-#ifndef WIFI_SSID
-#define WIFI_SSID CONFIG_WIFI_SSID
-#endif
-
-#ifndef WIFI_PASS
-#define WIFI_PASS CONFIG_WIFI_PASSWORD
-#endif
+#include "sdkconfig.h"
 
 #define NVS_NAMESPACE "settings"
 #define NVS_KEY "blob"
@@ -34,8 +23,8 @@ static cJSON *build_defaults(void) {
   cJSON *o = cJSON_CreateObject();
   cJSON_AddStringToObject(o, "name", APP_NAME);
   cJSON_AddStringToObject(o, "hostname", APP_HOSTNAME_DEFAULT);
-  cJSON_AddStringToObject(o, "wifiSsid", WIFI_SSID);
-  cJSON_AddStringToObject(o, "wifiPassword", WIFI_PASS);
+  cJSON_AddStringToObject(o, "wifiSsid", CONFIG_WIFI_SSID);
+  cJSON_AddStringToObject(o, "wifiPassword", CONFIG_WIFI_PASSWORD);
   cJSON_AddBoolToObject(o, "apMode", false);
   cJSON_AddStringToObject(o, "ipMode", "dhcp");
   cJSON_AddStringToObject(o, "ipAddress", "192.168.1.42");

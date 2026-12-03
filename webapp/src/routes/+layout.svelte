@@ -4,6 +4,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Header from '#lib/components/Header.svelte';
 	import BottomNav from '#lib/components/BottomNav.svelte';
+	import RestartOverlay from '#lib/components/RestartOverlay.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
 	import type { LayoutProps } from './$types';
@@ -100,3 +101,5 @@
 		{/if}
 	</div>
 </div>
+
+<RestartOverlay />

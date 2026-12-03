@@ -3,30 +3,109 @@
 #include "app_config.h"
 #include "settings.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
+
+// Start a fallback access point after this many failed station attempts.
+#define WIFI_MAX_STA_ATTEMPTS 5
 
 static const char *TAG = APP_LOG_TAG;
 
 static wifi_status_t s_status = {
     .connected = false,
+    .ap_mode = false,
     .ssid = "",
     .ip = "0.0.0.0",
     .rssi = 0,
 };
 
+static int s_sta_attempts = 0;
+
+// A network is "unset" when it is empty or still the Kconfig placeholder.
+static bool ssid_is_unset(const char *ssid) {
+  return !ssid || ssid[0] == '\0' || strcmp(ssid, "your_ssid") == 0;
+}
+
+// Configure and enable the soft access point. Safe to call while WiFi is
+// running (used both at boot and as a runtime fallback).
+static void configure_ap(const char *ssid, const char *pass) {
+  const char *ap_ssid = (ssid && ssid[0]) ? ssid : APP_NAME;
+
+  wifi_config_t ap_config = {0};
+  snprintf((char *)ap_config.ap.ssid, sizeof(ap_config.ap.ssid), "%s", ap_ssid);
+  ap_config.ap.ssid_len = strlen(ap_ssid);
+  ap_config.ap.channel = 1;
+  ap_config.ap.max_connection = 4;
+
+  if (pass && strlen(pass) >= 8) {
+    snprintf((char *)ap_config.ap.password, sizeof(ap_config.ap.password), "%s",
+             pass);
+    ap_config.ap.authmode = WIFI_AUTH_WPA2_PSK;
+  } else {
+    ap_config.ap.authmode = WIFI_AUTH_OPEN;
+  }
+
+  esp_wifi_set_mode(WIFI_MODE_AP);
+  esp_wifi_set_config(WIFI_IF_AP, &ap_config);
+
+  strncpy(s_status.ssid, ap_ssid, sizeof(s_status.ssid) - 1);
+  s_status.ssid[sizeof(s_status.ssid) - 1] = '\0';
+  snprintf(s_status.ip, sizeof(s_status.ip), "192.168.4.1");
+  s_status.connected = true;
+  s_status.ap_mode = true;
+  s_status.rssi = 0;
+
+  ESP_LOGI(TAG, "Access point active: SSID '%s'", ap_ssid);
+}
+
+static void fallback_ap_timer_cb(void *arg) {
+  (void)arg;
+  configure_ap(APP_NAME, settings_get_string("wifiPassword", ""));
+}
+
+// Defer the mode switch out of the WiFi event handler.
+static void schedule_fallback_ap(void) {
+  const esp_timer_create_args_t args = {
+      .callback = fallback_ap_timer_cb,
+      .name = "ap_fallback",
+  };
+  esp_timer_handle_t timer = NULL;
+  if (esp_timer_create(&args, &timer) == ESP_OK) {
+    esp_timer_start_once(timer, 50 * 1000);
+  } else {
+    fallback_ap_timer_cb(NULL);
+  }
+}
+
 static void wifi_event_handler(void *arg, esp_event_base_t event_base,
                                int32_t event_id, void *event_data) {
   if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
-    wifi_event_sta_disconnected_t *event =
-        (wifi_event_sta_disconnected_t *)event_data;
     s_status.connected = false;
     s_status.rssi = 0;
-    ESP_LOGW(TAG, "Wi-Fi disconnected (reason=%d), retrying...", event->reason);
+
+    if (s_status.ap_mode) {
+      return;
+    }
+
+    wifi_event_sta_disconnected_t *event =
+        (wifi_event_sta_disconnected_t *)event_data;
+    s_sta_attempts++;
+    ESP_LOGW(TAG, "Wi-Fi disconnected (reason=%d), attempt %d/%d", event->reason,
+             s_sta_attempts, WIFI_MAX_STA_ATTEMPTS);
+
+    if (s_sta_attempts >= WIFI_MAX_STA_ATTEMPTS) {
+      ESP_LOGW(TAG, "Could not connect after %d attempts, starting fallback AP",
+               s_sta_attempts);
+      schedule_fallback_ap();
+      return;
+    }
+
     esp_wifi_connect();
   } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
     ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
@@ -37,27 +116,77 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
       s_status.rssi = ap.rssi;
     }
     s_status.connected = true;
+    s_sta_attempts = 0;
     ESP_LOGI(TAG, "Wi-Fi connected, IP: " IPSTR, IP2STR(&event->ip_info.ip));
   }
+}
+
+// Apply a static IPv4 address (with a /24 netmask and .1 gateway). DHCP is
+// stopped so the address is not overwritten.
+static void apply_static_ip(esp_netif_t *netif, const char *address) {
+  esp_netif_ip_info_t ip = {0};
+  if (esp_netif_str_to_ip4(address, &ip.ip) != ESP_OK) {
+    ESP_LOGW(TAG, "Invalid static IP '%s', falling back to DHCP", address);
+    return;
+  }
+
+  ip.netmask.addr = ESP_IP4TOADDR(255, 255, 255, 0);
+  ip.gw.addr = (ip.ip.addr & ip.netmask.addr) | ESP_IP4TOADDR(0, 0, 0, 1);
+
+  esp_err_t err = esp_netif_dhcpc_stop(netif);
+  if (err != ESP_OK && err != ESP_ERR_ESP_NETIF_DHCP_ALREADY_STOPPED) {
+    ESP_LOGW(TAG, "dhcpc_stop failed: %s", esp_err_to_name(err));
+  }
+  err = esp_netif_set_ip_info(netif, &ip);
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "Failed to set static IP: %s", esp_err_to_name(err));
+    return;
+  }
+
+  esp_netif_dns_info_t dns = {0};
+  dns.ip.type = ESP_IPADDR_TYPE_V4;
+  dns.ip.u_addr.ip4.addr = ip.gw.addr;
+  esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns);
+
+  ESP_LOGI(TAG, "Using static IP %s", address);
 }
 
 void wifi_init(void) {
   esp_netif_init();
   esp_event_loop_create_default();
-  esp_netif_t *sta_netif = esp_netif_create_default_wifi_sta();
-  esp_netif_set_hostname(sta_netif,
-                         settings_get_string("hostname", APP_HOSTNAME_DEFAULT));
+
+  const char *hostname = settings_get_string("hostname", APP_HOSTNAME_DEFAULT);
+  const bool ap_setting = settings_get_bool("apMode", false);
+  const char *ssid = settings_get_string("wifiSsid", "");
+  const char *pass = settings_get_string("wifiPassword", "");
 
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
   esp_wifi_init(&cfg);
+
+  // The AP interface is created up front so a runtime fallback can enable it.
+  esp_netif_t *ap_netif = esp_netif_create_default_wifi_ap();
+  esp_netif_set_hostname(ap_netif, hostname);
+
+  if (ap_setting || ssid_is_unset(ssid)) {
+    if (!ap_setting) {
+      ESP_LOGW(TAG, "No Wi-Fi network configured, starting setup access point");
+    }
+    configure_ap(ap_setting ? ssid : APP_NAME, pass);
+    esp_wifi_start();
+    return;
+  }
+
+  esp_netif_t *sta_netif = esp_netif_create_default_wifi_sta();
+  esp_netif_set_hostname(sta_netif, hostname);
+
+  if (strcmp(settings_get_string("ipMode", "dhcp"), "static") == 0) {
+    apply_static_ip(sta_netif, settings_get_string("ipAddress", ""));
+  }
 
   esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
                                       &wifi_event_handler, NULL, NULL);
   esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
                                       &wifi_event_handler, NULL, NULL);
-
-  const char *ssid = settings_get_string("wifiSsid", "");
-  const char *pass = settings_get_string("wifiPassword", "");
 
   wifi_config_t wifi_config = {0};
   snprintf((char *)wifi_config.sta.ssid, sizeof(wifi_config.sta.ssid), "%s",
@@ -78,3 +207,50 @@ void wifi_init(void) {
 }
 
 wifi_status_t wifi_get_status(void) { return s_status; }
+
+int wifi_scan(wifi_ap_t *out, int max) {
+  if (!out || max <= 0) {
+    return 0;
+  }
+
+  // Scanning requires the station interface; temporarily enable it in AP mode.
+  wifi_mode_t original_mode;
+  bool restore_ap = false;
+  if (esp_wifi_get_mode(&original_mode) == ESP_OK &&
+      original_mode == WIFI_MODE_AP) {
+    esp_wifi_set_mode(WIFI_MODE_APSTA);
+    restore_ap = true;
+  }
+
+  int found = 0;
+  wifi_scan_config_t scan_config = {.show_hidden = false};
+  esp_err_t err = esp_wifi_scan_start(&scan_config, true);
+  if (err != ESP_OK) {
+    ESP_LOGW(TAG, "Wi-Fi scan failed: %s", esp_err_to_name(err));
+  } else {
+    uint16_t count = 0;
+    esp_wifi_scan_get_ap_num(&count);
+    if (count > max) {
+      count = max;
+    }
+    if (count > 0) {
+      wifi_ap_record_t *records = calloc(count, sizeof(*records));
+      if (records) {
+        esp_wifi_scan_get_ap_records(&count, records);
+        for (uint16_t i = 0; i < count; i++) {
+          snprintf(out[i].ssid, sizeof(out[i].ssid), "%s", records[i].ssid);
+          out[i].rssi = records[i].rssi;
+          out[i].secure = records[i].authmode != WIFI_AUTH_OPEN;
+        }
+        found = count;
+        free(records);
+      }
+    }
+    esp_wifi_clear_ap_list();
+  }
+
+  if (restore_ap) {
+    esp_wifi_set_mode(WIFI_MODE_AP);
+  }
+  return found;
+}

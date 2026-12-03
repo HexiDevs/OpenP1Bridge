@@ -6,8 +6,6 @@
 compile_commands.json
 
 # Secrets & local overrides (e.g., Wi-Fi credentials)
-include/secrets.h
-src/secrets.h
 *.env
 .env.*
 

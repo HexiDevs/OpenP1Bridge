@@ -1,9 +1,6 @@
 import type { BridgeStatus, IpMode, NodeHealth, P1Source, SettingsState } from '#lib/types.js';
 import { bridgeClient } from '#lib/ws.js';
 
-const STORAGE_KEY = 'openp1bridge-settings';
-const PENDING_KEY = 'openp1bridge-pending';
-
 export interface EditableSettings {
 	name: string;
 	hostname: string;
@@ -25,12 +22,16 @@ class BridgeStore {
 	enabled = $state(true);
 	/** Live WebSocket connection to the firmware `/ws` endpoint. */
 	connected = $state(false);
+	/** True while the device is rebooting (shows the restart overlay). */
+	restarting = $state(false);
 	failSafeEnabled = $state(true);
-	wifiConnected = $state(true);
-	wifiSsid = $state('ThuisNetwerk');
+	wifiConnected = $state(false);
+	/** True when the firmware is currently running its (fallback) access point. */
+	wifiApMode = $state(false);
+	wifiSsid = $state('');
 	wifiPassword = $state('');
 	apMode = $state(false);
-	wifiRssi = $state(-58);
+	wifiRssi = $state(0);
 	ipMode = $state<IpMode>('dhcp');
 	ipAddress = $state('192.168.1.42');
 	mqttConnected = $state(true);
@@ -39,10 +40,10 @@ class BridgeStore {
 	ledBrightness = $state(30);
 	sunspecId = $state(2);
 	baudRate = $state(115200);
-	version = $state('1.0.0');
+	version = $state('0.0.0');
 
 	name = $state('OpenP1Bridge');
-	hostname = $state('openp1bridge.local');
+	hostname = $state('openp1bridge');
 	p1Source = $state<P1Source>('onboard');
 	p1Topic = $state('esphome/p1/sensor/power/state');
 
@@ -62,69 +63,60 @@ class BridgeStore {
 	private tick = 0;
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private consumers = 0;
+	private restartTimer: ReturnType<typeof setTimeout> | null = null;
 
 	health = $derived<NodeHealth>(this.enabled ? 'ok' : 'off');
 	latestPower = $derived(this.history[this.history.length - 1] ?? 0);
 
 	init(): void {
 		if (typeof window === 'undefined') return;
-
-		let raw: string | null = null;
-		try {
-			raw = localStorage.getItem(STORAGE_KEY);
-		} catch {
-			// Storage kan geblokkeerd zijn (bijv. privémodus).
-		}
-		if (raw) {
-			try {
-				this.apply(JSON.parse(raw) as Partial<EditableSettings>);
-			} catch {
-				// Ongeldige opgeslagen waarden negeren.
-			}
-		}
-
-		let pendingRaw: string | null = null;
-		try {
-			pendingRaw = localStorage.getItem(PENDING_KEY);
-		} catch {
-			// Storage kan geblokkeerd zijn.
-		}
-		if (pendingRaw) {
-			try {
-				this.pending = JSON.parse(pendingRaw) as Partial<EditableSettings>;
-			} catch {
-				// Ongeldige wachtende waarden negeren.
-			}
-		}
-
 		this.connectToBridge();
 	}
 
 	update(patch: Partial<EditableSettings>): void {
 		this.pending = { ...this.pending, ...patch };
-		this.persist();
 		// Stage the patch on the device; it is only persisted on restart.
 		void bridgeClient.call('set_settings', patch).catch(() => {});
 	}
 
-	/** Pas alle wachtende wijzigingen toe (na een herstart). */
+	/** Sla de wachtende wijzigingen op in de bridge en herstart het apparaat. */
 	restart(): void {
-		this.apply(this.pending);
-		this.pending = {};
-		this.persist();
-		// The device commits settings to NVS and reboots.
+		if (this.restarting) return;
+
+		this.restarting = true;
+		if (this.restartTimer) clearTimeout(this.restartTimer);
+		// Safety net: never leave the overlay up forever.
+		this.restartTimer = setTimeout(() => {
+			this.restarting = false;
+			this.restartTimer = null;
+		}, 90_000);
+
+		// The device commits settings to NVS, replies, then reboots. The reply
+		// may be lost when it drops the socket, so failures are expected here.
 		void bridgeClient.call('restart').catch(() => {});
 	}
 
 	private connectToBridge(): void {
 		bridgeClient.onConnection((state) => {
 			this.connected = state === 'open';
-			if (state === 'open') void this.hydrate();
+			if (state === 'open') {
+				// Reconnected after a restart: the reboot is done.
+				this.clearRestart();
+				void this.hydrate();
+			}
 		});
 		bridgeClient.on('settings', (params) => {
 			this.applyState(params as SettingsState);
 		});
 		bridgeClient.connect();
+	}
+
+	private clearRestart(): void {
+		if (this.restartTimer) {
+			clearTimeout(this.restartTimer);
+			this.restartTimer = null;
+		}
+		this.restarting = false;
 	}
 
 	private async hydrate(): Promise<void> {
@@ -134,11 +126,12 @@ class BridgeStore {
 			const status = await bridgeClient.call<BridgeStatus>('get_status');
 			this.version = status.version;
 			this.wifiConnected = status.wifi.connected;
+			this.wifiApMode = status.wifi.ap_mode;
 			if (status.wifi.ssid) this.wifiSsid = status.wifi.ssid;
 			this.wifiRssi = status.wifi.rssi;
 			this.ledBrightness = status.led.brightness;
 		} catch {
-			// Device not reachable yet; keep the local/mock state.
+			// Device not reachable yet; keep the current state.
 		}
 	}
 
@@ -146,7 +139,6 @@ class BridgeStore {
 		if (!state || typeof state !== 'object') return;
 		this.apply((state.active ?? {}) as Partial<EditableSettings>);
 		this.pending = (state.pending ?? {}) as Partial<EditableSettings>;
-		this.persist();
 	}
 
 	private apply(patch: Partial<EditableSettings>): void {
@@ -166,43 +158,6 @@ class BridgeStore {
 			this.p1Source = patch.p1Source;
 		}
 		if (typeof patch.p1Topic === 'string') this.p1Topic = patch.p1Topic;
-	}
-
-	private persist(): void {
-		if (typeof window === 'undefined') return;
-
-		const snapshot: EditableSettings = {
-			name: this.name,
-			hostname: this.hostname,
-			wifiSsid: this.wifiSsid,
-			wifiPassword: this.wifiPassword,
-			apMode: this.apMode,
-			ipMode: this.ipMode,
-			ipAddress: this.ipAddress,
-			mqttBroker: this.mqttBroker,
-			watchdogSec: this.watchdogSec,
-			ledBrightness: this.ledBrightness,
-			sunspecId: this.sunspecId,
-			baudRate: this.baudRate,
-			p1Source: this.p1Source,
-			p1Topic: this.p1Topic
-		};
-
-		try {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-		} catch {
-			// Negeer opslagfouten.
-		}
-
-		try {
-			if (Object.keys(this.pending).length > 0) {
-				localStorage.setItem(PENDING_KEY, JSON.stringify(this.pending));
-			} else {
-				localStorage.removeItem(PENDING_KEY);
-			}
-		} catch {
-			// Negeer opslagfouten.
-		}
 	}
 
 	toggle() {

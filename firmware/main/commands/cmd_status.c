@@ -19,6 +19,7 @@ void cmd_get_status(command_ctx_t *ctx) {
   wifi_status_t wifi = wifi_get_status();
   cJSON *wifi_obj = cJSON_AddObjectToObject(result, "wifi");
   cJSON_AddBoolToObject(wifi_obj, "connected", wifi.connected);
+  cJSON_AddBoolToObject(wifi_obj, "ap_mode", wifi.ap_mode);
   cJSON_AddStringToObject(wifi_obj, "ssid", wifi.ssid);
   cJSON_AddStringToObject(wifi_obj, "ip", wifi.ip);
   cJSON_AddNumberToObject(wifi_obj, "rssi", wifi.rssi);
