@@ -20,6 +20,11 @@ esp_err_t websocket_send_json(int fd, const cJSON *msg);
 // Safe to call from any task; ownership of `msg` is not taken.
 void websocket_broadcast_json(const cJSON *msg);
 
+// Write the fds of the currently connected WebSocket clients (plain-HTTP
+// keep-alive connections are excluded) into `fds`, up to `max`. Returns the
+// number written. Safe to call from any task.
+int websocket_client_fds(int *fds, int max);
+
 // Convenience: broadcast a JSON-RPC notification. Ownership of `params` is
 // transferred (pass NULL for none).
 void websocket_broadcast_event(const char *method, cJSON *params);

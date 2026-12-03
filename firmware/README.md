@@ -20,6 +20,7 @@ firmware/
 │   ├── storage.{c,h}          # NVS + LittleFS (web assets)
 │   ├── led.{c,h}              # WS2812 rainbow task + brightness
 │   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
+│   ├── status.{c,h}           # shared status payload + periodic WS push
 │   ├── http_server.{c,h}      # static/gzip SPA server + /ws registration
 │   ├── websocket.{c,h}        # /ws endpoint, send + broadcast queue
 │   ├── jsonrpc.{c,h}          # JSON-RPC 2.0 builders/parser (cJSON)
@@ -35,6 +36,7 @@ firmware/
 ├── sdkconfig.defaults.esp32    # 4 MB flash + partitions.csv
 ├── sdkconfig.defaults.esp32s3  # 8 MB flash + partitions_8mb.csv
 ├── scripts/
+│   ├── build_webapp.sh      # build + stage the webapp (run by idf.py build)
 │   ├── flash_client.py         # upload to the OpenOCD tunnel
 │   └── debug.sh                # target-aware GDB launcher
 └── README.md
@@ -64,6 +66,7 @@ then run from `firmware/`:
 # Pick the board once (regenerates sdkconfig):
 idf.py set-target esp32s3      # or: idf.py set-target esp32
 
+# Builds the webapp into firmware/www and then the firmware image:
 idf.py build
 
 # Flash. This auto-detects how the board is connected:
@@ -72,6 +75,12 @@ idf.py build
 #   all      -> bootloader + partition table + app + storage
 bash scripts/flash.sh app
 ```
+
+`idf.py build` also builds the SvelteKit webapp (via
+`scripts/build_webapp.sh`) and stages it into `firmware/www` before the LittleFS
+image is generated, so a plain build/flash always produces a complete, current
+image. The webapp step is skipped when `firmware/www` is already newer than the
+webapp sources.
 
 ### How flashing is routed
 
@@ -132,7 +141,13 @@ The HTTP server serves the Svelte web app and exposes a WebSocket endpoint at
 {"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}
 // unsolicited push (notification, no id)
 {"jsonrpc":"2.0","method":"settings","params":{…}}
+{"jsonrpc":"2.0","method":"status","params":{…}}
 ```
+
+Besides `settings`, the firmware pushes a `status` notification to every
+connected client every few seconds (and once to each client as it connects), so
+the UI gets live uptime/RSSI without polling `get_status`. Both `get_status` and
+the push are built by the single `status_snapshot()` helper in `main/status.c`.
 
 | Method         | Params          | Result                          |
 | -------------- | --------------- | ------------------------------- |

@@ -121,6 +121,25 @@ esp_err_t websocket_register(httpd_handle_t server) {
   return ret;
 }
 
+int websocket_client_fds(int *fds, int max) {
+  if (!s_server || !fds || max <= 0) {
+    return 0;
+  }
+
+  size_t count = (size_t)max;
+  if (httpd_get_client_list(s_server, &count, fds) != ESP_OK) {
+    return 0;
+  }
+
+  int written = 0;
+  for (size_t i = 0; i < count; i++) {
+    if (httpd_ws_get_fd_info(s_server, fds[i]) == HTTPD_WS_CLIENT_WEBSOCKET) {
+      fds[written++] = fds[i];
+    }
+  }
+  return written;
+}
+
 esp_err_t websocket_send_json(int fd, const cJSON *msg) {
   if (!s_server || !msg) {
     return ESP_FAIL;

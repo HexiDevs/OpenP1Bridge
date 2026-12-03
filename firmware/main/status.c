@@ -1,0 +1,88 @@
+#include "status.h"
+
+#include <string.h>
+
+#include "app_config.h"
+#include "jsonrpc.h"
+#include "led.h"
+#include "websocket.h"
+#include "wifi.h"
+
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+// Broadcast the status this often, and poll the client list this often to catch
+// newly connected clients quickly.
+#define STATUS_PUSH_INTERVAL_MS 3000
+#define STATUS_PUSH_TICK_MS 500
+#define STATUS_MAX_CLIENTS 16
+// Upper bound on socket fds, used to remember which clients already got their
+// initial snapshot (CONFIG_LWIP_MAX_SOCKETS is well below this).
+#define STATUS_MAX_FD 64
+
+cJSON *status_snapshot(void) {
+  cJSON *result = cJSON_CreateObject();
+  cJSON_AddStringToObject(result, "version", APP_VERSION);
+  cJSON_AddNumberToObject(result, "uptime_ms",
+                          (double)(esp_timer_get_time() / 1000));
+
+  wifi_status_t wifi = wifi_get_status();
+  cJSON *wifi_obj = cJSON_AddObjectToObject(result, "wifi");
+  cJSON_AddBoolToObject(wifi_obj, "connected", wifi.connected);
+  cJSON_AddBoolToObject(wifi_obj, "ap_mode", wifi.ap_mode);
+  cJSON_AddStringToObject(wifi_obj, "ssid", wifi.ssid);
+  cJSON_AddStringToObject(wifi_obj, "ip", wifi.ip);
+  cJSON_AddNumberToObject(wifi_obj, "rssi", wifi.rssi);
+
+  cJSON *led_obj = cJSON_AddObjectToObject(result, "led");
+  cJSON_AddNumberToObject(led_obj, "brightness", led_get_brightness());
+
+  return result;
+}
+
+// Send the current status to one client as a JSON-RPC notification.
+static void status_send_to(int fd) {
+  cJSON *notification = jsonrpc_notification_new("status", status_snapshot());
+  websocket_send_json(fd, notification);
+  cJSON_Delete(notification);
+}
+
+static void status_push_task(void *arg) {
+  (void)arg;
+
+  // Clients that already received their initial snapshot, so we only greet each
+  // connection once (and not again if its fd is reused after a disconnect).
+  bool greeted[STATUS_MAX_FD] = {0};
+  int elapsed_ms = 0;
+
+  while (1) {
+    vTaskDelay(pdMS_TO_TICKS(STATUS_PUSH_TICK_MS));
+
+    int fds[STATUS_MAX_CLIENTS];
+    int count = websocket_client_fds(fds, STATUS_MAX_CLIENTS);
+
+    bool present[STATUS_MAX_FD] = {0};
+    for (int i = 0; i < count; i++) {
+      int fd = fds[i];
+      if (fd < 0 || fd >= STATUS_MAX_FD) {
+        continue;
+      }
+      present[fd] = true;
+      if (!greeted[fd]) {
+        status_send_to(fd);
+      }
+    }
+    memcpy(greeted, present, sizeof(greeted));
+
+    elapsed_ms += STATUS_PUSH_TICK_MS;
+    if (elapsed_ms >= STATUS_PUSH_INTERVAL_MS) {
+      elapsed_ms = 0;
+      websocket_broadcast_event("status", status_snapshot());
+    }
+  }
+}
+
+void status_push_start(void) {
+  xTaskCreate(status_push_task, "status_push", 4096, NULL, 4, NULL);
+}
