@@ -1,13 +1,13 @@
 [
 	{
 		"label": "ESP-IDF: Set Target ESP32-S3 (Clean)",
-		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py fullclean && idf.py set-target esp32s3",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py fullclean && idf.py set-target esp32s3",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
 	{
 		"label": "ESP-IDF: Build",
-		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py build",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
@@ -19,7 +19,7 @@
 	},
 	{
 		"label": "ESP-IDF: Build & Flash",
-		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x10000",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x10000",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
@@ -31,19 +31,19 @@
 	},
 	{
 		"label": "Webapp: Build & Flash LittleFS",
-		"command": "cd webapp && bun run build && cd .. && rm -rf firmware/www && mkdir -p firmware/www && cp -r webapp/build/. firmware/www/ && export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x310000 build/storage.bin",
+		"command": "cd webapp && bun run build && cd .. && rm -rf firmware/www && mkdir -p firmware/www && cp -r webapp/build/. firmware/www/ && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x310000 build/storage.bin",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
 	{
 		"label": "ESP-IDF: Build & Flash All",
-		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x0 build/bootloader/bootloader.bin && python3 scripts/flash_client.py 0x8000 build/partition_table/partition-table.bin && python3 scripts/flash_client.py 0x10000 && python3 scripts/flash_client.py 0x310000 build/storage.bin",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && python3 scripts/flash_client.py 0x0 build/bootloader/bootloader.bin && python3 scripts/flash_client.py 0x8000 build/partition_table/partition-table.bin && python3 scripts/flash_client.py 0x10000 && python3 scripts/flash_client.py 0x310000 build/storage.bin",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
 	{
 		"label": "ESP-IDF: Debug (GDB)",
-		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && APP=$(python3 -c \"import json; print(json.load(open('build/project_description.json'))['project_name'])\") && xtensa-esp32s3-elf-gdb -ex 'target remote 127.0.0.1:3333' -ex 'monitor reset halt' -ex 'maintenance flush register-cache' -ex 'thb app_main' -ex 'c' build/${APP}.elf",
+		"command": ". $IDF_PATH/export.sh && cd firmware && APP=$(python3 -c \"import json; print(json.load(open('build/project_description.json'))['project_name'])\") && xtensa-esp32s3-elf-gdb -ex 'target remote 127.0.0.1:3333' -ex 'monitor reset halt' -ex 'maintenance flush register-cache' -ex 'thb app_main' -ex 'c' build/${APP}.elf",
 		"use_new_terminal": true,
 		"allow_concurrent_runs": false
 	},
@@ -55,7 +55,7 @@
 	},
 	{
 		"label": "ESP-IDF: Menuconfig",
-		"command": "export IDF_PATH=$HOME/esp/espidf && . $IDF_PATH/export.sh && cd firmware && idf.py menuconfig",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py menuconfig",
 		"use_new_terminal": true,
 		"allow_concurrent_runs": false
 	}

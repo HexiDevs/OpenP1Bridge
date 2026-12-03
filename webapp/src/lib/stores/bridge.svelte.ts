@@ -51,6 +51,11 @@ class BridgeStore {
 		-1120, -1380, -1650, -1490, -1910, -2140, -1780, -1620, -1950, -2080, -1740, -1840
 	]);
 
+	// Gasverbruik per uur (m³) — mockdata voor de statuspagina.
+	gasHistory = $state<number[]>([
+		0.42, 0.38, 0.51, 0.47, 0.62, 0.58, 0.71, 0.66, 0.54, 0.49, 0.45, 0.4
+	]);
+
 	private tick = 0;
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private consumers = 0;

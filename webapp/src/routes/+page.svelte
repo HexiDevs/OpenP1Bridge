@@ -1,10 +1,29 @@
 <script lang="ts">
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import EnergyFlow from '#lib/components/EnergyFlow.svelte';
-	import InfoRow from '#lib/components/InfoRow.svelte';
-	import PowerChart from '#lib/components/PowerChart.svelte';
-	import { bridge } from '#lib/stores/bridge.svelte.js';
+	import UsageChart from '#lib/components/UsageChart.svelte';
+	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
+
+	const powerPoints = $derived.by(() => {
+		const now = Date.now();
+		const interval = 1800;
+		return bridge.history.map((value, i) => ({
+			date: new Date(now - (bridge.history.length - 1 - i) * interval),
+			value,
+			plot: Math.abs(value)
+		}));
+	});
+
+	const gasPoints = $derived.by(() => {
+		const now = Date.now();
+		const interval = 3_600_000;
+		return bridge.gasHistory.map((value, i) => ({
+			date: new Date(now - (bridge.gasHistory.length - 1 - i) * interval),
+			value
+		}));
+	});
+
+	const latestGas = $derived(bridge.gasHistory[bridge.gasHistory.length - 1] ?? 0);
+	const powerDirection = $derived(bridge.latestPower < 0 ? 'teruglevering' : 'verbruik');
 </script>
 
 <svelte:head>
@@ -18,37 +37,36 @@
 	inverter={{ status: bridge.enabled ? 'Verbonden' : 'Inactief', health: bridge.health }}
 />
 
-<PowerChart history={bridge.history} health={bridge.health} />
+<div class="space-y-3">
+	<UsageChart
+		title="Vermogen"
+		range="laatste 20 s"
+		points={powerPoints}
+		seriesKey="power"
+		seriesLabel="Vermogen"
+		color="#00bc7d"
+		value={formatWatts(bridge.latestPower)}
+		valueCaption={powerDirection}
+		valueKey="plot"
+		formatValue={(v) => formatWatts(v)}
+		formatX={(date) =>
+			date.toLocaleTimeString('nl-NL', {
+				hour: '2-digit',
+				minute: '2-digit',
+				second: '2-digit'
+			})}
+	/>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title class="font-semibold">Systeemgegevens</Card.Title>
-		<Card.Action class="text-xs text-muted-foreground tabular-nums">
-			{bridge.ipAddress} · {bridge.wifiRssi} dBm
-		</Card.Action>
-	</Card.Header>
-
-	<Card.Content class="space-y-3">
-		<div class="space-y-2">
-			<InfoRow label="Slimme meter (P1)" value="DSMR 5.0 · 1s geleden" health="ok" />
-			<InfoRow
-				label="OpenP1Bridge"
-				value={bridge.enabled ? 'MQTT verbonden · Actief' : 'MQTT verbonden · Gepauzeerd'}
-				health={bridge.enabled ? 'ok' : 'off'}
-			/>
-			<InfoRow
-				label="SolarEdge omvormer"
-				value={bridge.enabled ? 'SunSpec RS485 ok' : 'Stand-by'}
-				health={bridge.enabled ? 'ok' : 'off'}
-			/>
-		</div>
-
-		<Button
-			class="h-10 w-full rounded-xl text-xs font-semibold"
-			variant={bridge.enabled ? 'outline' : 'default'}
-			onclick={() => bridge.toggle()}
-		>
-			{bridge.enabled ? 'Bridge uitschakelen' : 'Bridge inschakelen'}
-		</Button>
-	</Card.Content>
-</Card.Root>
+	<UsageChart
+		title="Gasverbruik"
+		range="12 uur"
+		points={gasPoints}
+		seriesKey="gas"
+		seriesLabel="Gas"
+		color="#f59e0b"
+		value={`${latestGas.toFixed(2)} m³`}
+		valueCaption="laatste uur"
+		formatValue={(v) => `${v.toFixed(2)} m³`}
+		formatX={(date) => date.toLocaleTimeString('nl-NL', { hour: '2-digit' })}
+	/>
+</div>
