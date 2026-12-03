@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { BoltBoldIcon, CpuBoltBoldIcon, Sun2BoldIcon } from '@solar-icons/svelte';
+	import BoltBoldIcon from '@solar-icons/svelte/bold/bolt';
+	import CpuBoltBoldIcon from '@solar-icons/svelte/bold/cpu-bolt';
+	import Sun2BoldIcon from '@solar-icons/svelte/bold/sun-2';
 	import type { NodeHealth } from '#lib/types.js';
 
 	interface NodeInfo {
