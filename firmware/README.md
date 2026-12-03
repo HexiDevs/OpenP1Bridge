@@ -80,5 +80,21 @@ for whichever target is active.
 The equivalent editor tasks live in `.zed/tasks.json` (set target, build,
 flash app, flash storage, build+flash all, debug, monitor).
 
+### Monitoring serial output
+
+`scripts/monitor.sh` mirrors the flash routing: it streams the shared-rig
+serial tunnel if `127.0.0.1:5555` is reachable, otherwise it runs
+`idf.py monitor` on the directly attached board.
+
+```bash
+bash scripts/monitor.sh            # auto-detect
+bash scripts/monitor.sh local      # force the locally attached board
+bash scripts/monitor.sh tunnel     # force the shared-rig tunnel
+PORT=/dev/ttyUSB0 MONITOR_BAUD=115200 bash scripts/monitor.sh local
+```
+
+Overrides: `MONITOR_TUNNEL_HOST` / `MONITOR_TUNNEL_PORT` for the tunnel
+endpoint, and `PORT` / `MONITOR_BAUD` for local monitoring.
+
 Build artifacts (such as `build/firmware.bin` and `build/firmware.elf`) are
 written to `firmware/build/`.

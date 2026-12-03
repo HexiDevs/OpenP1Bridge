@@ -61,7 +61,13 @@
 	},
 	{
 		"label": "ESP-IDF: Monitor (Serial)",
-		"command": "python3 -c \"import socket,sys,threading; s=socket.create_connection(('127.0.0.1',5555)); threading.Thread(target=lambda: [sys.stdout.buffer.write(d) or sys.stdout.buffer.flush() for d in iter(lambda: s.recv(1024), b'')], daemon=True).start(); input()\"",
+		"command": ". $IDF_PATH/export.sh && cd firmware && bash scripts/monitor.sh auto",
+		"use_new_terminal": true,
+		"allow_concurrent_runs": false
+	},
+	{
+		"label": "ESP-IDF: Monitor (Local Serial)",
+		"command": ". $IDF_PATH/export.sh && cd firmware && bash scripts/monitor.sh local",
 		"use_new_terminal": true,
 		"allow_concurrent_runs": false
 	},
