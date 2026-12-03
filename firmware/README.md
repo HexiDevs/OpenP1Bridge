@@ -26,7 +26,6 @@ firmware/
 │   ├── jsonrpc.{c,h}          # JSON-RPC 2.0 builders/parser (cJSON)
 │   └── commands/
 │       ├── commands.{c,h}     # command_ctx_t + dispatch + method table
-│       ├── cmd_ping.c
 │       ├── cmd_status.c
 │       ├── cmd_settings.c
 │       └── cmd_restart.c
@@ -151,7 +150,6 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 
 | Method         | Params          | Result                          |
 | -------------- | --------------- | ------------------------------- |
-| `ping`         | –               | `{pong:true}`                   |
 | `get_status`   | –               | version, uptime, Wi-Fi, LED     |
 | `get_settings` | –               | `{active, pending, has_pending}`|
 | `set_settings` | partial object  | updated settings state + push   |

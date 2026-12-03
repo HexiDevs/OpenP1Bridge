@@ -59,6 +59,10 @@ static void status_push_task(void *arg) {
   while (1) {
     vTaskDelay(pdMS_TO_TICKS(STATUS_PUSH_TICK_MS));
 
+    // Sample the link quality first so every snapshot below (greeting and
+    // periodic broadcast) carries a current RSSI.
+    wifi_refresh_rssi();
+
     int fds[STATUS_MAX_CLIENTS];
     int count = websocket_client_fds(fds, STATUS_MAX_CLIENTS);
 

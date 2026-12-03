@@ -216,6 +216,17 @@ void wifi_init(void) {
 
 wifi_status_t wifi_get_status(void) { return s_status; }
 
+void wifi_refresh_rssi(void) {
+  if (!s_status.connected || s_status.ap_mode) {
+    return;
+  }
+
+  wifi_ap_record_t ap;
+  if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+    s_status.rssi = ap.rssi;
+  }
+}
+
 int wifi_scan(wifi_ap_t *out, int max) {
   if (!out || max <= 0) {
     return 0;

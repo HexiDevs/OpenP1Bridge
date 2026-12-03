@@ -12,7 +12,6 @@ idf_component_register(
         "websocket.c"
         "jsonrpc.c"
         "commands/commands.c"
-        "commands/cmd_ping.c"
         "commands/cmd_status.c"
         "commands/cmd_settings.c"
         "commands/cmd_wifi_scan.c"

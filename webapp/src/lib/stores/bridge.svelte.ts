@@ -31,6 +31,8 @@ class BridgeStore {
 	/** True when the firmware is currently running its (fallback) access point. */
 	wifiApMode = $state(false);
 	wifiSsid = $state('');
+	/** The device's actual current IP from the `status` push (DHCP or static). */
+	wifiIp = $state('');
 	wifiPassword = $state('');
 	apMode = $state(false);
 	apSsid = $state('');
@@ -149,6 +151,7 @@ class BridgeStore {
 		this.wifiConnected = status.wifi.connected;
 		this.wifiApMode = status.wifi.ap_mode;
 		if (status.wifi.ssid) this.wifiSsid = status.wifi.ssid;
+		if (status.wifi.ip && status.wifi.ip !== '0.0.0.0') this.wifiIp = status.wifi.ip;
 		this.wifiRssi = status.wifi.rssi;
 		this.ledBrightness = status.led.brightness;
 	}

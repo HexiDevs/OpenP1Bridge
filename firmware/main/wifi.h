@@ -29,6 +29,12 @@ void wifi_init(void);
 // Snapshot of the current connection state.
 wifi_status_t wifi_get_status(void);
 
+// Query the driver for the current station RSSI and store it in the snapshot.
+// Cheap, non-blocking; call periodically (the status push does) so the reported
+// signal strength stays fresh instead of only being sampled when the link came
+// up. A no-op while disconnected or running as an access point.
+void wifi_refresh_rssi(void);
+
 // Blocking scan for nearby networks; returns the number written to `out`
 // (up to `max`).
 int wifi_scan(wifi_ap_t *out, int max);

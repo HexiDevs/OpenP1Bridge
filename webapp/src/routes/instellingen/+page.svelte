@@ -149,7 +149,7 @@
 				href="/instellingen/ip-address"
 			/>
 		{:else}
-			<SettingsRow label="IP-adres" value={`${bridge.ipAddress} · automatisch`} />
+			<SettingsRow label="IP-adres" value={`${bridge.wifiIp || '—'} · automatisch`} />
 		{/if}
 	</div>
 

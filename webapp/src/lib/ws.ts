@@ -44,10 +44,11 @@ interface PendingCall {
 
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_MAX_MS = 10_000;
-// The firmware pushes a `status` notification every ~3 s and answers `ping`.
-// A connection that stays silent for longer than this is dead — most often a
-// half-open socket left behind by a reboot, which the browser never reports as
-// closed — so we tear it down ourselves and let the reconnect loop run.
+// The firmware pushes a `status` notification every ~3 s, which keeps the link
+// visibly alive. A connection that stays silent for longer than this is dead —
+// most often a half-open socket left behind by a reboot, which the browser never
+// reports as closed — so we tear it down ourselves and let the reconnect loop
+// run.
 const HEARTBEAT_INTERVAL_MS = 4_000;
 const HEARTBEAT_TIMEOUT_MS = 10_000;
 
@@ -144,17 +145,13 @@ export class BridgeClient {
 		const ws = this.ws;
 		if (!ws) return;
 
-		// No traffic (status push, command reply, pong) for too long: treat the
-		// link as dead even if the browser still believes it is open.
+		// No traffic (status push, command reply) for too long: treat the link
+		// as dead even if the browser still believes it is open. The periodic
+		// `status` push refreshes `lastActivity`, so a half-open socket that
+		// silently swallows frames times out here.
 		if (Date.now() - this.lastActivity > HEARTBEAT_TIMEOUT_MS) {
 			this.dropConnection();
-			return;
 		}
-
-		if (ws.readyState !== WebSocket.OPEN) return;
-		// Actively probe; the pong (or the periodic status push) refreshes
-		// `lastActivity`. A half-open socket swallows the ping.
-		void this.call('ping').catch(() => {});
 	}
 
 	/** Discard the current socket and reconnect, without waiting for onclose. */

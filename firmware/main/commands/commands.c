@@ -12,7 +12,6 @@ static const char *TAG = APP_LOG_TAG;
 
 // One handler per command. Adding a command means adding a file and one row
 // below.
-extern void cmd_ping(command_ctx_t *ctx);
 extern void cmd_get_status(command_ctx_t *ctx);
 extern void cmd_get_settings(command_ctx_t *ctx);
 extern void cmd_set_settings(command_ctx_t *ctx);
@@ -25,7 +24,6 @@ typedef struct {
 } command_entry_t;
 
 static const command_entry_t k_commands[] = {
-    {"ping", cmd_ping},
     {"get_status", cmd_get_status},
     {"get_settings", cmd_get_settings},
     {"set_settings", cmd_set_settings},

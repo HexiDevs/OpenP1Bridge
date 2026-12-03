@@ -66,7 +66,7 @@
 				value={bridge.wifiConnected ? `${bridge.wifiSsid} (${bridge.wifiRssi} dBm)` : 'Offline'}
 				health={bridge.wifiConnected ? 'ok' : 'error'}
 			/>
-			<InfoRow label="IP-adres" value={bridge.ipAddress} />
+			<InfoRow label="IP-adres" value={bridge.wifiIp || '—'} />
 			<InfoRow
 				label="MQTT-broker"
 				value={bridge.mqttConnected ? bridge.mqttBroker : 'Niet verbonden'}
