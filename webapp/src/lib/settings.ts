@@ -219,7 +219,7 @@ export const settings: Record<string, SettingDef> = {
 		id: 'p1-host',
 		label: 'P1-host',
 		description:
-			'Adres van de bron. HomeWizard: IP of hostnaam van de meter. Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123.',
+			'Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123.',
 		type: 'text',
 		required: true,
 		placeholder: '192.168.1.50',

@@ -35,6 +35,62 @@ static p1_reading_t s_reading;
 static SemaphoreHandle_t s_lock;
 static const p1_source_t *s_active;
 
+// Rolling history kept on the device so the dashboard can render trends without
+// the webapp having to accumulate them. Power covers the last 20 s (one sample
+// per push tick, ~1 s); gas covers the last 10 min (one sample every 30 s).
+#define P1_POWER_HISTORY 20
+#define P1_GAS_HISTORY 20
+#define P1_GAS_SAMPLE_MS 30000
+
+typedef struct {
+  int64_t t_ms; // esp_timer timestamp (ms since boot)
+  double value;
+} p1_sample_t;
+
+static p1_sample_t s_power_hist[P1_POWER_HISTORY];
+static int s_power_count; // number of valid entries (<= P1_POWER_HISTORY)
+static int s_power_head;  // index of the oldest entry
+
+static p1_sample_t s_gas_hist[P1_GAS_HISTORY];
+static int s_gas_count;
+static int s_gas_head;
+static int64_t s_last_gas_sample_ms;
+
+// Append to a ring buffer, dropping the oldest entry when full.
+static void ring_push(p1_sample_t *buf, int cap, int *count, int *head,
+                      int64_t t_ms, double value) {
+  if (*count < cap) {
+    int idx = (*head + *count) % cap;
+    buf[idx].t_ms = t_ms;
+    buf[idx].value = value;
+    (*count)++;
+  } else {
+    buf[*head].t_ms = t_ms;
+    buf[*head].value = value;
+    *head = (*head + 1) % cap;
+  }
+}
+
+// Serialise a ring buffer as a JSON array of [t_ms, value] pairs (oldest
+// first). When `relative` is true, values are emitted as a delta from the
+// oldest sample so a slowly rising meter (gas) starts near zero.
+static cJSON *ring_to_json(const p1_sample_t *buf, int cap, int count, int head,
+                           bool relative) {
+  cJSON *arr = cJSON_CreateArray();
+  double base = 0;
+  if (relative && count > 0) {
+    base = buf[head].value;
+  }
+  for (int i = 0; i < count; i++) {
+    const p1_sample_t *s = &buf[(head + i) % cap];
+    cJSON *pair = cJSON_CreateArray();
+    cJSON_AddItemToArray(pair, cJSON_CreateNumber((double)s->t_ms));
+    cJSON_AddItemToArray(pair, cJSON_CreateNumber(s->value - base));
+    cJSON_AddItemToArray(arr, pair);
+  }
+  return arr;
+}
+
 int p1_source_count(void) { return k_plugin_count; }
 
 const p1_source_t *p1_source_at(int index) {
@@ -90,7 +146,20 @@ cJSON *p1_snapshot_json(void) {
   cJSON_AddNumberToObject(o, "voltage_v", r.voltage_v);
   cJSON_AddNumberToObject(o, "current_a", r.current_a);
   cJSON_AddNumberToObject(o, "last_update_ms", (double)r.last_update_ms);
-  cJSON_AddStringToObject(o, "source", s_active && s_active->id ? s_active->id : "");
+  cJSON_AddStringToObject(o, "source",
+                          s_active && s_active->id ? s_active->id : "");
+
+  // Device-side trend buffers: power over the last ~20 s, gas (relative to the
+  // start of the window) over the last ~10 min. Each entry is [t_ms, value].
+  if (xSemaphoreTake(s_lock, portMAX_DELAY) == pdTRUE) {
+    cJSON_AddItemToObject(o, "power_history",
+                          ring_to_json(s_power_hist, P1_POWER_HISTORY,
+                                       s_power_count, s_power_head, false));
+    cJSON_AddItemToObject(o, "gas_history",
+                          ring_to_json(s_gas_hist, P1_GAS_HISTORY, s_gas_count,
+                                       s_gas_head, true));
+    xSemaphoreGive(s_lock);
+  }
   return o;
 }
 
@@ -99,6 +168,11 @@ void p1_init(void) {
     s_lock = xSemaphoreCreateMutex();
   }
   memset(&s_reading, 0, sizeof(s_reading));
+  s_power_count = 0;
+  s_power_head = 0;
+  s_gas_count = 0;
+  s_gas_head = 0;
+  s_last_gas_sample_ms = 0;
 
   const char *id = settings_get_string("p1Source", "local");
   // Migrate the old two-value setting.
@@ -135,6 +209,18 @@ static void p1_push_task(void *arg) {
     vTaskDelay(pdMS_TO_TICKS(1000));
     p1_reading_t r = p1_get_reading();
     if (r.valid) {
+      int64_t now_ms = esp_timer_get_time() / 1000;
+      if (xSemaphoreTake(s_lock, portMAX_DELAY) == pdTRUE) {
+        ring_push(s_power_hist, P1_POWER_HISTORY, &s_power_count, &s_power_head,
+                  now_ms, r.power_w);
+        if (s_last_gas_sample_ms == 0 ||
+            now_ms - s_last_gas_sample_ms >= P1_GAS_SAMPLE_MS) {
+          s_last_gas_sample_ms = now_ms;
+          ring_push(s_gas_hist, P1_GAS_HISTORY, &s_gas_count, &s_gas_head,
+                    now_ms, r.gas_m3);
+        }
+        xSemaphoreGive(s_lock);
+      }
       websocket_broadcast_event("p1", p1_snapshot_json());
     }
   }

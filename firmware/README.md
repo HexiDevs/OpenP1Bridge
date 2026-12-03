@@ -55,10 +55,10 @@ The target selects both the flash size and the partition table via
 `sdkconfig.defaults.<target>`. Switching targets regenerates `sdkconfig`, so
 always use `set-target` (not just a rebuild) when changing boards:
 
-| Board          | Flash | Partition table      | Storage (LittleFS) |
-| -------------- | ----- | -------------------- | ------------------ |
-| ESP32-S3       | 8 MB  | `partitions_8mb.csv` | 1.5 MB             |
-| ESP32 (classic)| 4 MB  | `partitions.csv`     | 1.4 MB             |
+| Board           | Flash | Partition table      | Storage (LittleFS) |
+| --------------- | ----- | -------------------- | ------------------ |
+| ESP32-S3        | 8 MB  | `partitions_8mb.csv` | 1.5 MB             |
+| ESP32 (classic) | 4 MB  | `partitions.csv`     | 1.4 MB             |
 
 Both layouts use dual OTA app slots plus the LittleFS `storage` partition that
 holds the web UI. The SvelteKit build is ~1.1 MB, so it fits the storage
@@ -156,14 +156,14 @@ connected client every few seconds (and once to each client as it connects), so
 the UI gets live uptime/RSSI without polling `get_status`. Both `get_status` and
 the push are built by the single `status_snapshot()` helper in `main/status.c`.
 
-| Method         | Params          | Result                          |
-| -------------- | --------------- | ------------------------------- |
-| `get_status`   | –               | version, uptime, Wi-Fi, LED, P1 |
-| `get_settings` | –               | `{active, pending, has_pending}`|
-| `set_settings` | partial object  | updated settings state + push   |
-| `wifi_scan`    | –               | `{networks:[{ssid,rssi,secure}]}`|
-| `get_p1_sources`| –              | `[{id,label}]` (source plugins) |
-| `restart`      | –               | `{restarting:true}`             |
+| Method           | Params         | Result                            |
+| ---------------- | -------------- | --------------------------------- |
+| `get_status`     | –              | version, uptime, Wi-Fi, LED, P1   |
+| `get_settings`   | –              | `{active, pending, has_pending}`  |
+| `set_settings`   | partial object | updated settings state + push     |
+| `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}` |
+| `get_p1_sources` | –              | `[{id,label}]` (source plugins)   |
+| `restart`        | –              | `{restarting:true}`               |
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
 `void cmd_<name>(command_ctx_t *)` and add one row to `k_commands[]` in
@@ -177,12 +177,12 @@ pushes a source-agnostic `p1_reading_t` to a sink; the manager (`p1.c`), the
 `status` payload and the webapp never see anything source-specific. The active
 source is the `p1Source` setting:
 
-| `p1Source`      | Transport | Configuration |
-| --------------- | --------- | ------------- |
-| `local`         | DSMR UART | RX GPIO 12, 115200 8N1 (no inversion), `baudRate` |
-| `esphome`       | MQTT      | `mqttBroker`, `p1PowerTopic`, `p1GasTopic`, … (covers slimmelezer) |
-| `homewizard`    | HTTP      | `p1Host` → `GET /api/v1/data` |
-| `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, … |
+| `p1Source`      | Transport | Configuration                                                                                                  |
+| --------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `local`         | DSMR UART | RX GPIO 12, 115200 8N1 (no inversion), `baudRate`                                                              |
+| `esphome`       | MQTT      | `mqttBroker`, `p1PowerTopic`, `p1GasTopic`, … (covers slimmelezer)                                             |
+| `homewizard`    | HTTP      | `p1Host` → auto-detects via `GET /api`: v1 `GET /api/v1/data`, or v2 `POST /api/user` + `GET /api/measurement` |
+| `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, …                                                         |
 
 The manager broadcasts a `p1` notification about once a second and includes the
 latest reading in `get_status`. Adding a source is one new `p1_source_*.c` file,
@@ -229,4 +229,3 @@ The browser client
 lives in `webapp/src/lib/ws.ts` (`BridgeClient`) and is wired into
 `webapp/src/lib/stores/bridge.svelte.ts`; it no longer stores settings in
 localStorage.
-

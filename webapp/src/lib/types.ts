@@ -22,6 +22,10 @@ export interface P1Data {
 	current_a: number;
 	last_update_ms: number;
 	source: string;
+	/** Device-side trend buffers: `[t_ms, value]` pairs, oldest first. */
+	power_history?: [number, number][];
+	/** Gas over the last ~10 min, relative to the start of the window. */
+	gas_history?: [number, number][];
 }
 
 export interface WifiNetwork {

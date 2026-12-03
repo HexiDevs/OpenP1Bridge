@@ -1,24 +1,22 @@
 <script lang="ts">
 	import EnergyFlow from '#lib/components/EnergyFlow.svelte';
 	import UsageChart from '#lib/components/UsageChart.svelte';
-	import { bridge, formatWatts, GAS_INTERVAL_MS, POWER_INTERVAL_MS } from '#lib/stores/bridge.svelte.js';
+	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
 
-	const powerPoints = $derived.by(() => {
-		const now = Date.now();
-		return bridge.history.map((value, i) => ({
-			date: new Date(now - (bridge.history.length - 1 - i) * POWER_INTERVAL_MS),
-			value,
-			plot: Math.abs(value)
-		}));
-	});
+	const powerPoints = $derived.by(() =>
+		bridge.history.map((p) => ({
+			date: new Date(p.t),
+			value: p.v,
+			plot: Math.abs(p.v)
+		}))
+	);
 
-	const gasPoints = $derived.by(() => {
-		const now = Date.now();
-		return bridge.gasHistory.map((value, i) => ({
-			date: new Date(now - (bridge.gasHistory.length - 1 - i) * GAS_INTERVAL_MS),
-			value
-		}));
-	});
+	const gasPoints = $derived.by(() =>
+		bridge.gasHistory.map((p) => ({
+			date: new Date(p.t),
+			value: p.v
+		}))
+	);
 
 	const powerDirection = $derived(bridge.latestPower < 0 ? 'teruglevering' : 'verbruik');
 	const p1SourceLabel = $derived(
@@ -69,7 +67,7 @@
 		color="#f59e0b"
 		value={`${bridge.latestGas.toFixed(3)} m³`}
 		valueCaption="meterstand"
-		formatValue={(v) => `${v.toFixed(3)} m³`}
+		formatValue={(v) => `+${v.toFixed(3)} m³`}
 		formatX={(date) => date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}
 	/>
 </div>

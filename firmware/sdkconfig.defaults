@@ -16,6 +16,12 @@ CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
 # WebSocket support in the HTTP server (used by the /ws endpoint).
 CONFIG_HTTPD_WS_SUPPORT=y
 
+# IPv6 is not needed: every P1 source talks to IPv4 LAN hosts (HomeWizard meter,
+# Home Assistant, MQTT broker). With IPv6 enabled the HTTP client tries the
+# meter's unroutable IPv6 address first and the connect hangs until select()
+# times out instead of falling back to IPv4.
+CONFIG_LWIP_IPV6=n
+
 # Custom partition table: dual OTA + LittleFS (see partitions.csv).
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

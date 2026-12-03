@@ -16,7 +16,10 @@ void p1_init(void);
 // Snapshot of the latest reading (thread-safe copy).
 p1_reading_t p1_get_reading(void);
 
-// `{valid, power_w, energy_import_kwh, ...}` — freshly allocated, caller owns.
+// `{valid, power_w, energy_import_kwh, ..., power_history, gas_history}` —
+// freshly allocated, caller owns. The two history arrays hold `[t_ms, value]`
+// pairs: power over the last ~20 s, gas (relative to the window start) over the
+// last ~10 min.
 cJSON *p1_snapshot_json(void);
 
 // Start the background task that broadcasts `p1` notifications. Call once,

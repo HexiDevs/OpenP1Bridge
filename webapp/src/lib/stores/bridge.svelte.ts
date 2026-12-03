@@ -49,13 +49,18 @@ const EMPTY_P1: P1Data = {
 	source: ''
 };
 
-// Power is sampled every ~1 s, so 20 points cover the last ~20 s.
+// The firmware keeps the trend buffers on-device: power over the last ~20 s and
+// gas (relative to the window start) over the last ~10 min. These constants are
+// only used as a fallback for older firmware that does not send the buffers.
 const HISTORY_MAX = 20;
-const POWER_INTERVAL_MS = 1800;
-// Gas changes slowly; sample it every 30 s so the chart shows a real trend.
 const GAS_MAX = 20;
 const GAS_SAMPLE_MS = 30_000;
-const GAS_INTERVAL_MS = 30_000;
+
+/** A single trend sample: timestamp (ms) and value. */
+export interface TrendPoint {
+	t: number;
+	v: number;
+}
 
 class BridgeStore {
 	enabled = $state(true);
@@ -108,9 +113,9 @@ class BridgeStore {
 	p1 = $state<P1Data>({ ...EMPTY_P1 });
 
 	/** Rolling power samples (W) for the dashboard chart. */
-	history = $state<number[]>([]);
-	/** Rolling gas meter readings (m³), sampled every 30 s. */
-	gasHistory = $state<number[]>([]);
+	history = $state<TrendPoint[]>([]);
+	/** Rolling gas trend (m³, relative to the window start) for the chart. */
+	gasHistory = $state<TrendPoint[]>([]);
 
 	private lastGasSampleMs = 0;
 
@@ -215,18 +220,29 @@ class BridgeStore {
 		if (status.p1) this.applyP1(status.p1);
 	}
 
-	/** Apply a live P1 reading and extend the rolling chart buffers. */
+	/** Apply a live P1 reading and refresh the trend buffers. */
 	private applyP1(p1: P1Data): void {
 		if (!p1 || typeof p1 !== 'object') return;
 		this.p1 = p1;
 		if (!p1.valid) return;
 
-		this.history = [...this.history.slice(-(HISTORY_MAX - 1)), p1.power_w];
+		// Prefer the device-side buffers; fall back to accumulating locally for
+		// firmware that predates them.
+		if (Array.isArray(p1.power_history)) {
+			this.history = p1.power_history.map(([t, v]) => ({ t, v }));
+		} else {
+			const now = Date.now();
+			this.history = [...this.history.slice(-(HISTORY_MAX - 1)), { t: now, v: p1.power_w }];
+		}
 
-		const now = Date.now();
-		if (this.lastGasSampleMs === 0 || now - this.lastGasSampleMs >= GAS_SAMPLE_MS) {
-			this.lastGasSampleMs = now;
-			this.gasHistory = [...this.gasHistory.slice(-(GAS_MAX - 1)), p1.gas_m3];
+		if (Array.isArray(p1.gas_history)) {
+			this.gasHistory = p1.gas_history.map(([t, v]) => ({ t, v }));
+		} else {
+			const now = Date.now();
+			if (this.lastGasSampleMs === 0 || now - this.lastGasSampleMs >= GAS_SAMPLE_MS) {
+				this.lastGasSampleMs = now;
+				this.gasHistory = [...this.gasHistory.slice(-(GAS_MAX - 1)), { t: now, v: p1.gas_m3 }];
+			}
 		}
 	}
 
@@ -290,5 +306,3 @@ export function formatWatts(watts: number): string {
 	const sign = watts > 0 ? '+' : '';
 	return `${sign}${watts.toLocaleString('nl-NL')} W`;
 }
-
-export { POWER_INTERVAL_MS, GAS_INTERVAL_MS };
