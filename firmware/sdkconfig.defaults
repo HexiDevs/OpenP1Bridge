@@ -1,0 +1,18 @@
+# Shared defaults for both ESP32 and ESP32-S3.
+# Do NOT set CONFIG_IDF_TARGET here — choose the target with
+# `idf.py set-target esp32` or `idf.py set-target esp32s3`.
+# Target-specific overrides live in sdkconfig.defaults.<target>.
+#
+# ESP-IDF merges, in order:
+#   sdkconfig.defaults  ->  sdkconfig.defaults.<target>  ->  sdkconfig (generated)
+
+# The espressif/mdns component defaults MDNS_ENABLE_CONSOLE_CLI to y, which makes
+# it require the 'console' component. This project uses MINIMAL_BUILD and does not
+# pull console into the build, so disable the mdns on-device CLI here.
+# Kept in sdkconfig.defaults so it survives 'idf.py set-target' / 'fullclean',
+# which regenerate sdkconfig from these defaults.
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+
+# Custom partition table: dual OTA + LittleFS (see partitions.csv).
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
