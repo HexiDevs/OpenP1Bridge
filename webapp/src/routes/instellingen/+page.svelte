@@ -14,6 +14,20 @@
 	const ipMode = $derived(bridge.pending.ipMode ?? bridge.ipMode);
 	const apMode = $derived(bridge.pending.apMode ?? bridge.apMode);
 
+	const uptimeLabel = $derived.by(() => {
+		const total = Math.floor(bridge.uptimeMs / 1000);
+		const days = Math.floor(total / 86_400);
+		const hours = Math.floor((total % 86_400) / 3600);
+		const minutes = Math.floor((total % 3600) / 60);
+		const seconds = total % 60;
+		const parts: string[] = [];
+		if (days) parts.push(`${days} d`);
+		if (hours || days) parts.push(`${hours} u`);
+		if (minutes || hours || days) parts.push(`${minutes} m`);
+		parts.push(`${seconds} s`);
+		return parts.join(' ');
+	});
+
 	const bridgeToggle = {
 		label: 'Bridge actief',
 		description:
@@ -264,6 +278,7 @@
 		/>
 		<div class="space-y-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
 			<p>Versie: v{bridge.version}</p>
+			<p>Uptime: {uptimeLabel}</p>
 			<p>Chip: ESP32-S3 (4 MB Flash)</p>
 			<p>Framework: ESP-IDF 6.3</p>
 			<p>Partities: ota_0 / ota_1 (2× 1,5 MB)</p>
