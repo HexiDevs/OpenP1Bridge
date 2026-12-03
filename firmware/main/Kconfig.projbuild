@@ -12,4 +12,15 @@ menu "OpenP1Bridge Configuration"
         help
             Wi-Fi password. Leave empty for open networks.
 
+    config LED_GPIO
+        int "WS2812 data GPIO"
+        default 48 if IDF_TARGET_ESP32S3
+        default 2 if IDF_TARGET_ESP32
+        default 48
+        help
+            GPIO connected to the addressable (WS2812) LED data line.
+            The production PCB wires it to GPIO 48 on the ESP32-S3; the
+            classic ESP32 dev board commonly uses GPIO 2. Override here if
+            your board differs.
+
 endmenu

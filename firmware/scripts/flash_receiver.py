@@ -12,7 +12,13 @@ while True:
     conn, _ = srv.accept()
     try:
         header = conn.recv(32).decode().strip()  # e.g. "0x10000 186464"
-        offset, size_str = header.split()
+        parts = header.split()
+        if len(parts) != 2:
+            # Reachability probes (or malformed clients) connect and disconnect
+            # without sending a valid header. Ignore them and keep serving.
+            print(f"Ignoring probe/malformed connection: {header!r}", flush=True)
+            continue
+        offset, size_str = parts
         expected_size = int(size_str)
 
         path = os.path.join(tempfile.gettempdir(), "remote_esp.bin").replace("\\", "/")

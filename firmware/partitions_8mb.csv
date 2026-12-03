@@ -1,0 +1,11 @@
+# 8 MB flash layout — used by the ESP32-S3 build (see sdkconfig.defaults.esp32s3).
+#
+# Dual OTA app slots (rollback-safe) plus a 1.5 MB LittleFS storage partition
+# for the web UI.
+# Name,   Type, SubType,  Offset,   Size,     Flags
+nvs,      data, nvs,      0x9000,   0x4000,
+otadata,  data, ota,      0xd000,   0x2000,
+phy_init, data, phy,      0xf000,   0x1000,
+ota_0,    app,  ota_0,    0x10000,  0x330000,
+ota_1,    app,  ota_1,    0x340000, 0x330000,
+storage,  data, littlefs, 0x670000, 0x190000,
