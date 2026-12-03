@@ -38,7 +38,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		required: true,
 		placeholder: 'OpenP1Bridge',
-		get: () => bridge.name,
+		get: () => bridge.pending.name ?? bridge.name,
 		save: (raw) => bridge.update({ name: raw.trim() })
 	},
 	hostname: {
@@ -48,7 +48,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		required: true,
 		placeholder: 'openp1bridge.local',
-		get: () => bridge.hostname,
+		get: () => bridge.pending.hostname ?? bridge.hostname,
 		save: (raw) => bridge.update({ hostname: raw.trim() })
 	},
 	'wifi-ssid': {
@@ -58,7 +58,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		required: true,
 		placeholder: 'ThuisNetwerk',
-		get: () => bridge.wifiSsid,
+		get: () => bridge.pending.wifiSsid ?? bridge.wifiSsid,
 		save: (raw) => bridge.update({ wifiSsid: raw.trim() }),
 		scan: async () => {
 			// Gesimuleerde scan; in de firmware komt hier een echte Wi-Fi-scan.
@@ -78,7 +78,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		secret: true,
 		placeholder: '••••••••',
-		get: () => bridge.wifiPassword,
+		get: () => bridge.pending.wifiPassword ?? bridge.wifiPassword,
 		save: (raw) => bridge.update({ wifiPassword: raw })
 	},
 	'ip-mode': {
@@ -91,7 +91,7 @@ export const settings: Record<string, SettingDef> = {
 			{ value: 'dhcp', label: 'Automatisch (DHCP)' },
 			{ value: 'static', label: 'Statisch' }
 		],
-		get: () => bridge.ipMode,
+		get: () => bridge.pending.ipMode ?? bridge.ipMode,
 		save: (raw) => bridge.update({ ipMode: raw as IpMode })
 	},
 	'ip-address': {
@@ -101,7 +101,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		required: true,
 		placeholder: '192.168.1.42',
-		get: () => bridge.ipAddress,
+		get: () => bridge.pending.ipAddress ?? bridge.ipAddress,
 		validate: (raw) => {
 			const parts = raw.trim().split('.');
 			const valid =
@@ -117,7 +117,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		required: true,
 		placeholder: '192.168.1.10:1883',
-		get: () => bridge.mqttBroker,
+		get: () => bridge.pending.mqttBroker ?? bridge.mqttBroker,
 		save: (raw) => bridge.update({ mqttBroker: raw.trim() })
 	},
 	watchdog: {
@@ -129,7 +129,7 @@ export const settings: Record<string, SettingDef> = {
 		unit: 's',
 		min: 1,
 		max: 60,
-		get: () => String(bridge.watchdogSec),
+		get: () => String(bridge.pending.watchdogSec ?? bridge.watchdogSec),
 		save: (raw) => bridge.update({ watchdogSec: Number(raw) })
 	},
 	'led-brightness': {
@@ -139,7 +139,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'number',
 		min: 0,
 		max: 255,
-		get: () => String(bridge.ledBrightness),
+		get: () => String(bridge.pending.ledBrightness ?? bridge.ledBrightness),
 		save: (raw) => bridge.update({ ledBrightness: Number(raw) })
 	},
 	'sunspec-id': {
@@ -149,7 +149,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'number',
 		min: 1,
 		max: 247,
-		get: () => String(bridge.sunspecId),
+		get: () => String(bridge.pending.sunspecId ?? bridge.sunspecId),
 		save: (raw) => bridge.update({ sunspecId: Number(raw) })
 	},
 	baudrate: {
@@ -161,7 +161,7 @@ export const settings: Record<string, SettingDef> = {
 			{ value: '9600', label: '9600 baud' },
 			{ value: '115200', label: '115200 baud' }
 		],
-		get: () => String(bridge.baudRate),
+		get: () => String(bridge.pending.baudRate ?? bridge.baudRate),
 		save: (raw) => bridge.update({ baudRate: Number(raw) })
 	},
 	'p1-source': {
@@ -174,7 +174,7 @@ export const settings: Record<string, SettingDef> = {
 			{ value: 'onboard', label: 'Ingebouwd (bedraad)' },
 			{ value: 'external', label: 'Extern (ESPHome / MQTT)' }
 		],
-		get: () => bridge.p1Source,
+		get: () => bridge.pending.p1Source ?? bridge.p1Source,
 		save: (raw) => bridge.update({ p1Source: raw as P1Source })
 	},
 	'p1-topic': {
@@ -185,7 +185,7 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		required: true,
 		placeholder: 'esphome/p1/sensor/power/state',
-		get: () => bridge.p1Topic,
+		get: () => bridge.pending.p1Topic ?? bridge.p1Topic,
 		save: (raw) => bridge.update({ p1Topic: raw.trim() })
 	}
 };
