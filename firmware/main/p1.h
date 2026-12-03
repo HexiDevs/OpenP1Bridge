@@ -1,0 +1,29 @@
+#pragma once
+
+#include "cJSON.h"
+#include "p1_source.h"
+
+// P1 manager
+// ----------
+// Owns the latest reading from whichever source plugin is active and exposes it
+// to the rest of the firmware in a source-agnostic shape. `p1_init()` selects
+// the plugin named by the `p1Source` setting and starts it; `p1_push_start()`
+// broadcasts a `p1` notification to connected clients roughly once a second.
+
+// Select and start the configured source. Requires settings to be initialised.
+void p1_init(void);
+
+// Snapshot of the latest reading (thread-safe copy).
+p1_reading_t p1_get_reading(void);
+
+// `{valid, power_w, energy_import_kwh, ...}` — freshly allocated, caller owns.
+cJSON *p1_snapshot_json(void);
+
+// Start the background task that broadcasts `p1` notifications. Call once,
+// after the WebSocket server is up.
+void p1_push_start(void);
+
+// Registry access (used by the `get_p1_sources` command and the manager).
+int p1_source_count(void);
+const p1_source_t *p1_source_at(int index);
+const p1_source_t *p1_source_by_id(const char *id);

@@ -32,7 +32,6 @@
 	onMount(() => {
 		bridge.init();
 		theme.init();
-		return bridge.retain();
 	});
 
 	// Slide tussen pagina's via de View Transitions API (valt terug op instant navigatie).

@@ -16,6 +16,7 @@ extern void cmd_get_status(command_ctx_t *ctx);
 extern void cmd_get_settings(command_ctx_t *ctx);
 extern void cmd_set_settings(command_ctx_t *ctx);
 extern void cmd_wifi_scan(command_ctx_t *ctx);
+extern void cmd_get_p1_sources(command_ctx_t *ctx);
 extern void cmd_restart(command_ctx_t *ctx);
 
 typedef struct {
@@ -28,6 +29,7 @@ static const command_entry_t k_commands[] = {
     {"get_settings", cmd_get_settings},
     {"set_settings", cmd_set_settings},
     {"wifi_scan", cmd_wifi_scan},
+    {"get_p1_sources", cmd_get_p1_sources},
     {"restart", cmd_restart},
 };
 

@@ -6,7 +6,7 @@
 	import SettingsRow from '#lib/components/SettingsRow.svelte';
 	import SettingsToggle from '#lib/components/SettingsToggle.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
-	import { settingValue } from '#lib/settings.js';
+	import { p1SourceFields, settingValue, settings } from '#lib/settings.js';
 
 	let actionFeedback = $state<string | null>(null);
 
@@ -200,14 +200,13 @@
 	<div class="pt-2">
 		<h2 class="pb-1 text-sm font-semibold text-foreground">P1-bron</h2>
 		<SettingsLink label="Bron" value={settingValue('p1-source')} href="/instellingen/p1-source" />
-		{#if p1Source === 'external'}
+		{#each p1SourceFields[p1Source] ?? [] as fieldId (fieldId)}
 			<SettingsLink
-				label="P1-topic"
-				value={settingValue('p1-topic')}
-				href="/instellingen/p1-topic"
+				label={settings[fieldId]?.label ?? fieldId}
+				value={settingValue(fieldId)}
+				href={`/instellingen/${fieldId}`}
 			/>
-		{/if}
-		<SettingsLink label="Baudrate" value={settingValue('baudrate')} href="/instellingen/baudrate" />
+		{/each}
 	</div>
 
 	<hr class="border-border" />

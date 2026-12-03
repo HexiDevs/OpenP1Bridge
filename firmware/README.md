@@ -21,6 +21,14 @@ firmware/
 │   ├── led.{c,h}              # WS2812 rainbow task + brightness
 │   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
 │   ├── status.{c,h}           # shared status payload + periodic WS push
+│   ├── p1.{c,h}               # P1 manager: active reading + plugin registry
+│   ├── p1_source.h            # P1 source plugin interface (p1_reading_t, sink)
+│   ├── p1_dsmr.{c,h}          # DSMR telegram parser (host-testable)
+│   ├── p1_http.{c,h}          # shared HTTP GET→JSON helper for HTTP sources
+│   ├── p1_source_local.c      # plugin: DSMR UART (RX GPIO 12)
+│   ├── p1_source_esphome.c    # plugin: ESPHome / slimmelezer over MQTT
+│   ├── p1_source_homewizard.c # plugin: HomeWizard local REST API
+│   ├── p1_source_homeassistant.c # plugin: Home Assistant REST API
 │   ├── http_server.{c,h}      # static/gzip SPA server + /ws registration
 │   ├── websocket.{c,h}        # /ws endpoint, send + broadcast queue
 │   ├── jsonrpc.{c,h}          # JSON-RPC 2.0 builders/parser (cJSON)
@@ -150,15 +158,44 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 
 | Method         | Params          | Result                          |
 | -------------- | --------------- | ------------------------------- |
-| `get_status`   | –               | version, uptime, Wi-Fi, LED     |
+| `get_status`   | –               | version, uptime, Wi-Fi, LED, P1 |
 | `get_settings` | –               | `{active, pending, has_pending}`|
 | `set_settings` | partial object  | updated settings state + push   |
 | `wifi_scan`    | –               | `{networks:[{ssid,rssi,secure}]}`|
+| `get_p1_sources`| –              | `[{id,label}]` (source plugins) |
 | `restart`      | –               | `{restarting:true}`             |
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
 `void cmd_<name>(command_ctx_t *)` and add one row to `k_commands[]` in
 `commands/commands.c`.
+
+### P1 sources (plugins)
+
+P1 data is acquired through a small plugin interface (`p1_source.h`). Every
+source implements the same `p1_source_t` (`id`, `label`, `start`, `stop`) and
+pushes a source-agnostic `p1_reading_t` to a sink; the manager (`p1.c`), the
+`status` payload and the webapp never see anything source-specific. The active
+source is the `p1Source` setting:
+
+| `p1Source`      | Transport | Configuration |
+| --------------- | --------- | ------------- |
+| `local`         | DSMR UART | RX GPIO 12, 115200 8N1 (no inversion), `baudRate` |
+| `esphome`       | MQTT      | `mqttBroker`, `p1PowerTopic`, `p1GasTopic`, … (covers slimmelezer) |
+| `homewizard`    | HTTP      | `p1Host` → `GET /api/v1/data` |
+| `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, … |
+
+The manager broadcasts a `p1` notification about once a second and includes the
+latest reading in `get_status`. Adding a source is one new `p1_source_*.c` file,
+one row in the registry in `p1.c`, and one entry in the webapp's
+`p1SourceFields` map.
+
+The DSMR parser (`p1_dsmr.c`) has no ESP-IDF dependencies and is unit-tested on
+the host:
+
+```bash
+gcc -I main -I managed_components/espressif__cjson/cJSON \
+    test/test_dsmr.c main/p1_dsmr.c -o /tmp/test_dsmr && /tmp/test_dsmr
+```
 
 ### Settings lifecycle
 

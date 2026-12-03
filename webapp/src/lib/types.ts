@@ -2,9 +2,27 @@ export type NodeHealth = 'ok' | 'warn' | 'error' | 'off';
 
 export type NavTab = 'status' | 'apparaten' | 'instellingen';
 
-export type P1Source = 'onboard' | 'external';
+export type P1Source = 'local' | 'esphome' | 'homewizard' | 'homeassistant';
 
 export type IpMode = 'dhcp' | 'static';
+
+export interface P1SourceInfo {
+	id: P1Source;
+	label: string;
+}
+
+/** Live P1 reading pushed by the firmware (source-agnostic shape). */
+export interface P1Data {
+	valid: boolean;
+	power_w: number;
+	energy_import_kwh: number;
+	energy_export_kwh: number;
+	gas_m3: number;
+	voltage_v: number;
+	current_a: number;
+	last_update_ms: number;
+	source: string;
+}
 
 export interface WifiNetwork {
 	ssid: string;
@@ -38,4 +56,5 @@ export interface BridgeStatus {
 	led: {
 		brightness: number;
 	};
+	p1: P1Data;
 }

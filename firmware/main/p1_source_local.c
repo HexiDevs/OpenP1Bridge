@@ -1,0 +1,121 @@
+#include "p1_source.h"
+
+#include "app_config.h"
+#include "p1_dsmr.h"
+#include "settings.h"
+
+#include "driver/uart.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+// Local P1 source: DSMR over UART.
+//
+// The production board feeds the P1 signal into RX GPIO 12. The signal is
+// already level-shifted/converted to a normal UART TX line, so no inversion is
+// applied. DSMR v5 runs at 115200 8N1; the baud rate is configurable for older
+// meters. The telegram parsing itself lives in p1_dsmr.c.
+
+#define P1_UART_PORT UART_NUM_1
+#define P1_RX_GPIO 12
+#define P1_RX_BUF_SIZE 2048
+#define P1_TELEGRAM_MAX 2048
+#define P1_DEFAULT_BAUD 115200
+
+static const char *TAG = APP_LOG_TAG;
+
+static p1_sink_fn s_sink;
+static TaskHandle_t s_task;
+static p1_reading_t s_acc; // accumulated across telegrams
+
+static void local_task(void *arg) {
+  (void)arg;
+  uint8_t buf[256];
+  char telegram[P1_TELEGRAM_MAX];
+  size_t len = 0;
+  bool in_telegram = false;
+
+  while (1) {
+    int n = uart_read_bytes(P1_UART_PORT, buf, sizeof(buf),
+                            pdMS_TO_TICKS(500));
+    for (int i = 0; i < n; i++) {
+      char c = (char)buf[i];
+      if (!in_telegram) {
+        if (c == '/') {
+          in_telegram = true;
+          len = 0;
+          telegram[len++] = c;
+        }
+        continue;
+      }
+
+      if (len < sizeof(telegram) - 1) {
+        telegram[len++] = c;
+      }
+
+      if (c == '\n') {
+        telegram[len] = '\0';
+        if (p1_dsmr_parse(telegram, &s_acc)) {
+          s_acc.valid = true;
+          if (s_sink) {
+            s_sink(&s_acc);
+          }
+        } else {
+          ESP_LOGW(TAG, "Invalid DSMR telegram (CRC)");
+        }
+        in_telegram = false;
+        len = 0;
+      }
+    }
+  }
+}
+
+static bool local_start(const cJSON *cfg, p1_sink_fn sink) {
+  (void)cfg;
+  s_sink = sink;
+
+  int baud = settings_get_int("baudRate", P1_DEFAULT_BAUD);
+  if (baud <= 0) {
+    baud = P1_DEFAULT_BAUD;
+  }
+
+  uart_config_t config = {
+      .baud_rate = baud,
+      .data_bits = UART_DATA_8_BITS,
+      .parity = UART_PARITY_DISABLE,
+      .stop_bits = UART_STOP_BITS_1,
+      .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+      .source_clk = UART_SCLK_DEFAULT,
+  };
+
+  esp_err_t err =
+      uart_driver_install(P1_UART_PORT, P1_RX_BUF_SIZE, 0, 0, NULL, 0);
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "uart_driver_install failed: %s", esp_err_to_name(err));
+    return false;
+  }
+  uart_param_config(P1_UART_PORT, &config);
+  // RX only; the signal is already a normal (non-inverted) UART TX line.
+  uart_set_pin(P1_UART_PORT, -1, P1_RX_GPIO, -1, -1);
+
+  xTaskCreate(local_task, "p1_local", 4096, NULL, 5, &s_task);
+  ESP_LOGI(TAG, "Local DSMR UART on RX GPIO %d @ %d baud", P1_RX_GPIO, baud);
+  return true;
+}
+
+static void local_stop(void) {
+  if (s_task) {
+    vTaskDelete(s_task);
+    s_task = NULL;
+  }
+  uart_driver_delete(P1_UART_PORT);
+}
+
+static const p1_source_t k_local = {
+    .id = "local",
+    .label = "Lokale P1 (DSMR UART)",
+    .start = local_start,
+    .stop = local_stop,
+};
+
+const p1_source_t *p1_source_local(void) { return &k_local; }

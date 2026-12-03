@@ -1,4 +1,12 @@
-import type { BridgeStatus, IpMode, NodeHealth, P1Source, SettingsState } from '#lib/types.js';
+import type {
+	BridgeStatus,
+	IpMode,
+	NodeHealth,
+	P1Data,
+	P1Source,
+	P1SourceInfo,
+	SettingsState
+} from '#lib/types.js';
 import { bridgeClient } from '#lib/ws.js';
 
 export interface EditableSettings {
@@ -17,8 +25,37 @@ export interface EditableSettings {
 	sunspecId: number;
 	baudRate: number;
 	p1Source: P1Source;
-	p1Topic: string;
+	p1Host: string;
+	p1Token: string;
+	p1PowerEntity: string;
+	p1GasEntity: string;
+	p1EnergyImportEntity: string;
+	p1EnergyExportEntity: string;
+	p1PowerTopic: string;
+	p1GasTopic: string;
+	p1EnergyImportTopic: string;
+	p1EnergyExportTopic: string;
 }
+
+const EMPTY_P1: P1Data = {
+	valid: false,
+	power_w: 0,
+	energy_import_kwh: 0,
+	energy_export_kwh: 0,
+	gas_m3: 0,
+	voltage_v: 0,
+	current_a: 0,
+	last_update_ms: 0,
+	source: ''
+};
+
+// Power is sampled every ~1 s, so 20 points cover the last ~20 s.
+const HISTORY_MAX = 20;
+const POWER_INTERVAL_MS = 1800;
+// Gas changes slowly; sample it every 30 s so the chart shows a real trend.
+const GAS_MAX = 20;
+const GAS_SAMPLE_MS = 30_000;
+const GAS_INTERVAL_MS = 30_000;
 
 class BridgeStore {
 	enabled = $state(true);
@@ -52,29 +89,42 @@ class BridgeStore {
 
 	name = $state('OpenP1Bridge');
 	hostname = $state('openp1bridge');
-	p1Source = $state<P1Source>('onboard');
-	p1Topic = $state('esphome/p1/sensor/power/state');
+	p1Source = $state<P1Source>('local');
+	p1Host = $state('');
+	p1Token = $state('');
+	p1PowerEntity = $state('sensor.p1_power');
+	p1GasEntity = $state('sensor.p1_gas');
+	p1EnergyImportEntity = $state('');
+	p1EnergyExportEntity = $state('');
+	p1PowerTopic = $state('esphome/p1/sensor/power/state');
+	p1GasTopic = $state('');
+	p1EnergyImportTopic = $state('');
+	p1EnergyExportTopic = $state('');
+
+	/** Source plugins advertised by the firmware (`get_p1_sources`). */
+	p1Sources = $state<P1SourceInfo[]>([]);
+
+	/** Latest live P1 reading pushed by the firmware. */
+	p1 = $state<P1Data>({ ...EMPTY_P1 });
+
+	/** Rolling power samples (W) for the dashboard chart. */
+	history = $state<number[]>([]);
+	/** Rolling gas meter readings (m³), sampled every 30 s. */
+	gasHistory = $state<number[]>([]);
+
+	private lastGasSampleMs = 0;
 
 	/** Nog niet toegepaste wijzigingen; worden pas actief na een herstart. */
 	pending = $state<Partial<EditableSettings>>({});
 	hasPendingChanges = $derived(Object.keys(this.pending).length > 0);
 
-	history = $state<number[]>([
-		-1120, -1380, -1650, -1490, -1910, -2140, -1780, -1620, -1950, -2080, -1740, -1840
-	]);
-
-	// Gasverbruik per uur (m³) — mockdata voor de statuspagina.
-	gasHistory = $state<number[]>([
-		0.42, 0.38, 0.51, 0.47, 0.62, 0.58, 0.71, 0.66, 0.54, 0.49, 0.45, 0.4
-	]);
-
-	private tick = 0;
-	private timer: ReturnType<typeof setInterval> | null = null;
-	private consumers = 0;
 	private restartTimer: ReturnType<typeof setTimeout> | null = null;
 
 	health = $derived<NodeHealth>(this.enabled ? 'ok' : 'off');
-	latestPower = $derived(this.history[this.history.length - 1] ?? 0);
+	latestPower = $derived(this.p1.power_w);
+	latestGas = $derived(this.p1.gas_m3);
+	/** True when the active source has produced at least one valid reading. */
+	p1Valid = $derived(this.p1.valid);
 
 	init(): void {
 		if (typeof window === 'undefined') return;
@@ -121,6 +171,10 @@ class BridgeStore {
 		bridgeClient.on('status', (params) => {
 			this.applyStatus(params as BridgeStatus);
 		});
+		// Live P1 readings are pushed about once a second.
+		bridgeClient.on('p1', (params) => {
+			this.applyP1(params as P1Data);
+		});
 		bridgeClient.connect();
 	}
 
@@ -138,6 +192,10 @@ class BridgeStore {
 			this.applyState(settings);
 			const status = await bridgeClient.call<BridgeStatus>('get_status');
 			this.applyStatus(status);
+			const sources = await bridgeClient.call<{ sources: P1SourceInfo[] } | P1SourceInfo[]>(
+				'get_p1_sources'
+			);
+			this.p1Sources = Array.isArray(sources) ? sources : (sources.sources ?? []);
 		} catch {
 			// Device not reachable yet; keep the current state.
 		}
@@ -154,6 +212,22 @@ class BridgeStore {
 		if (status.wifi.ip && status.wifi.ip !== '0.0.0.0') this.wifiIp = status.wifi.ip;
 		this.wifiRssi = status.wifi.rssi;
 		this.ledBrightness = status.led.brightness;
+		if (status.p1) this.applyP1(status.p1);
+	}
+
+	/** Apply a live P1 reading and extend the rolling chart buffers. */
+	private applyP1(p1: P1Data): void {
+		if (!p1 || typeof p1 !== 'object') return;
+		this.p1 = p1;
+		if (!p1.valid) return;
+
+		this.history = [...this.history.slice(-(HISTORY_MAX - 1)), p1.power_w];
+
+		const now = Date.now();
+		if (this.lastGasSampleMs === 0 || now - this.lastGasSampleMs >= GAS_SAMPLE_MS) {
+			this.lastGasSampleMs = now;
+			this.gasHistory = [...this.gasHistory.slice(-(GAS_MAX - 1)), p1.gas_m3];
+		}
 	}
 
 	private applyState(state: SettingsState): void {
@@ -177,40 +251,36 @@ class BridgeStore {
 		if (typeof patch.ledBrightness === 'number') this.ledBrightness = patch.ledBrightness;
 		if (typeof patch.sunspecId === 'number') this.sunspecId = patch.sunspecId;
 		if (typeof patch.baudRate === 'number') this.baudRate = patch.baudRate;
-		if (patch.p1Source === 'onboard' || patch.p1Source === 'external') {
+		if (
+			patch.p1Source === 'local' ||
+			patch.p1Source === 'esphome' ||
+			patch.p1Source === 'homewizard' ||
+			patch.p1Source === 'homeassistant'
+		) {
 			this.p1Source = patch.p1Source;
 		}
-		if (typeof patch.p1Topic === 'string') this.p1Topic = patch.p1Topic;
+		if (typeof patch.p1Host === 'string') this.p1Host = patch.p1Host;
+		if (typeof patch.p1Token === 'string') this.p1Token = patch.p1Token;
+		if (typeof patch.p1PowerEntity === 'string') this.p1PowerEntity = patch.p1PowerEntity;
+		if (typeof patch.p1GasEntity === 'string') this.p1GasEntity = patch.p1GasEntity;
+		if (typeof patch.p1EnergyImportEntity === 'string') {
+			this.p1EnergyImportEntity = patch.p1EnergyImportEntity;
+		}
+		if (typeof patch.p1EnergyExportEntity === 'string') {
+			this.p1EnergyExportEntity = patch.p1EnergyExportEntity;
+		}
+		if (typeof patch.p1PowerTopic === 'string') this.p1PowerTopic = patch.p1PowerTopic;
+		if (typeof patch.p1GasTopic === 'string') this.p1GasTopic = patch.p1GasTopic;
+		if (typeof patch.p1EnergyImportTopic === 'string') {
+			this.p1EnergyImportTopic = patch.p1EnergyImportTopic;
+		}
+		if (typeof patch.p1EnergyExportTopic === 'string') {
+			this.p1EnergyExportTopic = patch.p1EnergyExportTopic;
+		}
 	}
 
 	toggle() {
 		this.enabled = !this.enabled;
-	}
-
-	retain(): () => void {
-		this.consumers += 1;
-		if (!this.timer) {
-			this.timer = setInterval(() => {
-				this.tick += 1;
-				if (this.enabled) {
-					const wave = Math.round(
-						Math.sin(this.tick * 0.7) * 260 + Math.cos(this.tick * 0.35) * 140
-					);
-					const next = Math.min(-200, Math.max(-2800, -1780 + wave));
-					this.history = [...this.history.slice(1), next];
-				} else {
-					this.history = [...this.history.slice(1), 310];
-				}
-			}, 1800);
-		}
-
-		return () => {
-			this.consumers = Math.max(0, this.consumers - 1);
-			if (this.consumers === 0 && this.timer) {
-				clearInterval(this.timer);
-				this.timer = null;
-			}
-		};
 	}
 }
 
@@ -220,3 +290,5 @@ export function formatWatts(watts: number): string {
 	const sign = watts > 0 ? '+' : '';
 	return `${sign}${watts.toLocaleString('nl-NL')} W`;
 }
+
+export { POWER_INTERVAL_MS, GAS_INTERVAL_MS };

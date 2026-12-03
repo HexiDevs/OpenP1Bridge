@@ -1,13 +1,12 @@
 <script lang="ts">
 	import EnergyFlow from '#lib/components/EnergyFlow.svelte';
 	import UsageChart from '#lib/components/UsageChart.svelte';
-	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
+	import { bridge, formatWatts, GAS_INTERVAL_MS, POWER_INTERVAL_MS } from '#lib/stores/bridge.svelte.js';
 
 	const powerPoints = $derived.by(() => {
 		const now = Date.now();
-		const interval = 1800;
 		return bridge.history.map((value, i) => ({
-			date: new Date(now - (bridge.history.length - 1 - i) * interval),
+			date: new Date(now - (bridge.history.length - 1 - i) * POWER_INTERVAL_MS),
 			value,
 			plot: Math.abs(value)
 		}));
@@ -15,15 +14,16 @@
 
 	const gasPoints = $derived.by(() => {
 		const now = Date.now();
-		const interval = 3_600_000;
 		return bridge.gasHistory.map((value, i) => ({
-			date: new Date(now - (bridge.gasHistory.length - 1 - i) * interval),
+			date: new Date(now - (bridge.gasHistory.length - 1 - i) * GAS_INTERVAL_MS),
 			value
 		}));
 	});
 
-	const latestGas = $derived(bridge.gasHistory[bridge.gasHistory.length - 1] ?? 0);
 	const powerDirection = $derived(bridge.latestPower < 0 ? 'teruglevering' : 'verbruik');
+	const p1SourceLabel = $derived(
+		bridge.p1Sources.find((s) => s.id === bridge.p1Source)?.label ?? bridge.p1Source
+	);
 </script>
 
 <svelte:head>
@@ -32,7 +32,10 @@
 
 <EnergyFlow
 	title={bridge.enabled ? 'Bridge actief' : 'Bridge gepauzeerd'}
-	p1={{ status: 'Verbonden', health: 'ok' }}
+	p1={{
+		status: bridge.p1Valid ? p1SourceLabel : 'Geen P1-data',
+		health: bridge.p1Valid ? 'ok' : 'warn'
+	}}
 	device={{ status: bridge.enabled ? 'Actief' : 'Gepauzeerd', health: bridge.health }}
 	inverter={{ status: bridge.enabled ? 'Verbonden' : 'Inactief', health: bridge.health }}
 />
@@ -58,15 +61,15 @@
 	/>
 
 	<UsageChart
-		title="Gasverbruik"
-		range="12 uur"
+		title="Gasstand"
+		range="laatste 10 min"
 		points={gasPoints}
 		seriesKey="gas"
 		seriesLabel="Gas"
 		color="#f59e0b"
-		value={`${latestGas.toFixed(2)} m³`}
-		valueCaption="laatste uur"
-		formatValue={(v) => `${v.toFixed(2)} m³`}
-		formatX={(date) => date.toLocaleTimeString('nl-NL', { hour: '2-digit' })}
+		value={`${bridge.latestGas.toFixed(3)} m³`}
+		valueCaption="meterstand"
+		formatValue={(v) => `${v.toFixed(3)} m³`}
+		formatX={(date) => date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}
 	/>
 </div>

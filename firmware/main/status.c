@@ -5,6 +5,7 @@
 #include "app_config.h"
 #include "jsonrpc.h"
 #include "led.h"
+#include "p1.h"
 #include "websocket.h"
 #include "wifi.h"
 
@@ -37,6 +38,8 @@ cJSON *status_snapshot(void) {
 
   cJSON *led_obj = cJSON_AddObjectToObject(result, "led");
   cJSON_AddNumberToObject(led_obj, "brightness", led_get_brightness());
+
+  cJSON_AddItemToObject(result, "p1", p1_snapshot_json());
 
   return result;
 }

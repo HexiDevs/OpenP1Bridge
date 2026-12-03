@@ -204,29 +204,138 @@ export const settings: Record<string, SettingDef> = {
 		id: 'p1-source',
 		label: 'P1-bron',
 		description:
-			'Kies of de bridge de ingebouwde P1-aansluiting gebruikt of een externe meter via MQTT.',
+			'Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen.',
 		type: 'select',
 		options: [
-			{ value: 'onboard', label: 'Ingebouwd (bedraad)' },
-			{ value: 'external', label: 'Extern (ESPHome / MQTT)' }
+			{ value: 'local', label: 'Lokale P1 (DSMR UART)' },
+			{ value: 'esphome', label: 'ESPHome / slimmelezer (MQTT)' },
+			{ value: 'homewizard', label: 'HomeWizard P1 (lokaal)' },
+			{ value: 'homeassistant', label: 'Home Assistant' }
 		],
 		get: () => bridge.pending.p1Source ?? bridge.p1Source,
 		save: (raw) => bridge.update({ p1Source: raw as P1Source })
 	},
-	'p1-topic': {
-		id: 'p1-topic',
-		label: 'P1-topic',
+	'p1-host': {
+		id: 'p1-host',
+		label: 'P1-host',
 		description:
-			'MQTT-topic waarop de externe meter het actuele vermogen publiceert, bijvoorbeeld esphome/p1/sensor/power/state.',
+			'Adres van de bron. HomeWizard: IP of hostnaam van de meter. Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123.',
 		type: 'text',
 		required: true,
+		placeholder: '192.168.1.50',
+		get: () => bridge.pending.p1Host ?? bridge.p1Host,
+		save: (raw) => bridge.update({ p1Host: raw.trim() })
+	},
+	'p1-token': {
+		id: 'p1-token',
+		label: 'Home Assistant-token',
+		description: 'Langlevend toegangstoken voor de Home Assistant REST API.',
+		type: 'text',
+		secret: true,
+		placeholder: 'eyJ0eXAiOiJKV1Qi...',
+		get: () => bridge.pending.p1Token ?? bridge.p1Token,
+		save: (raw) => bridge.update({ p1Token: raw.trim() })
+	},
+	'p1-power-entity': {
+		id: 'p1-power-entity',
+		label: 'Vermogen-entiteit',
+		description: 'Home Assistant-entiteit met het actuele vermogen in watt.',
+		type: 'text',
+		placeholder: 'sensor.p1_power',
+		get: () => bridge.pending.p1PowerEntity ?? bridge.p1PowerEntity,
+		save: (raw) => bridge.update({ p1PowerEntity: raw.trim() })
+	},
+	'p1-gas-entity': {
+		id: 'p1-gas-entity',
+		label: 'Gas-entiteit',
+		description: 'Home Assistant-entiteit met de gasstand in m³.',
+		type: 'text',
+		placeholder: 'sensor.p1_gas',
+		get: () => bridge.pending.p1GasEntity ?? bridge.p1GasEntity,
+		save: (raw) => bridge.update({ p1GasEntity: raw.trim() })
+	},
+	'p1-energy-import-entity': {
+		id: 'p1-energy-import-entity',
+		label: 'Import-entiteit',
+		description: 'Home Assistant-entiteit met de totale import in kWh.',
+		type: 'text',
+		placeholder: 'sensor.p1_energy_import',
+		get: () => bridge.pending.p1EnergyImportEntity ?? bridge.p1EnergyImportEntity,
+		save: (raw) => bridge.update({ p1EnergyImportEntity: raw.trim() })
+	},
+	'p1-energy-export-entity': {
+		id: 'p1-energy-export-entity',
+		label: 'Export-entiteit',
+		description: 'Home Assistant-entiteit met de totale export in kWh.',
+		type: 'text',
+		placeholder: 'sensor.p1_energy_export',
+		get: () => bridge.pending.p1EnergyExportEntity ?? bridge.p1EnergyExportEntity,
+		save: (raw) => bridge.update({ p1EnergyExportEntity: raw.trim() })
+	},
+	'p1-power-topic': {
+		id: 'p1-power-topic',
+		label: 'Vermogen-topic',
+		description: 'MQTT-topic waarop ESPHome het actuele vermogen publiceert.',
+		type: 'text',
 		placeholder: 'esphome/p1/sensor/power/state',
-		get: () => bridge.pending.p1Topic ?? bridge.p1Topic,
-		save: (raw) => bridge.update({ p1Topic: raw.trim() })
+		get: () => bridge.pending.p1PowerTopic ?? bridge.p1PowerTopic,
+		save: (raw) => bridge.update({ p1PowerTopic: raw.trim() })
+	},
+	'p1-gas-topic': {
+		id: 'p1-gas-topic',
+		label: 'Gas-topic',
+		description: 'MQTT-topic waarop ESPHome de gasstand publiceert.',
+		type: 'text',
+		placeholder: 'esphome/p1/sensor/gas/state',
+		get: () => bridge.pending.p1GasTopic ?? bridge.p1GasTopic,
+		save: (raw) => bridge.update({ p1GasTopic: raw.trim() })
+	},
+	'p1-energy-import-topic': {
+		id: 'p1-energy-import-topic',
+		label: 'Import-topic',
+		description: 'MQTT-topic waarop ESPHome de totale import in kWh publiceert.',
+		type: 'text',
+		placeholder: 'esphome/p1/sensor/energy_import/state',
+		get: () => bridge.pending.p1EnergyImportTopic ?? bridge.p1EnergyImportTopic,
+		save: (raw) => bridge.update({ p1EnergyImportTopic: raw.trim() })
+	},
+	'p1-energy-export-topic': {
+		id: 'p1-energy-export-topic',
+		label: 'Export-topic',
+		description: 'MQTT-topic waarop ESPHome de totale export in kWh publiceert.',
+		type: 'text',
+		placeholder: 'esphome/p1/sensor/energy_export/state',
+		get: () => bridge.pending.p1EnergyExportTopic ?? bridge.p1EnergyExportTopic,
+		save: (raw) => bridge.update({ p1EnergyExportTopic: raw.trim() })
 	}
 };
 
 export const settingIds = Object.keys(settings);
+
+/**
+ * Welke instellingen bij een P1-bron horen. De instellingenpagina rendert deze
+ * dynamisch, zodat een nieuwe bron alleen hier en in `settings` toegevoegd hoeft
+ * te worden.
+ */
+export const p1SourceFields: Record<P1Source, string[]> = {
+	local: ['baudrate'],
+	esphome: [
+		'mqtt-broker',
+		'p1-power-topic',
+		'p1-gas-topic',
+		'p1-energy-import-topic',
+		'p1-energy-export-topic'
+	],
+	homewizard: ['p1-host'],
+	homeassistant: [
+		'p1-host',
+		'p1-token',
+		'p1-power-entity',
+		'p1-gas-entity',
+		'p1-energy-import-entity',
+		'p1-energy-export-entity'
+	]
+};
 
 /** Weergavewaarde voor de instellingenlijst. */
 export function settingValue(id: string): string {

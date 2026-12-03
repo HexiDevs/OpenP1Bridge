@@ -2,6 +2,7 @@
 #include "http_server.h"
 #include "led.h"
 #include "mdns_service.h"
+#include "p1.h"
 #include "settings.h"
 #include "status.h"
 #include "storage.h"
@@ -21,8 +22,10 @@ void app_main(void) {
   wifi_init();
   mdns_service_start();
   led_init();
+  p1_init();
   websocket_init();
   http_server_start();
   // Needs the WebSocket server to be up: it pushes status to connected clients.
   status_push_start();
+  p1_push_start();
 }

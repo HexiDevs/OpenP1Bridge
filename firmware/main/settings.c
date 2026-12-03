@@ -50,8 +50,17 @@ static cJSON *build_defaults(void) {
   cJSON_AddNumberToObject(o, "ledBrightness", 30);
   cJSON_AddNumberToObject(o, "sunspecId", 2);
   cJSON_AddNumberToObject(o, "baudRate", 115200);
-  cJSON_AddStringToObject(o, "p1Source", "onboard");
-  cJSON_AddStringToObject(o, "p1Topic", "esphome/p1/sensor/power/state");
+  cJSON_AddStringToObject(o, "p1Source", "local");
+  cJSON_AddStringToObject(o, "p1Host", "");
+  cJSON_AddStringToObject(o, "p1Token", "");
+  cJSON_AddStringToObject(o, "p1PowerEntity", "sensor.p1_power");
+  cJSON_AddStringToObject(o, "p1GasEntity", "sensor.p1_gas");
+  cJSON_AddStringToObject(o, "p1EnergyImportEntity", "");
+  cJSON_AddStringToObject(o, "p1EnergyExportEntity", "");
+  cJSON_AddStringToObject(o, "p1PowerTopic", "esphome/p1/sensor/power/state");
+  cJSON_AddStringToObject(o, "p1GasTopic", "");
+  cJSON_AddStringToObject(o, "p1EnergyImportTopic", "");
+  cJSON_AddStringToObject(o, "p1EnergyExportTopic", "");
   return o;
 }
 

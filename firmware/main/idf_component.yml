@@ -19,3 +19,5 @@ dependencies:
   joltwallet/littlefs: '*'
   # cJSON for the JSON-RPC WebSocket protocol (no longer bundled with ESP-IDF).
   espressif/cjson: ^1.7.19
+  # esp-mqtt moved out of core ESP-IDF into the component manager (IDF 6.x).
+  espressif/mqtt: '*'
