@@ -36,6 +36,8 @@ class BridgeStore {
 	apSsid = $state('');
 	apPassword = $state('');
 	wifiRssi = $state(0);
+	/** Milliseconds since boot, kept fresh by the periodic `status` push. */
+	uptimeMs = $state(0);
 	ipMode = $state<IpMode>('dhcp');
 	ipAddress = $state('192.168.1.42');
 	mqttConnected = $state(true);
@@ -112,6 +114,11 @@ class BridgeStore {
 		bridgeClient.on('settings', (params) => {
 			this.applyState(params as SettingsState);
 		});
+		// The firmware pushes a `status` notification periodically and once on
+		// connect, so the UI does not have to poll get_status.
+		bridgeClient.on('status', (params) => {
+			this.applyStatus(params as BridgeStatus);
+		});
 		bridgeClient.connect();
 	}
 
@@ -128,15 +135,22 @@ class BridgeStore {
 			const settings = await bridgeClient.call<SettingsState>('get_settings');
 			this.applyState(settings);
 			const status = await bridgeClient.call<BridgeStatus>('get_status');
-			this.version = status.version;
-			this.wifiConnected = status.wifi.connected;
-			this.wifiApMode = status.wifi.ap_mode;
-			if (status.wifi.ssid) this.wifiSsid = status.wifi.ssid;
-			this.wifiRssi = status.wifi.rssi;
-			this.ledBrightness = status.led.brightness;
+			this.applyStatus(status);
 		} catch {
 			// Device not reachable yet; keep the current state.
 		}
+	}
+
+	/** Apply a status payload from either get_status or the periodic push. */
+	private applyStatus(status: BridgeStatus): void {
+		if (!status || typeof status !== 'object') return;
+		this.version = status.version;
+		this.uptimeMs = status.uptime_ms;
+		this.wifiConnected = status.wifi.connected;
+		this.wifiApMode = status.wifi.ap_mode;
+		if (status.wifi.ssid) this.wifiSsid = status.wifi.ssid;
+		this.wifiRssi = status.wifi.rssi;
+		this.ledBrightness = status.led.brightness;
 	}
 
 	private applyState(state: SettingsState): void {

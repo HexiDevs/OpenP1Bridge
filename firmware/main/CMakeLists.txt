@@ -7,6 +7,7 @@ idf_component_register(
         "storage.c"
         "led.c"
         "settings.c"
+        "status.c"
         "http_server.c"
         "websocket.c"
         "jsonrpc.c"
@@ -20,4 +21,13 @@ idf_component_register(
     REQUIRES esp_wifi esp_http_server esp_netif nvs_flash esp_event esp_timer lwip
 )
 
-littlefs_create_partition_image(storage ../www FLASH_IN_PROJECT)
+# Build the SvelteKit webapp and stage it into ../www before the LittleFS image
+# is generated, so `idf.py build` produces a complete, up-to-date image.
+add_custom_target(webapp ALL
+    COMMAND bash "${CMAKE_CURRENT_LIST_DIR}/../scripts/build_webapp.sh"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/.."
+    COMMENT "Building webapp"
+    USES_TERMINAL
+)
+
+littlefs_create_partition_image(storage ../www FLASH_IN_PROJECT DEPENDS webapp)

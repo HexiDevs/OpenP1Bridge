@@ -44,6 +44,12 @@ interface PendingCall {
 
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_MAX_MS = 10_000;
+// The firmware pushes a `status` notification every ~3 s and answers `ping`.
+// A connection that stays silent for longer than this is dead — most often a
+// half-open socket left behind by a reboot, which the browser never reports as
+// closed — so we tear it down ourselves and let the reconnect loop run.
+const HEARTBEAT_INTERVAL_MS = 4_000;
+const HEARTBEAT_TIMEOUT_MS = 10_000;
 
 function resolveUrl(): string {
 	const env = (import.meta as { env?: Record<string, string | undefined> }).env;
@@ -66,6 +72,8 @@ export class BridgeClient {
 	private readonly connectionHandlers = new Set<ConnectionHandler>();
 	private reconnectAttempts = 0;
 	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+	private lastActivity = 0;
 	private manualClose = false;
 	private state: ConnectionState = 'closed';
 
@@ -95,18 +103,82 @@ export class BridgeClient {
 		this.setState('connecting');
 		const ws = new WebSocket(this.url);
 		this.ws = ws;
+		this.lastActivity = Date.now();
+		this.startHeartbeat();
 
 		ws.onopen = () => {
+			if (this.ws !== ws) return;
 			this.reconnectAttempts = 0;
+			this.lastActivity = Date.now();
 			this.setState('open');
 		};
-		ws.onmessage = (event) => this.handleMessage(event.data);
+		ws.onmessage = (event) => {
+			if (this.ws !== ws) return;
+			this.lastActivity = Date.now();
+			this.handleMessage(event.data);
+		};
 		ws.onclose = () => {
+			// Ignore the delayed close event of a socket we already replaced.
+			if (this.ws !== ws) return;
 			this.ws = null;
+			this.stopHeartbeat();
 			this.setState('closed');
 			this.rejectAll(new Error('connection closed'));
 			if (!this.manualClose) this.scheduleReconnect();
 		};
+	}
+
+	private startHeartbeat(): void {
+		this.stopHeartbeat();
+		this.heartbeatTimer = setInterval(() => this.checkLiveness(), HEARTBEAT_INTERVAL_MS);
+	}
+
+	private stopHeartbeat(): void {
+		if (this.heartbeatTimer) {
+			clearInterval(this.heartbeatTimer);
+			this.heartbeatTimer = null;
+		}
+	}
+
+	private checkLiveness(): void {
+		const ws = this.ws;
+		if (!ws) return;
+
+		// No traffic (status push, command reply, pong) for too long: treat the
+		// link as dead even if the browser still believes it is open.
+		if (Date.now() - this.lastActivity > HEARTBEAT_TIMEOUT_MS) {
+			this.dropConnection();
+			return;
+		}
+
+		if (ws.readyState !== WebSocket.OPEN) return;
+		// Actively probe; the pong (or the periodic status push) refreshes
+		// `lastActivity`. A half-open socket swallows the ping.
+		void this.call('ping').catch(() => {});
+	}
+
+	/** Discard the current socket and reconnect, without waiting for onclose. */
+	private dropConnection(): void {
+		const ws = this.ws;
+		this.ws = null;
+		this.stopHeartbeat();
+		this.setState('closed');
+		this.rejectAll(new Error('connection lost'));
+
+		if (ws) {
+			// Detach first so the browser's delayed close event is a no-op.
+			ws.onopen = null;
+			ws.onmessage = null;
+			ws.onclose = null;
+			ws.onerror = null;
+			try {
+				ws.close();
+			} catch {
+				// The socket is being discarded anyway.
+			}
+		}
+
+		if (!this.manualClose) this.scheduleReconnect();
 	}
 
 	private scheduleReconnect(): void {
@@ -210,6 +282,7 @@ export class BridgeClient {
 			clearTimeout(this.reconnectTimer);
 			this.reconnectTimer = null;
 		}
+		this.stopHeartbeat();
 		this.ws?.close();
 		this.ws = null;
 	}
