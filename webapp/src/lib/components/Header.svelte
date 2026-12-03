@@ -17,10 +17,13 @@
 	});
 
 	const setting = $derived(settingId ? settings[settingId] : undefined);
-	const isDetail = $derived(!!setting);
+	// The logs page is a detail page too (it has its own back button/title).
+	const isLogs = $derived(page.url.pathname === '/instellingen/logs');
+	const isDetail = $derived(!!setting || isLogs);
 
 	const title = $derived.by(() => {
 		if (setting) return setting.label;
+		if (isLogs) return 'Logs';
 		const path = page.url.pathname;
 		if (path.startsWith('/apparaten')) return 'Apparaten';
 		if (path.startsWith('/instellingen')) return 'Instellingen';

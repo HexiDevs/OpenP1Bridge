@@ -125,6 +125,15 @@ class BridgeStore {
 
 	private restartTimer: ReturnType<typeof setTimeout> | null = null;
 
+	/** OTA upload state (firmware + LittleFS in one file). */
+	otaUploading = $state(false);
+	/** Upload progress 0..1, or -1 while the device is flashing. */
+	otaProgress = $state(0);
+	otaError = $state<string | null>(null);
+
+	/** Live log lines streamed from the firmware (`log` notifications). */
+	liveLogs = $state<string[]>([]);
+
 	health = $derived<NodeHealth>(this.enabled ? 'ok' : 'off');
 	latestPower = $derived(this.p1.power_w);
 	latestGas = $derived(this.p1.gas_m3);
@@ -159,6 +168,75 @@ class BridgeStore {
 		void bridgeClient.call('restart').catch(() => {});
 	}
 
+	/** Fetch the recent firmware log lines (oldest first). */
+	async getLogs(): Promise<string[]> {
+		const logs = await bridgeClient.call<string[] | { logs: string[] }>('get_logs');
+		return Array.isArray(logs) ? logs : (logs.logs ?? []);
+	}
+
+	/** Enable or disable live log streaming on the device (global switch). */
+	setLogsLive(enabled: boolean): void {
+		void bridgeClient.call('set_logs_live', { enabled }).catch(() => {});
+	}
+
+	/**
+	 * Upload a combined OTA image (firmware + LittleFS) to the device.
+	 *
+	 * The device writes the app to the inactive OTA slot and the filesystem to
+	 * the storage partition, then reboots into the new firmware. Progress is
+	 * reported over the upload; once the device starts flashing it reboots and
+	 * the restart overlay takes over.
+	 */
+	uploadOta(file: File): void {
+		if (this.otaUploading) return;
+
+		this.otaUploading = true;
+		this.otaProgress = 0;
+		this.otaError = null;
+
+		const xhr = new XMLHttpRequest();
+		xhr.open('POST', '/api/ota');
+		xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+		xhr.upload.onprogress = (event) => {
+			if (event.lengthComputable) {
+				this.otaProgress = event.loaded / event.total;
+			}
+		};
+
+		xhr.onload = () => {
+			if (xhr.status >= 200 && xhr.status < 300) {
+				// The device accepted the image and is rebooting into it.
+				this.otaProgress = 1;
+				this.restarting = true;
+				if (this.restartTimer) clearTimeout(this.restartTimer);
+				this.restartTimer = setTimeout(() => {
+					this.restarting = false;
+					this.restartTimer = null;
+				}, 90_000);
+			} else {
+				this.otaError = this.parseOtaError(xhr.responseText) ?? `Upload mislukt (${xhr.status})`;
+			}
+			this.otaUploading = false;
+		};
+
+		xhr.onerror = () => {
+			this.otaError = 'Verbinding verbroken tijdens upload';
+			this.otaUploading = false;
+		};
+
+		xhr.send(file);
+	}
+
+	private parseOtaError(body: string): string | null {
+		try {
+			const parsed = JSON.parse(body) as { message?: string };
+			return parsed.message ?? null;
+		} catch {
+			return null;
+		}
+	}
+
 	private connectToBridge(): void {
 		bridgeClient.onConnection((state) => {
 			this.connected = state === 'open';
@@ -179,6 +257,13 @@ class BridgeStore {
 		// Live P1 readings are pushed about once a second.
 		bridgeClient.on('p1', (params) => {
 			this.applyP1(params as P1Data);
+		});
+		// New firmware log lines are streamed as they happen.
+		bridgeClient.on('log', (params) => {
+			const lines = Array.isArray(params) ? (params as string[]) : [];
+			if (lines.length === 0) return;
+			// Keep the last 500 lines to bound memory.
+			this.liveLogs = [...this.liveLogs, ...lines].slice(-500);
 		});
 		bridgeClient.connect();
 	}

@@ -17,6 +17,8 @@ extern void cmd_get_settings(command_ctx_t *ctx);
 extern void cmd_set_settings(command_ctx_t *ctx);
 extern void cmd_wifi_scan(command_ctx_t *ctx);
 extern void cmd_get_p1_sources(command_ctx_t *ctx);
+extern void cmd_get_logs(command_ctx_t *ctx);
+extern void cmd_set_logs_live(command_ctx_t *ctx);
 extern void cmd_restart(command_ctx_t *ctx);
 
 typedef struct {
@@ -25,12 +27,10 @@ typedef struct {
 } command_entry_t;
 
 static const command_entry_t k_commands[] = {
-    {"get_status", cmd_get_status},
-    {"get_settings", cmd_get_settings},
-    {"set_settings", cmd_set_settings},
-    {"wifi_scan", cmd_wifi_scan},
-    {"get_p1_sources", cmd_get_p1_sources},
-    {"restart", cmd_restart},
+    {"get_status", cmd_get_status},         {"get_settings", cmd_get_settings},
+    {"set_settings", cmd_set_settings},     {"wifi_scan", cmd_wifi_scan},
+    {"get_p1_sources", cmd_get_p1_sources}, {"get_logs", cmd_get_logs},
+    {"set_logs_live", cmd_set_logs_live},   {"restart", cmd_restart},
 };
 
 static const size_t k_commands_count =
@@ -63,8 +63,7 @@ void commands_dispatch(int fd, const char *text) {
 
   jsonrpc_request_t req;
   if (!jsonrpc_parse(root, &req)) {
-    send_error(fd, JSONRPC_NO_ID, JSONRPC_INVALID_REQUEST,
-               "Invalid Request");
+    send_error(fd, JSONRPC_NO_ID, JSONRPC_INVALID_REQUEST, "Invalid Request");
     cJSON_Delete(root);
     return;
   }

@@ -20,6 +20,13 @@ export interface P1Data {
 	gas_m3: number;
 	voltage_v: number;
 	current_a: number;
+	/** Per-phase values (L1 is also mirrored in voltage_v/current_a). */
+	voltage_l1_v?: number;
+	voltage_l2_v?: number;
+	voltage_l3_v?: number;
+	current_l1_a?: number;
+	current_l2_a?: number;
+	current_l3_a?: number;
 	last_update_ms: number;
 	source: string;
 	/** Device-side trend buffers: `[t_ms, value]` pairs, oldest first. */

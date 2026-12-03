@@ -51,13 +51,21 @@ esac
 if $use_tunnel; then
 	echo "==> Flashing over OpenOCD tunnel at ${host}:${tunnel_port}"
 	case "$mode" in
-		app) python3 scripts/flash_client.py 0x10000 ;;
+		app)
+			# Write the app without resetting, then reset the boot slot to ota_0
+			# (the last write resets once). Without the otadata write a device that
+			# last booted from ota_1 keeps running the old app.
+			python3 scripts/flash_client.py 0x10000 --no-reset
+			python3 scripts/flash_client.py otadata build/ota_data_initial.bin
+			;;
 		storage) python3 scripts/flash_client.py storage build/storage.bin ;;
 		all)
-			python3 scripts/flash_client.py 0x0 build/bootloader/bootloader.bin
-			python3 scripts/flash_client.py 0x8000 build/partition_table/partition-table.bin
-			python3 scripts/flash_client.py 0x10000
-			python3 scripts/flash_client.py storage build/storage.bin
+			python3 scripts/flash_client.py 0x0 build/bootloader/bootloader.bin --no-reset
+			python3 scripts/flash_client.py 0x8000 build/partition_table/partition-table.bin --no-reset
+			python3 scripts/flash_client.py 0x10000 --no-reset
+			python3 scripts/flash_client.py storage build/storage.bin --no-reset
+			# otadata last: it resets the target once, booting the new app.
+			python3 scripts/flash_client.py otadata build/ota_data_initial.bin
 			;;
 		*)
 			echo "invalid mode: $mode" >&2

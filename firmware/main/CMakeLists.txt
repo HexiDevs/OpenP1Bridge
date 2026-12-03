@@ -8,14 +8,16 @@ idf_component_register(
         "led.c"
         "settings.c"
         "status.c"
-        "p1.c"
-        "p1_http.c"
-        "p1_dsmr.c"
-        "p1_source_local.c"
-        "p1_source_esphome.c"
-        "p1_source_homewizard.c"
-        "p1_source_homeassistant.c"
+        "log_buffer.c"
+        "p1/p1.c"
+        "p1/p1_http.c"
+        "p1/p1_dsmr.c"
+        "p1/p1_source_local.c"
+        "p1/p1_source_esphome.c"
+        "p1/p1_source_homewizard.c"
+        "p1/p1_source_homeassistant.c"
         "http_server.c"
+        "ota.c"
         "websocket.c"
         "jsonrpc.c"
         "commands/commands.c"
@@ -23,9 +25,10 @@ idf_component_register(
         "commands/cmd_settings.c"
         "commands/cmd_wifi_scan.c"
         "commands/cmd_p1_sources.c"
+        "commands/cmd_logs.c"
         "commands/cmd_restart.c"
-    INCLUDE_DIRS "." "commands"
-    REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart
+    INCLUDE_DIRS "." "commands" "p1"
+    REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart app_update
 )
 
 # Build the SvelteKit webapp and stage it into ../www before the LittleFS image

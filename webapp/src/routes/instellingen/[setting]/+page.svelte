@@ -8,6 +8,13 @@
 	import WiFiHighLinearIcon from '@solar-icons/svelte/linear/wi-fi-high';
 	import WiFiLowLinearIcon from '@solar-icons/svelte/linear/wi-fi-low';
 	import WiFiNoneLinearIcon from '@solar-icons/svelte/linear/wi-fi-none';
+	import {
+		InputGroup,
+		InputGroupAddon,
+		InputGroupInput,
+		InputGroupText
+	} from '#lib/components/ui/input-group/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { settings } from '#lib/settings.js';
 	import type { WifiNetwork } from '#lib/types.js';
 
@@ -106,7 +113,7 @@
 		</a>
 	</div>
 {:else}
-	<div class="space-y-5 px-2 pt-2">
+	<div class="space-y-2 px-2">
 		<p class="text-xs leading-relaxed text-muted-foreground">{def.description}</p>
 
 		{#if def.type === 'select'}
@@ -130,24 +137,22 @@
 			</div>
 		{:else}
 			<div class="space-y-1.5">
-				<div class="relative">
-					<input
+				<InputGroup class="h-11 rounded-xl bg-card shadow-sm dark:shadow-none">
+					<InputGroupInput
 						type={def.secret ? 'password' : def.type === 'number' ? 'number' : 'text'}
 						bind:value={draft}
 						placeholder={def.placeholder}
 						min={def.min}
 						max={def.max}
 						inputmode={def.type === 'number' ? 'numeric' : undefined}
-						class="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground shadow-sm transition-shadow outline-none placeholder:text-muted-foreground/60 focus:border-[#00bc7d] focus:ring-2 focus:ring-[#00bc7d]/30 dark:shadow-none dark:ring-1 dark:ring-border"
+						class="px-4 text-sm"
 					/>
 					{#if def.unit}
-						<span
-							class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-xs text-muted-foreground"
-						>
-							{def.unit}
-						</span>
+						<InputGroupAddon align="inline-end">
+							<InputGroupText>{def.unit}</InputGroupText>
+						</InputGroupAddon>
 					{/if}
-				</div>
+				</InputGroup>
 
 				{#if def.type === 'number' && (def.min !== undefined || def.max !== undefined)}
 					<p class="text-[11px] text-muted-foreground">
@@ -221,21 +226,21 @@
 			<p class="text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>
 		{/if}
 
-		<p class="text-[11px] leading-relaxed text-muted-foreground">
-			Wijzigingen worden pas toegepast nadat je de bridge herstart.
-		</p>
-
-		<button
+		<Button
 			type="button"
 			onclick={save}
 			disabled={!dirty}
-			class={`h-11 w-full rounded-xl text-sm font-semibold transition-colors ${
+			size="lg"
+			class={`mb-2! h-11 w-full rounded-xl text-sm font-semibold ${
 				dirty
 					? 'bg-[#00bc7d] text-white hover:bg-[#00a86f] active:bg-[#009663]'
 					: 'bg-muted text-muted-foreground'
 			}`}
 		>
 			{saved ? 'Opgeslagen' : 'Opslaan'}
-		</button>
+		</Button>
+		<p class="text-center text-[11px] leading-relaxed text-muted-foreground">
+			Wijzigingen worden pas toegepast nadat je de bridge herstart.
+		</p>
 	</div>
 {/if}

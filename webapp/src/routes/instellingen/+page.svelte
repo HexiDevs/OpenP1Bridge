@@ -8,11 +8,13 @@
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import { p1SourceFields, settingValue, settings } from '#lib/settings.js';
 
-	let actionFeedback = $state<string | null>(null);
+	let otaFileInput: HTMLInputElement | undefined = $state();
 
 	const p1Source = $derived(bridge.pending.p1Source ?? bridge.p1Source);
 	const ipMode = $derived(bridge.pending.ipMode ?? bridge.ipMode);
 	const apMode = $derived(bridge.pending.apMode ?? bridge.apMode);
+
+	const otaPercent = $derived(Math.round(bridge.otaProgress * 100));
 
 	const uptimeLabel = $derived.by(() => {
 		const total = Math.floor(bridge.uptimeMs / 1000);
@@ -54,15 +56,19 @@
 		return settingValue(id);
 	}
 
-	function triggerAction(message: string) {
-		actionFeedback = message;
-		setTimeout(() => {
-			if (actionFeedback === message) actionFeedback = null;
-		}, 2200);
-	}
-
 	function restart() {
 		bridge.restart();
+	}
+
+	function pickOtaFile() {
+		otaFileInput?.click();
+	}
+
+	function onOtaFileSelected(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (file) bridge.uploadOta(file);
 	}
 </script>
 
@@ -111,14 +117,57 @@
 
 		<button
 			type="button"
-			onclick={() => triggerAction('OTA-update gereed op ota_1')}
-			class="flex flex-col items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+			onclick={pickOtaFile}
+			disabled={bridge.otaUploading}
+			class="flex flex-col items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
 		>
-			<span class="flex size-12 items-center justify-center rounded-full bg-muted text-foreground">
-				<UploadLinearIcon size={20} />
+			<span class="relative flex size-12 items-center justify-center">
+				{#if bridge.otaUploading}
+					<svg class="absolute inset-0 size-12 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
+						<circle
+							cx="24"
+							cy="24"
+							r="22"
+							fill="none"
+							stroke="currentColor"
+							class="text-muted"
+							stroke-width="3"
+						/>
+						<circle
+							cx="24"
+							cy="24"
+							r="22"
+							fill="none"
+							stroke="#00bc7d"
+							stroke-width="3"
+							stroke-linecap="round"
+							stroke-dasharray={2 * Math.PI * 22}
+							stroke-dashoffset={2 * Math.PI * 22 * (1 - bridge.otaProgress)}
+							class="transition-[stroke-dashoffset] duration-200"
+						/>
+					</svg>
+				{/if}
+				<span
+					class={`flex size-10 items-center justify-center rounded-full text-foreground ${
+						bridge.otaUploading ? 'bg-muted text-xs font-semibold tabular-nums' : 'bg-muted'
+					}`}
+				>
+					{#if bridge.otaUploading}
+						{otaPercent}%
+					{:else}
+						<UploadLinearIcon size={20} />
+					{/if}
+				</span>
 			</span>
-			<span>OTA-update</span>
+			<span>{bridge.otaUploading ? 'Updaten' : 'OTA-update'}</span>
 		</button>
+		<input
+			bind:this={otaFileInput}
+			type="file"
+			accept=".bin,application/octet-stream"
+			class="hidden"
+			onchange={onOtaFileSelected}
+		/>
 	</div>
 
 	{#if bridge.hasPendingChanges}
@@ -138,9 +187,9 @@
 		</div>
 	{/if}
 
-	{#if actionFeedback}
-		<p class="text-center text-xs font-medium text-emerald-600 dark:text-emerald-400">
-			{actionFeedback}
+	{#if bridge.otaError}
+		<p class="text-center text-xs font-medium text-red-600 dark:text-red-400">
+			{bridge.otaError}
 		</p>
 	{/if}
 
@@ -286,6 +335,15 @@
 			<p>P1 UART: DSMR 5.0 · {bridge.baudRate} baud</p>
 			<p>Omvormer: SolarEdge · SunSpec ID {bridge.sunspecId}</p>
 			<p>Status-LED: GPIO 48 · Helderheid {bridge.ledBrightness}/255</p>
+		</div>
+
+		<div class="pt-2">
+			<a
+				href="/instellingen/logs"
+				class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+			>
+				Logs bekijken
+			</a>
 		</div>
 	</div>
 </div>

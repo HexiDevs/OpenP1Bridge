@@ -651,6 +651,11 @@ CONFIG_APP_BUILD_DEFINE_IDF_VER=y
 # end of Build type
 
 #
+# App Update config
+#
+# end of App Update config
+
+#
 # Bootloader config
 #
 

@@ -21,15 +21,17 @@ firmware/
 │   ├── led.{c,h}              # WS2812 rainbow task + brightness
 │   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
 │   ├── status.{c,h}           # shared status payload + periodic WS push
-│   ├── p1.{c,h}               # P1 manager: active reading + plugin registry
-│   ├── p1_source.h            # P1 source plugin interface (p1_reading_t, sink)
-│   ├── p1_dsmr.{c,h}          # DSMR telegram parser (host-testable)
-│   ├── p1_http.{c,h}          # shared HTTP GET→JSON helper for HTTP sources
-│   ├── p1_source_local.c      # plugin: DSMR UART (RX GPIO 12)
-│   ├── p1_source_esphome.c    # plugin: ESPHome / slimmelezer over MQTT
-│   ├── p1_source_homewizard.c # plugin: HomeWizard local REST API
-│   ├── p1_source_homeassistant.c # plugin: Home Assistant REST API
+│   ├── p1/                    # P1 manager, source plugins, parsers, HTTP helper
+│   │   ├── p1.{c,h}           # P1 manager: active reading + plugin registry
+│   │   ├── p1_source.h        # P1 source plugin interface (p1_reading_t, sink)
+│   │   ├── p1_dsmr.{c,h}      # DSMR telegram parser (host-testable)
+│   │   ├── p1_http.{c,h}      # shared HTTP GET/POST→JSON helper for HTTP sources
+│   │   ├── p1_source_local.c  # plugin: DSMR UART (RX GPIO 12)
+│   │   ├── p1_source_esphome.c # plugin: ESPHome / slimmelezer over MQTT
+│   │   ├── p1_source_homewizard.c # plugin: HomeWizard local REST API (v1/v2)
+│   │   └── p1_source_homeassistant.c # plugin: Home Assistant REST API
 │   ├── http_server.{c,h}      # static/gzip SPA server + /ws registration
+│   ├── ota.{c,h}              # POST /api/ota: combined app+LittleFS upload
 │   ├── websocket.{c,h}        # /ws endpoint, send + broadcast queue
 │   ├── jsonrpc.{c,h}          # JSON-RPC 2.0 builders/parser (cJSON)
 │   └── commands/
@@ -44,6 +46,7 @@ firmware/
 ├── sdkconfig.defaults.esp32s3  # 8 MB flash + partitions_8mb.csv
 ├── scripts/
 │   ├── build_webapp.sh      # build + stage the webapp (run by idf.py build)
+│   ├── make_ota_image.sh    # bundle app + LittleFS into one OTA image
 │   ├── flash_client.py         # upload to the OpenOCD tunnel
 │   └── debug.sh                # target-aware GDB launcher
 └── README.md
@@ -88,6 +91,27 @@ bash scripts/flash.sh app
 image is generated, so a plain build/flash always produces a complete, current
 image. The webapp step is skipped when `firmware/www` is already newer than the
 webapp sources.
+
+### OTA updates
+
+Every build also produces a single uploadable OTA image at
+`build/openp1bridge-ota.bin` (see `scripts/make_ota_image.sh`). It bundles the
+app image and the LittleFS web-asset image in one file:
+
+```text
+"OP1B" | u16 version | u16 reserved | u32 app_len | u32 fs_len | app | fs
+```
+
+Upload it from the web UI (Instellingen → OTA-update) or with curl:
+
+```bash
+curl --data-binary @build/openp1bridge-ota.bin http://<device-ip>/api/ota
+```
+
+The device writes the app to the inactive OTA slot first (rollback-safe), then
+the filesystem to the `storage` partition, and only then switches the boot
+partition and restarts. If the upload fails before that final step the current
+firmware keeps running. The endpoint is `POST /api/ota` (see `main/ota.c`).
 
 ### How flashing is routed
 
@@ -185,16 +209,24 @@ source is the `p1Source` setting:
 | `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, …                                                         |
 
 The manager broadcasts a `p1` notification about once a second and includes the
-latest reading in `get_status`. Adding a source is one new `p1_source_*.c` file,
-one row in the registry in `p1.c`, and one entry in the webapp's
-`p1SourceFields` map.
+latest reading in `get_status`. Each `p1` payload also carries two device-side
+trend buffers as `[t_ms, value]` pairs (oldest first): `power_history` (last
+~20 s, one sample per second) and `gas_history` (last ~10 min, one sample every
+30 s, values relative to the start of the window so the chart rises from zero).
+
+The reading itself includes per-phase values: `voltage_v`/`current_a` (phase L1,
+kept for backward compatibility) plus explicit `voltage_l1_v`, `voltage_l2_v`,
+`voltage_l3_v`, `current_l1_a`, `current_l2_a` and `current_l3_a`. On a
+single-phase meter the L2/L3 fields are 0.
+Adding a source is one new `p1_source_*.c` file, one row in the registry in
+`p1.c`, and one entry in the webapp's `p1SourceFields` map.
 
 The DSMR parser (`p1_dsmr.c`) has no ESP-IDF dependencies and is unit-tested on
 the host:
 
 ```bash
-gcc -I main -I managed_components/espressif__cjson/cJSON \
-    test/test_dsmr.c main/p1_dsmr.c -o /tmp/test_dsmr && /tmp/test_dsmr
+gcc -I main/p1 -I managed_components/espressif__cjson/cJSON \
+    test/test_dsmr.c main/p1/p1_dsmr.c -o /tmp/test_dsmr && /tmp/test_dsmr
 ```
 
 ### Settings lifecycle

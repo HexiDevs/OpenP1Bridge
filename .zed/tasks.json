@@ -24,6 +24,12 @@
 		"allow_concurrent_runs": false
 	},
 	{
+		"label": "OTA: Build Image (app + LittleFS)",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && ls -lh build/openp1bridge-ota.bin && echo 'Upload this file via Instellingen -> OTA-update or: curl --data-binary @build/openp1bridge-ota.bin http://<device-ip>/api/ota'",
+		"use_new_terminal": false,
+		"allow_concurrent_runs": false
+	},
+	{
 		"label": "ESP-IDF: Flash App",
 		"command": ". $IDF_PATH/export.sh && cd firmware && bash scripts/flash.sh app",
 		"use_new_terminal": false,
@@ -50,6 +56,12 @@
 	{
 		"label": "ESP-IDF: Build & Flash All",
 		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && bash scripts/flash.sh all",
+		"use_new_terminal": false,
+		"allow_concurrent_runs": false
+	},
+	{
+		"label": "Recovery: Full Clean Flash (app + storage + otadata)",
+		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py build && idf.py flash",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},

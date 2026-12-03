@@ -2,6 +2,14 @@
 	import BoltBoldIcon from '@solar-icons/svelte/bold/bolt';
 	import CpuBoltBoldIcon from '@solar-icons/svelte/bold/cpu-bolt';
 	import Sun2BoldIcon from '@solar-icons/svelte/bold/sun-2';
+	import {
+		Dialog,
+		DialogContent,
+		DialogDescription,
+		DialogHeader,
+		DialogTitle
+	} from '#lib/components/ui/dialog/index.js';
+	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
 	import type { NodeHealth } from '#lib/types.js';
 
 	interface NodeInfo {
@@ -29,10 +37,17 @@
 	let isDragging = $state(false);
 	let dragStartX = 0;
 	let dragStartScrollLeft = 0;
+	// Track whether the pointer moved enough to count as a drag (so a drag does
+	// not also open the detail dialog).
+	let moved = false;
+
+	// Which node's detail dialog is open, if any.
+	let openNode = $state<'p1' | 'device' | 'inverter' | null>(null);
 
 	function onPointerDown(e: PointerEvent) {
 		if (e.pointerType !== 'mouse' || e.button !== 0 || !scroller) return;
 		isDragging = true;
+		moved = false;
 		dragStartX = e.clientX;
 		dragStartScrollLeft = scroller.scrollLeft;
 		scroller.setPointerCapture(e.pointerId);
@@ -40,6 +55,7 @@
 
 	function onPointerMove(e: PointerEvent) {
 		if (!isDragging || !scroller) return;
+		if (Math.abs(e.clientX - dragStartX) > 4) moved = true;
 		scroller.scrollLeft = dragStartScrollLeft - (e.clientX - dragStartX);
 	}
 
@@ -51,6 +67,12 @@
 		}
 	}
 
+	function openDetail(kind: 'p1' | 'device' | 'inverter') {
+		// Ignore the click that ends a drag.
+		if (moved) return;
+		openNode = kind;
+	}
+
 	function circleClass(connected: boolean): string {
 		return connected
 			? 'bg-muted text-[#00bc7d] dark:bg-zinc-800'
@@ -60,6 +82,81 @@
 	function labelClass(connected: boolean): string {
 		return connected ? 'text-[#00bc7d]' : 'text-muted-foreground';
 	}
+
+	const p1SourceLabel = $derived(
+		bridge.p1Sources.find((s) => s.id === bridge.p1Source)?.label ?? bridge.p1Source
+	);
+
+	const uptimeLabel = $derived.by(() => {
+		const total = Math.floor(bridge.uptimeMs / 1000);
+		const days = Math.floor(total / 86_400);
+		const hours = Math.floor((total % 86_400) / 3600);
+		const minutes = Math.floor((total % 3600) / 60);
+		const seconds = total % 60;
+		const parts: string[] = [];
+		if (days) parts.push(`${days} d`);
+		if (hours || days) parts.push(`${hours} u`);
+		if (minutes || hours || days) parts.push(`${minutes} m`);
+		parts.push(`${seconds} s`);
+		return parts.join(' ');
+	});
+
+	function fmt(value: number, digits = 2): string {
+		return Number.isFinite(value) ? value.toFixed(digits) : '—';
+	}
+
+	// Detail rows per node, shown in the dialog.
+	const p1Rows = $derived.by(() => {
+		const p = bridge.p1;
+		const rows: { label: string; value: string }[] = [
+			{ label: 'Bron', value: p1SourceLabel },
+			{ label: 'Vermogen', value: formatWatts(p.power_w) },
+			{ label: 'Import', value: `${fmt(p.energy_import_kwh, 3)} kWh` },
+			{ label: 'Export', value: `${fmt(p.energy_export_kwh, 3)} kWh` },
+			{ label: 'Gas', value: `${fmt(p.gas_m3, 3)} m³` }
+		];
+
+		// Per-phase voltage/current. L1 falls back to the legacy fields; L2/L3 are
+		// shown for every phase the meter reports (a single-phase meter reports 0
+		// for L2/L3, which is displayed as "—").
+		const phases = [
+			{
+				name: 'L1',
+				v: p.voltage_l1_v ?? p.voltage_v,
+				a: p.current_l1_a ?? p.current_a
+			},
+			{ name: 'L2', v: p.voltage_l2_v ?? 0, a: p.current_l2_a ?? 0 },
+			{ name: 'L3', v: p.voltage_l3_v ?? 0, a: p.current_l3_a ?? 0 }
+		];
+		for (const ph of phases) {
+			rows.push({
+				label: `Spanning ${ph.name}`,
+				value: ph.v ? `${fmt(ph.v, 1)} V` : '—'
+			});
+			rows.push({
+				label: `Stroom ${ph.name}`,
+				value: ph.a ? `${fmt(ph.a, 2)} A` : '—'
+			});
+		}
+		return rows;
+	});
+
+	const deviceRows = $derived([
+		{ label: 'Status', value: bridge.enabled ? 'Actief' : 'Gepauzeerd' },
+		{ label: 'Naam', value: bridge.name },
+		{ label: 'Hostnaam', value: bridge.hostname },
+		{ label: 'IP-adres', value: bridge.wifiIp || '—' },
+		{ label: 'Wi-Fi', value: bridge.wifiConnected ? bridge.wifiSsid : 'Offline' },
+		{ label: 'Signaal', value: bridge.wifiConnected ? `${bridge.wifiRssi} dBm` : '—' },
+		{ label: 'Uptime', value: uptimeLabel },
+		{ label: 'Versie', value: `v${bridge.version}` }
+	]);
+
+	const inverterRows = $derived([
+		{ label: 'Status', value: bridge.enabled ? 'Verbonden' : 'Inactief' },
+		{ label: 'SunSpec ID', value: String(bridge.sunspecId) },
+		{ label: 'Vermogen', value: formatWatts(bridge.p1.power_w) }
+	]);
 </script>
 
 {#snippet flowWire(active: boolean)}
@@ -104,8 +201,10 @@
 
 {#snippet nodeCard(label: string, node: NodeInfo, kind: 'p1' | 'device' | 'inverter')}
 	{@const connected = node.health !== 'off'}
-	<div
-		class={`relative w-[calc((100%-2.25rem)/1.6)] shrink-0 snap-start rounded-xl border border-border bg-card drop-shadow-sm dark:ring-1 dark:ring-border dark:drop-shadow-none`}
+	<button
+		type="button"
+		onclick={() => openDetail(kind)}
+		class={`relative w-[calc((100%-2.25rem)/1.6)] shrink-0 snap-start rounded-xl border border-border bg-card text-left drop-shadow-sm transition-colors hover:border-[#00bc7d]/40 dark:ring-1 dark:ring-border dark:drop-shadow-none`}
 	>
 		<div
 			class={`absolute -top-2.5 -left-1 z-10 flex size-12 items-center justify-center rounded-full border-[3px] border-card transition-all duration-300  ${circleClass(connected)}`}
@@ -134,6 +233,13 @@
 				{node.status}
 			</p>
 		</div>
+	</button>
+{/snippet}
+
+{#snippet detailRow(label: string, value: string)}
+	<div class="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs">
+		<span class="text-muted-foreground">{label}</span>
+		<span class="text-right font-medium text-foreground tabular-nums">{value}</span>
 	</div>
 {/snippet}
 
@@ -155,6 +261,48 @@
 	{@render flowWire(invLinkActive)}
 	{@render nodeCard('Omvormer', inverter, 'inverter')}
 </div>
+
+<Dialog open={openNode === 'p1'} onOpenChange={(o) => !o && (openNode = null)}>
+	<DialogContent>
+		<DialogHeader>
+			<DialogTitle>P1-meter</DialogTitle>
+			<DialogDescription>{p1.status}</DialogDescription>
+		</DialogHeader>
+		<div class="grid gap-1.5">
+			{#each p1Rows as row (row.label)}
+				{@render detailRow(row.label, row.value)}
+			{/each}
+		</div>
+	</DialogContent>
+</Dialog>
+
+<Dialog open={openNode === 'device'} onOpenChange={(o) => !o && (openNode = null)}>
+	<DialogContent>
+		<DialogHeader>
+			<DialogTitle>Apparaat</DialogTitle>
+			<DialogDescription>{device.status}</DialogDescription>
+		</DialogHeader>
+		<div class="grid gap-1.5">
+			{#each deviceRows as row (row.label)}
+				{@render detailRow(row.label, row.value)}
+			{/each}
+		</div>
+	</DialogContent>
+</Dialog>
+
+<Dialog open={openNode === 'inverter'} onOpenChange={(o) => !o && (openNode = null)}>
+	<DialogContent>
+		<DialogHeader>
+			<DialogTitle>Omvormer</DialogTitle>
+			<DialogDescription>{inverter.status}</DialogDescription>
+		</DialogHeader>
+		<div class="grid gap-1.5">
+			{#each inverterRows as row (row.label)}
+				{@render detailRow(row.label, row.value)}
+			{/each}
+		</div>
+	</DialogContent>
+</Dialog>
 
 <style>
 	.no-scrollbar {
