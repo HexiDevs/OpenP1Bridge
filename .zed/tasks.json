@@ -30,6 +30,14 @@
 		"allow_concurrent_runs": false
 	},
 	{
+		"label": "Release: Tag & Push (prompts for version)",
+		"command": "bash scripts/release.sh",
+		"use_new_terminal": true,
+		"allow_concurrent_runs": false,
+		"reveal": "always",
+		"save": "all"
+	},
+	{
 		"label": "ESP-IDF: Flash App",
 		"command": ". $IDF_PATH/export.sh && cd firmware && bash scripts/flash.sh app",
 		"use_new_terminal": false,

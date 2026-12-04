@@ -133,6 +133,17 @@ git tag -a v0.2.0 -m "OpenP1Bridge v0.2.0"
 git push origin v0.2.0
 ```
 
+In Zed, run the **Release: Tag & Push (prompts for version)** task. It opens a
+terminal tab, asks for the version, validates the tag and working tree, then
+creates and pushes the tag. Zed task templates do not have a native input field
+yet; the task uses a terminal `read` prompt instead. The same helper can be run
+directly:
+
+```bash
+bash scripts/release.sh --version v0.2.0 --dry-run
+bash scripts/release.sh
+```
+
 The release assets are named with the tag, for example:
 
 ```text
