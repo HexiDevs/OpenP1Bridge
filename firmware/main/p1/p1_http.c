@@ -8,10 +8,59 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "mdns.h"
 
 #define P1_HTTP_MAX_BODY 4096
 
 static const char *TAG = APP_LOG_TAG;
+
+// If `url`'s host ends in ".local", resolve it via mDNS to an IPv4 address and
+// rewrite the URL to use that IP. esp_http_client's getaddrinfo() does not
+// resolve mDNS names, so this is required for `.local` hosts to work. On
+// success the resolved URL is written to `out`; otherwise `url` is copied
+// unchanged (so plain IPs and DNS names keep working).
+static void resolve_mdns_url(const char *url, char *out, size_t out_len) {
+  // Find the host portion: after "://" up to the next '/' or ':'.
+  const char *scheme = strstr(url, "://");
+  const char *host_start = scheme ? scheme + 3 : url;
+  const char *host_end = host_start;
+  while (*host_end && *host_end != '/' && *host_end != ':') {
+    host_end++;
+  }
+  size_t host_len = (size_t)(host_end - host_start);
+
+  // Only bother for ".local" names.
+  if (host_len < 6 || strncmp(host_end - 6, ".local", 6) != 0) {
+    snprintf(out, out_len, "%s", url);
+    return;
+  }
+
+  char host[96];
+  if (host_len >= sizeof(host)) {
+    snprintf(out, out_len, "%s", url);
+    return;
+  }
+  memcpy(host, host_start, host_len);
+  host[host_len] = '\0';
+
+  // mdns_query_a() wants the bare hostname without the ".local" domain.
+  host[host_len - 6] = '\0';
+
+  esp_ip4_addr_t addr;
+  if (mdns_query_a(host, 1500, &addr) != ESP_OK) {
+    ESP_LOGW(TAG, "mDNS resolve failed for %s.local", host);
+    snprintf(out, out_len, "%s", url);
+    return;
+  }
+
+  char ip[16];
+  snprintf(ip, sizeof(ip), IPSTR, IP2STR(&addr));
+  ESP_LOGI(TAG, "Resolved %s.local -> %s", host, ip);
+
+  // Rebuild: <prefix><ip><suffix>
+  size_t prefix_len = (size_t)(host_start - url);
+  snprintf(out, out_len, "%.*s%s%s", (int)prefix_len, url, ip, host_end);
+}
 
 cJSON *p1_http_get_json(const char *url, const char *bearer_token) {
   char auth[512];
@@ -27,8 +76,11 @@ cJSON *p1_http_get_json_auth(const char *url, const char *auth_header) {
     return NULL;
   }
 
+  char resolved[320];
+  resolve_mdns_url(url, resolved, sizeof(resolved));
+
   esp_http_client_config_t config = {
-      .url = url,
+      .url = resolved,
       .method = HTTP_METHOD_GET,
       .timeout_ms = 4000,
       // Force IPv4. With IPv6 enabled in lwIP the client otherwise tries the
@@ -96,8 +148,11 @@ cJSON *p1_http_post_json(const char *url, const char *body,
     return NULL;
   }
 
+  char resolved[320];
+  resolve_mdns_url(url, resolved, sizeof(resolved));
+
   esp_http_client_config_t config = {
-      .url = url,
+      .url = resolved,
       .method = HTTP_METHOD_POST,
       .timeout_ms = 4000,
       // Force IPv4 (see p1_http_get_json_auth).

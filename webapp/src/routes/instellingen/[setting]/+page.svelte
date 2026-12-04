@@ -16,7 +16,7 @@
 	} from '#lib/components/ui/input-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { settings } from '#lib/settings.js';
-	import type { WifiNetwork } from '#lib/types.js';
+	import type { DiscoveredHost, WifiNetwork } from '#lib/types.js';
 
 	const settingId = $derived(page.params.setting ?? '');
 	const def = $derived(settings[settingId]);
@@ -28,6 +28,9 @@
 	let networks = $state<WifiNetwork[]>([]);
 	let scanning = $state(false);
 
+	let discovered = $state<DiscoveredHost[]>([]);
+	let discovering = $state(false);
+
 	// Reset het formulier wanneer je naar een andere instelling navigeert.
 	let lastId = untrack(() => settingId);
 	$effect(() => {
@@ -38,13 +41,17 @@
 			saved = false;
 			error = null;
 			networks = [];
+			discovered = [];
 		}
 	});
 
-	// Start automatisch een scan voor instellingen die dat ondersteunen (bijv. de SSID).
+	// Start automatisch een scan/discovery voor instellingen die dat ondersteunen.
 	$effect(() => {
 		if (def?.scan) {
 			void scan();
+		}
+		if (def?.discover) {
+			void discover();
 		}
 	});
 
@@ -65,6 +72,30 @@
 		} finally {
 			scanning = false;
 		}
+	}
+
+	async function discover() {
+		if (!def?.discover) return;
+
+		discovering = true;
+		try {
+			discovered = await def.discover();
+		} finally {
+			discovering = false;
+		}
+	}
+
+	// The value to store for a discovered device: prefer the resolved IP so the
+	// device does not have to re-resolve mDNS on every poll (which is laggy).
+	// Fall back to the mDNS hostname when no IP was reported.
+	function discoveredValue(device: DiscoveredHost): string {
+		if (device.ip) {
+			return device.ip;
+		}
+		if (device.host) {
+			return device.host.includes('.') ? device.host : `${device.host}.local`;
+		}
+		return '';
 	}
 
 	function validate(): string | null {
@@ -97,7 +128,16 @@
 		error = null;
 		saved = true;
 
-		setTimeout(() => goto('/instellingen'), 550);
+		// Return to the settings page we came from, preserving its scroll
+		// position (history.back restores it). Fall back to the top when there is
+		// no history to go back to.
+		setTimeout(() => {
+			if (typeof window !== 'undefined' && window.history.length > 1) {
+				window.history.back();
+			} else {
+				void goto('/instellingen');
+			}
+		}, 550);
 	}
 </script>
 
@@ -214,6 +254,57 @@
 											<CheckCircleLinearIcon size={18} class="text-[#00bc7d]" />
 										{/if}
 									</span>
+								</button>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/if}
+
+			{#if def.discover}
+				<div class="space-y-2">
+					<div class="flex items-center justify-between gap-3">
+						<h2 class="text-sm font-semibold text-foreground">Gevonden apparaten</h2>
+						<button
+							type="button"
+							onclick={discover}
+							disabled={discovering}
+							class="flex items-center gap-1.5 text-xs font-medium text-[#00bc7d] transition-colors outline-none disabled:text-muted-foreground"
+						>
+							<RefreshLinearIcon size={14} class={discovering ? 'animate-spin' : ''} />
+							{discovering ? 'Zoeken...' : 'Opnieuw zoeken'}
+						</button>
+					</div>
+
+					{#if discovered.length === 0 && discovering}
+						<p class="py-6 text-center text-xs text-muted-foreground">Apparaten zoeken...</p>
+					{:else if discovered.length === 0}
+						<p class="py-6 text-center text-xs text-muted-foreground">
+							Geen apparaten gevonden via mDNS.
+						</p>
+					{:else}
+						<div class="grid gap-2">
+							{#each discovered as device (device.host + device.ip)}
+								{@const value = discoveredValue(device)}
+								<button
+									type="button"
+									onclick={() => (draft = value)}
+									class={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${
+										draft === value
+											? 'border-[#00bc7d] bg-[#00bc7d]/10 text-foreground'
+											: 'border-border bg-card text-muted-foreground'
+									}`}
+								>
+									<span class="flex min-w-0 flex-col">
+										<span class="truncate font-medium">{device.name || value}</span>
+										<span class="truncate text-[11px] text-muted-foreground">
+											{device.type === 'homewizard' ? 'HomeWizard' : 'Home Assistant'}
+											{#if device.ip}· {device.ip}{/if}
+										</span>
+									</span>
+									{#if draft === value}
+										<CheckCircleLinearIcon size={18} class="shrink-0 text-[#00bc7d]" />
+									{/if}
 								</button>
 							{/each}
 						</div>

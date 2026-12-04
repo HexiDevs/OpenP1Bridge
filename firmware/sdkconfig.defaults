@@ -22,6 +22,19 @@ CONFIG_HTTPD_WS_SUPPORT=y
 # times out instead of falling back to IPv4.
 CONFIG_LWIP_IPV6=n
 
+# The web UI (HTTP + WebSocket + static assets) plus the HomeWizard/Home
+# Assistant polling share the lwIP socket pool. The default of 10 is easily
+# exhausted, which shows up as "httpd_accept_conn: error in accept (23)" and
+# "Failed to create socket". Give it some headroom.
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# The mDNS task defaults to priority 1, which gets starved when the device is
+# busy (HTTP polling, P1 parsing, web UI). Discovery then misses hosts because
+# responses are not processed before the query timeout. Raise it above the
+# P1/HTTP tasks and give it a bit more stack.
+CONFIG_MDNS_TASK_PRIORITY=5
+CONFIG_MDNS_TASK_STACK_SIZE=6144
+
 # Custom partition table: dual OTA + LittleFS (see partitions.csv).
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"

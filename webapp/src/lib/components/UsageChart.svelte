@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { scaleUtc } from 'd3-scale';
-	import { curveNatural } from 'd3-shape';
+	import { curveMonotoneX } from 'd3-shape';
 	import { Area, AreaChart, LinearGradient, type ChartState } from 'layerchart';
 	import * as Chart from '#lib/components/ui/chart/index.js';
 
@@ -120,7 +120,7 @@
 							{#snippet children({ gradient })}
 								<Area
 									seriesKey={s.key}
-									curve={curveNatural}
+									curve={curveMonotoneX}
 									fillOpacity={0.35}
 									line={{ class: 'stroke-1' }}
 									motion="tween"

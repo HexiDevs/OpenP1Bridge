@@ -2,6 +2,7 @@
 	import PowerLinearIcon from '@solar-icons/svelte/linear/power';
 	import RestartLinearIcon from '@solar-icons/svelte/linear/restart';
 	import UploadLinearIcon from '@solar-icons/svelte/linear/upload';
+	import { onMount } from 'svelte';
 	import SettingsLink from '#lib/components/SettingsLink.svelte';
 	import SettingsRow from '#lib/components/SettingsRow.svelte';
 	import SettingsToggle from '#lib/components/SettingsToggle.svelte';
@@ -9,6 +10,19 @@
 	import { p1SourceFields, settingValue, settings } from '#lib/settings.js';
 
 	let otaFileInput: HTMLInputElement | undefined = $state();
+
+	// Remember the scroll position so returning from a setting detail page lands
+	// on the section you were editing.
+	const SCROLL_KEY = 'settings-scroll';
+	onMount(() => {
+		const saved = Number(sessionStorage.getItem(SCROLL_KEY) ?? '0');
+		if (saved > 0) {
+			requestAnimationFrame(() => window.scrollTo(0, saved));
+		}
+		const onScroll = () => sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+		window.addEventListener('scroll', onScroll, { passive: true });
+		return () => window.removeEventListener('scroll', onScroll);
+	});
 
 	const p1Source = $derived(bridge.pending.p1Source ?? bridge.p1Source);
 	const ipMode = $derived(bridge.pending.ipMode ?? bridge.ipMode);
@@ -171,19 +185,21 @@
 	</div>
 
 	{#if bridge.hasPendingChanges}
-		<div
-			class="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
-		>
-			<p class="text-xs font-medium text-amber-700 dark:text-amber-300">
-				Wijzigingen wachten op een herstart.
-			</p>
-			<button
-				type="button"
-				onclick={restart}
-				class="shrink-0 rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/30 dark:text-amber-300"
+		<div class="sticky top-0 z-10 -mx-2 bg-slate-50 px-2 py-2 dark:bg-zinc-900">
+			<div
+				class="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
 			>
-				Nu herstarten
-			</button>
+				<p class="text-xs font-medium text-amber-700 dark:text-amber-300">
+					Wijzigingen wachten op een herstart.
+				</p>
+				<button
+					type="button"
+					onclick={restart}
+					class="shrink-0 rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/30 dark:text-amber-300"
+				>
+					Nu herstarten
+				</button>
+			</div>
 		</div>
 	{/if}
 

@@ -116,26 +116,26 @@
 			{ label: 'Gas', value: `${fmt(p.gas_m3, 3)} m³` }
 		];
 
-		// Per-phase voltage/current. L1 falls back to the legacy fields; L2/L3 are
-		// shown for every phase the meter reports (a single-phase meter reports 0
-		// for L2/L3, which is displayed as "—").
+		// Per-phase voltage/current. L1 falls back to the legacy fields. A phase
+		// that the meter does not report stays undefined and is shown as "—"; a
+		// genuine 0 is shown as 0.
 		const phases = [
 			{
 				name: 'L1',
 				v: p.voltage_l1_v ?? p.voltage_v,
 				a: p.current_l1_a ?? p.current_a
 			},
-			{ name: 'L2', v: p.voltage_l2_v ?? 0, a: p.current_l2_a ?? 0 },
-			{ name: 'L3', v: p.voltage_l3_v ?? 0, a: p.current_l3_a ?? 0 }
+			{ name: 'L2', v: p.voltage_l2_v, a: p.current_l2_a },
+			{ name: 'L3', v: p.voltage_l3_v, a: p.current_l3_a }
 		];
 		for (const ph of phases) {
 			rows.push({
 				label: `Spanning ${ph.name}`,
-				value: ph.v ? `${fmt(ph.v, 1)} V` : '—'
+				value: ph.v == null || Number.isNaN(ph.v) ? '—' : `${fmt(ph.v, 1)} V`
 			});
 			rows.push({
 				label: `Stroom ${ph.name}`,
-				value: ph.a ? `${fmt(ph.a, 2)} A` : '—'
+				value: ph.a == null || Number.isNaN(ph.a) ? '—' : `${fmt(ph.a, 2)} A`
 			});
 		}
 		return rows;

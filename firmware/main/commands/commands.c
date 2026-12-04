@@ -19,6 +19,7 @@ extern void cmd_wifi_scan(command_ctx_t *ctx);
 extern void cmd_get_p1_sources(command_ctx_t *ctx);
 extern void cmd_get_logs(command_ctx_t *ctx);
 extern void cmd_set_logs_live(command_ctx_t *ctx);
+extern void cmd_discover_p1(command_ctx_t *ctx);
 extern void cmd_restart(command_ctx_t *ctx);
 
 typedef struct {
@@ -27,10 +28,15 @@ typedef struct {
 } command_entry_t;
 
 static const command_entry_t k_commands[] = {
-    {"get_status", cmd_get_status},         {"get_settings", cmd_get_settings},
-    {"set_settings", cmd_set_settings},     {"wifi_scan", cmd_wifi_scan},
-    {"get_p1_sources", cmd_get_p1_sources}, {"get_logs", cmd_get_logs},
-    {"set_logs_live", cmd_set_logs_live},   {"restart", cmd_restart},
+    {"get_status", cmd_get_status},
+    {"get_settings", cmd_get_settings},
+    {"set_settings", cmd_set_settings},
+    {"wifi_scan", cmd_wifi_scan},
+    {"get_p1_sources", cmd_get_p1_sources},
+    {"get_logs", cmd_get_logs},
+    {"set_logs_live", cmd_set_logs_live},
+    {"discover_p1", cmd_discover_p1},
+    {"restart", cmd_restart},
 };
 
 static const size_t k_commands_count =

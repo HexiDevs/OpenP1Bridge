@@ -233,9 +233,9 @@ static void p1_push_task(void *arg) {
       }
       cJSON *snap = p1_snapshot_json();
       if (tick++ % 10 == 0) {
-        char *dbg = cJSON_PrintUnformatted(snap);
-        ESP_LOGI(TAG, "P1 snapshot: %s", dbg ? dbg : "(null)");
-        free(dbg);
+        ESP_LOGI(TAG, "P1 phases: L1 %.1fV/%.2fA L2 %.1fV/%.2fA L3 %.1fV/%.2fA",
+                 r.voltage_v, r.current_a, r.voltage_l2_v, r.current_l2_a,
+                 r.voltage_l3_v, r.current_l3_a);
       }
       websocket_broadcast_event("p1", snap);
     }

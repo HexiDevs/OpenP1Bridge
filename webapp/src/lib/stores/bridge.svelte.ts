@@ -118,6 +118,7 @@ class BridgeStore {
 	gasHistory = $state<TrendPoint[]>([]);
 
 	private lastGasSampleMs = 0;
+	private initialized = false;
 
 	/** Nog niet toegepaste wijzigingen; worden pas actief na een herstart. */
 	pending = $state<Partial<EditableSettings>>({});
@@ -142,6 +143,11 @@ class BridgeStore {
 
 	init(): void {
 		if (typeof window === 'undefined') return;
+		// Idempotent: the layout may mount more than once (navigation, HMR), and
+		// re-running this would register duplicate handlers and open extra
+		// WebSocket connections.
+		if (this.initialized) return;
+		this.initialized = true;
 		this.connectToBridge();
 	}
 

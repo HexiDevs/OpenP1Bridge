@@ -1,6 +1,6 @@
 import { bridge } from '#lib/stores/bridge.svelte.js';
 import { bridgeClient } from '#lib/ws.js';
-import type { IpMode, P1Source, WifiNetwork } from '#lib/types.js';
+import type { DiscoveredHost, IpMode, P1Source, WifiNetwork } from '#lib/types.js';
 
 export type SettingType = 'text' | 'number' | 'select';
 
@@ -27,6 +27,8 @@ export interface SettingDef {
 	validate?: (raw: string) => string | null;
 	/** Optionele netwerkscan voor velden zoals de Wi-Fi SSID. */
 	scan?: () => Promise<WifiNetwork[]>;
+	/** Optionele mDNS-discovery voor velden zoals de P1-host. */
+	discover?: () => Promise<DiscoveredHost[]>;
 	/** Sla de (gevalideerde) ruwe waarde op. */
 	save: (raw: string) => void;
 }
@@ -224,7 +226,15 @@ export const settings: Record<string, SettingDef> = {
 		required: true,
 		placeholder: '192.168.1.50',
 		get: () => bridge.pending.p1Host ?? bridge.p1Host,
-		save: (raw) => bridge.update({ p1Host: raw.trim() })
+		save: (raw) => bridge.update({ p1Host: raw.trim() }),
+		discover: async () => {
+			try {
+				const result = await bridgeClient.call<DiscoveredHost[]>('discover_p1');
+				return Array.isArray(result) ? result : [];
+			} catch {
+				return [];
+			}
+		}
 	},
 	'p1-token': {
 		id: 'p1-token',

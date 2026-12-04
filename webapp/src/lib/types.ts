@@ -41,6 +41,14 @@ export interface WifiNetwork {
 	secure: boolean;
 }
 
+/** A P1 meter / Home Assistant instance found via mDNS discovery. */
+export interface DiscoveredHost {
+	name: string;
+	host: string;
+	ip: string;
+	type: 'homewizard' | 'homeassistant';
+}
+
 export interface StatusNode {
 	status: string;
 	health: NodeHealth;
