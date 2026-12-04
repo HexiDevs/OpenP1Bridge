@@ -35,6 +35,17 @@ export interface P1Data {
 	gas_history?: [number, number][];
 }
 
+/** Current power input detected by the firmware's USB-C sense divider. */
+export type PowerInputSource = 'usb_c' | 'p1' | 'unknown';
+
+export interface PowerInput {
+	valid: boolean;
+	source: PowerInputSource;
+	usb_present: boolean;
+	/** Reconstructed USB-C voltage in millivolts (ADC pin voltage x 2). */
+	usb_voltage_mv: number;
+}
+
 export interface WifiNetwork {
 	ssid: string;
 	rssi: number;
@@ -75,5 +86,6 @@ export interface BridgeStatus {
 	led: {
 		brightness: number;
 	};
+	power_input?: PowerInput;
 	p1: P1Data;
 }

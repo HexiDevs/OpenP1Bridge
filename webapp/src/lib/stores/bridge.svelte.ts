@@ -5,6 +5,7 @@ import type {
 	P1Data,
 	P1Source,
 	P1SourceInfo,
+	PowerInput,
 	SettingsState
 } from '#lib/types.js';
 import { bridgeClient } from '#lib/ws.js';
@@ -47,6 +48,13 @@ const EMPTY_P1: P1Data = {
 	current_a: 0,
 	last_update_ms: 0,
 	source: ''
+};
+
+const EMPTY_POWER_INPUT: PowerInput = {
+	valid: false,
+	source: 'unknown',
+	usb_present: false,
+	usb_voltage_mv: 0
 };
 
 // The firmware keeps the trend buffers on-device: power over the last ~20 s and
@@ -108,6 +116,9 @@ class BridgeStore {
 
 	/** Source plugins advertised by the firmware (`get_p1_sources`). */
 	p1Sources = $state<P1SourceInfo[]>([]);
+
+	/** Current power input reported by the firmware (USB-C vs P1/external). */
+	powerInput = $state<PowerInput>({ ...EMPTY_POWER_INPUT });
 
 	/** Latest live P1 reading pushed by the firmware. */
 	p1 = $state<P1Data>({ ...EMPTY_P1 });
@@ -308,6 +319,9 @@ class BridgeStore {
 		if (status.wifi.ip && status.wifi.ip !== '0.0.0.0') this.wifiIp = status.wifi.ip;
 		this.wifiRssi = status.wifi.rssi;
 		this.ledBrightness = status.led.brightness;
+		if (status.power_input) {
+			this.powerInput = { ...EMPTY_POWER_INPUT, ...status.power_input };
+		}
 		if (status.p1) this.applyP1(status.p1);
 	}
 

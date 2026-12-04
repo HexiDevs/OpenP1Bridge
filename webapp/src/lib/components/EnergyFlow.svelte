@@ -86,6 +86,13 @@
 	const p1SourceLabel = $derived(
 		bridge.p1Sources.find((s) => s.id === bridge.p1Source)?.label ?? bridge.p1Source
 	);
+	const powerInputLabel = $derived(
+		bridge.powerInput.source === 'usb_c'
+			? 'USB-C'
+			: bridge.powerInput.source === 'p1'
+				? 'Extern / P1'
+				: 'Onbekend'
+	);
 
 	const uptimeLabel = $derived.by(() => {
 		const total = Math.floor(bridge.uptimeMs / 1000);
@@ -148,6 +155,11 @@
 		{ label: 'IP-adres', value: bridge.wifiIp || '—' },
 		{ label: 'Wi-Fi', value: bridge.wifiConnected ? bridge.wifiSsid : 'Offline' },
 		{ label: 'Signaal', value: bridge.wifiConnected ? `${bridge.wifiRssi} dBm` : '—' },
+		{ label: 'Voeding', value: powerInputLabel },
+		{
+			label: 'USB-spanning',
+			value: bridge.powerInput.valid ? `${bridge.powerInput.usb_voltage_mv} mV` : '—'
+		},
 		{ label: 'Uptime', value: uptimeLabel },
 		{ label: 'Versie', value: `v${bridge.version}` }
 	]);

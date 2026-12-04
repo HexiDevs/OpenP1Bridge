@@ -19,6 +19,16 @@
 					? 'HomeWizard (HTTP)'
 					: 'Home Assistant (REST)'
 	);
+	const powerInputLabel = $derived(
+		bridge.powerInput.source === 'usb_c'
+			? 'USB-C'
+			: bridge.powerInput.source === 'p1'
+				? 'Extern / P1'
+				: 'Onbekend'
+	);
+	const powerInputHealth = $derived(
+		bridge.powerInput.source === 'unknown' ? 'warn' : 'ok'
+	);
 </script>
 
 <svelte:head>
@@ -100,6 +110,7 @@
 				health={bridge.wifiConnected ? 'ok' : 'error'}
 			/>
 			<InfoRow label="IP-adres" value={bridge.wifiIp || '—'} />
+			<InfoRow label="Voeding" value={powerInputLabel} health={powerInputHealth} />
 			<InfoRow
 				label="MQTT-broker"
 				value={bridge.mqttConnected ? bridge.mqttBroker : 'Niet verbonden'}

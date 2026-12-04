@@ -23,4 +23,73 @@ menu "OpenP1Bridge Configuration"
             classic ESP32 dev board commonly uses GPIO 2. Override here if
             your board differs.
 
+    config RS485_ENABLED
+        bool "Enable RS485 service"
+        default y if IDF_TARGET_ESP32S3
+        help
+            Enable the RS485 heartbeat service. It configures UART2 for the
+            TD301D485H-E transceiver and sends "Hello World" every 5 seconds.
+            The production board wires TX to GPIO 10, RX to GPIO 11 and the
+            module's CON direction pin to GPIO 40.
+
+    config RS485_UART_PORT
+        int "RS485 UART port (0-2)"
+        depends on RS485_ENABLED
+        range 0 2
+        default 2
+        help
+            ESP-IDF UART peripheral used by the RS485 service. UART1 is
+            already used by the local P1/DSMR source.
+
+    config RS485_TX_GPIO
+        int "RS485 TX GPIO"
+        depends on RS485_ENABLED
+        default 10
+
+    config RS485_RX_GPIO
+        int "RS485 RX GPIO"
+        depends on RS485_ENABLED
+        default 11
+
+    config RS485_CON_GPIO
+        int "RS485 CON (direction) GPIO"
+        depends on RS485_ENABLED
+        default 40
+        help
+            Direction-control pin of the TD301D485H-E. The module transmits
+            when CON is low and receives when CON is high.
+
+    config RS485_BAUD
+        int "RS485 baud rate"
+        depends on RS485_ENABLED
+        range 1200 500000
+        default 9600
+
+    config POWER_INPUT_ADC_GPIO
+        int "Power-input ADC GPIO"
+        default 16
+        help
+            ADC input connected to the USB VBUS presence divider. On the
+            production board this is GPIO 16 (ADC2 channel 5): about 2.5 V
+            when USB-C is present and 0 V when only P1/external power is
+            connected. The reported USB voltage is twice this ADC reading.
+
+    config POWER_INPUT_THRESHOLD_MV
+        int "USB-C detect threshold (mV)"
+        range 100 3000
+        default 1000
+        help
+            ADC pin voltage above which the input is reported as USB-C. The
+            divider produces about 2500 mV at the ADC pin with USB-C
+            connected and 0 mV without it; the reported USB-C voltage is
+            twice this value.
+
+    config POWER_INPUT_HYSTERESIS_MV
+        int "USB-C detect hysteresis (mV)"
+        range 0 1000
+        default 100
+        help
+            Hysteresis around the threshold to keep the reported source from
+            flickering on noisy ADC readings.
+
 endmenu

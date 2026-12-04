@@ -979,6 +979,24 @@ CONFIG_WIFI_SSID="your_ssid"
 CONFIG_WIFI_PASSWORD="your_password"
 # default:
 CONFIG_LED_GPIO=48
+# default:
+CONFIG_RS485_ENABLED=y
+# default:
+CONFIG_RS485_UART_PORT=2
+# default:
+CONFIG_RS485_TX_GPIO=10
+# default:
+CONFIG_RS485_RX_GPIO=11
+# default:
+CONFIG_RS485_CON_GPIO=40
+# default:
+CONFIG_RS485_BAUD=9600
+# default:
+CONFIG_POWER_INPUT_ADC_GPIO=16
+# default:
+CONFIG_POWER_INPUT_THRESHOLD_MV=1000
+# default:
+CONFIG_POWER_INPUT_HYSTERESIS_MV=100
 # end of OpenP1Bridge Configuration
 
 #
@@ -1125,6 +1143,19 @@ CONFIG_ESP_TLS_USE_DS_PERIPHERAL=y
 # default:
 CONFIG_ESP_TLS_DYN_BUF_STRATEGY_SUPPORTED=y
 # end of ESP-TLS
+
+#
+# ADC and ADC Calibration
+#
+# default:
+# CONFIG_ADC_ONESHOT_CTRL_FUNC_IN_IRAM is not set
+# default:
+# CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE is not set
+# default:
+# CONFIG_ADC_CONTINUOUS_FORCE_USE_ADC2_ON_C3_S3 is not set
+# default:
+# CONFIG_ADC_ENABLE_DEBUG_LOG is not set
+# end of ADC and ADC Calibration
 
 #
 # Wireless Coexistence

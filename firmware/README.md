@@ -19,6 +19,8 @@ firmware/
 │   ├── mdns_service.{c,h}     # mDNS advertisement
 │   ├── storage.{c,h}          # NVS + LittleFS (web assets)
 │   ├── led.{c,h}              # WS2812 rainbow task + brightness
+│   ├── power_input.{c,h}      # USB-C vs P1 power-source detection (ADC GPIO 16)
+│   ├── rs485.{c,h}            # RS485 heartbeat service (TX 10/RX 11/CON 40)
 │   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
 │   ├── status.{c,h}           # shared status payload + periodic WS push
 │   ├── p1/                    # P1 manager, source plugins, parsers, HTTP helper
@@ -167,7 +169,9 @@ The HTTP server serves the Svelte web app and exposes a WebSocket endpoint at
 // success
 {"jsonrpc":"2.0","id":1,"result":{"version":"0.1.0","uptime_ms":1234,
   "wifi":{"connected":true,"ssid":"…","ip":"…","rssi":-58},
-  "led":{"brightness":30}}}
+  "led":{"brightness":30},
+  "power_input":{"valid":true,"source":"usb_c",
+                 "usb_present":true,"usb_voltage_mv":4958}}}
 // error
 {"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}
 // unsolicited push (notification, no id)
@@ -180,18 +184,70 @@ connected client every few seconds (and once to each client as it connects), so
 the UI gets live uptime/RSSI without polling `get_status`. Both `get_status` and
 the push are built by the single `status_snapshot()` helper in `main/status.c`.
 
-| Method           | Params         | Result                            |
-| ---------------- | -------------- | --------------------------------- |
-| `get_status`     | –              | version, uptime, Wi-Fi, LED, P1   |
-| `get_settings`   | –              | `{active, pending, has_pending}`  |
-| `set_settings`   | partial object | updated settings state + push     |
-| `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}` |
-| `get_p1_sources` | –              | `[{id,label}]` (source plugins)   |
-| `restart`        | –              | `{restarting:true}`               |
+| Method           | Params         | Result                                        |
+| ---------------- | -------------- | --------------------------------------------- |
+| `get_status`     | –              | version, uptime, Wi-Fi, LED, power input, P1 |
+| `get_settings`   | –              | `{active, pending, has_pending}`              |
+| `set_settings`   | partial object | updated settings state + push                 |
+| `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}`             |
+| `get_p1_sources` | –              | `[{id,label}]` (source plugins)               |
+| `restart`        | –              | `{restarting:true}`                           |
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
 `void cmd_<name>(command_ctx_t *)` and add one row to `k_commands[]` in
 `commands/commands.c`.
+
+### RS485 service
+
+`main/rs485.c` drives the TD301D485H-E isolated RS485 module. It uses UART2 by
+default and can be configured in `idf.py menuconfig` under
+**OpenP1Bridge Configuration**:
+
+| Option           | Default | Meaning                                      |
+| ---------------- | ------- | -------------------------------------------- |
+| `RS485_ENABLED`  | y (S3)  | Compile/start the service                    |
+| `RS485_UART_PORT`| 2       | UART peripheral                              |
+| `RS485_TX_GPIO`  | 10      | Module TXD input                             |
+| `RS485_RX_GPIO`  | 11      | Module RXD output                            |
+| `RS485_CON_GPIO` | 40      | Direction control (CON), active-low transmit |
+| `RS485_BAUD`     | 9600    | Bus baud rate, 8N1                           |
+
+The module transmits when CON is low. The service idles in receive mode, drives
+CON low around each write, waits for the UART to finish, and releases the bus
+after a short delay. A heartbeat task sends `Hello World\r\n` every 5 seconds
+and logs each transmission. `rs485_send()` is also available for future
+protocols and is serialised with a mutex.
+
+> **Hardware note:** the checked-in PCB uses the `TD301D485H-A` symbol/footprint,
+> which has no CON pin, and IO40 is unconnected in that netlist. The `-E`
+> module needs its CON pin (pin 5) wired to GPIO40 (and ideally pulled up to
+> 3.3 V) for the firmware to switch it between transmit and receive.
+
+### Power input detection
+
+The board senses USB-C presence through the D3/R10/R11 network: USB VBUS feeds
+a 5.1k/5.1k divider on `USB_ADC` (GPIO16). With USB-C connected the ADC reads
+roughly half of VBUS (~2.5 V); with only P1/external power the diode blocks the
+P1 rail and the divider sits at 0 V.
+
+`main/power_input.c` samples the ADC every 2 seconds, applies calibration and
+hysteresis, and adds the result to the status payload:
+
+```json
+"power_input": {
+  "valid": true,
+  "source": "usb_c",
+  "usb_present": true,
+  "usb_voltage_mv": 4958
+}
+```
+
+The divider is 1:1, so the firmware reports the reconstructed USB-C voltage
+(`usb_voltage_mv`) as twice the measured ADC pin voltage. With USB-C connected
+this is around 5000 mV; `source` is `usb_c`, `p1`, or `unknown`. Threshold and
+hysteresis are Kconfig options (`POWER_INPUT_THRESHOLD_MV`, default 1000 mV at
+the ADC pin; hysteresis 100 mV). The webapp shows the detected source on the
+Status page, the Apparaten page and in the device detail dialog.
 
 ### P1 sources (plugins)
 

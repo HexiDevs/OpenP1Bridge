@@ -4,6 +4,8 @@
 #include "log_buffer.h"
 #include "mdns_service.h"
 #include "p1.h"
+#include "power_input.h"
+#include "rs485.h"
 #include "settings.h"
 #include "status.h"
 #include "storage.h"
@@ -26,7 +28,9 @@ void app_main(void) {
   wifi_init();
   mdns_service_start();
   led_init();
+  power_input_start();
   p1_init();
+  rs485_start();
   websocket_init();
   http_server_start();
   // Needs the WebSocket server to be up: it pushes status to connected clients.

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import EnergyFlow from '#lib/components/EnergyFlow.svelte';
+	import InfoRow from '#lib/components/InfoRow.svelte';
 	import UsageChart from '#lib/components/UsageChart.svelte';
 	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
 
@@ -22,6 +23,16 @@
 	const p1SourceLabel = $derived(
 		bridge.p1Sources.find((s) => s.id === bridge.p1Source)?.label ?? bridge.p1Source
 	);
+	const powerInputLabel = $derived(
+		bridge.powerInput.source === 'usb_c'
+			? 'USB-C'
+			: bridge.powerInput.source === 'p1'
+				? 'Extern / P1'
+				: 'Onbekend'
+	);
+	const powerInputHealth = $derived(
+		bridge.powerInput.source === 'unknown' ? 'warn' : 'ok'
+	);
 </script>
 
 <svelte:head>
@@ -37,6 +48,10 @@
 	device={{ status: bridge.enabled ? 'Actief' : 'Gepauzeerd', health: bridge.health }}
 	inverter={{ status: bridge.enabled ? 'Verbonden' : 'Inactief', health: bridge.health }}
 />
+
+<div class="pt-1">
+	<InfoRow label="Voeding" value={powerInputLabel} health={powerInputHealth} />
+</div>
 
 <div class="space-y-3">
 	<UsageChart
