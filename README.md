@@ -1,25 +1,50 @@
 # OpenP1Bridge
 
 <p align="center">
-  <img src="photos/openp1bridge-thumbnail.png" alt="OpenP1Bridge — works with P1, HomeWizard, Home Assistant, SlimmeMeter and SolarEdge" width="100%">
+  <img src="photos/openp1bridge-thumbnail.png" alt="OpenP1Bridge" width="100%">
 </p>
 
-OpenP1Bridge is an ESP32-based project that connects your Dutch smart meter to your smart home.
+OpenP1Bridge connects your existing smart meter to solar inverters that communicate over Modbus.
 
-It reads electricity and gas usage from the P1 port and makes the data available locally. No cloud or external services needed.
+It reads your home's power usage through the P1 port and converts it into Modbus data. Your inverter sees it as a compatible energy meter and can use the readings to control its output.
 
-## Features
+This makes features like **zero export and sub-zero export** possible without buying a separate energy meter.
 
-- Reads data from your smart meter using the P1 port (DSMR).
-- Sends data to Home Assistant, HomeWizard, MQTT and ESPHome.
-- Supports local connections without relying on the cloud.
-- Built on the ESP32-S3.
+## Why OpenP1Bridge?
 
-## Inverter support
+Most homes already have a smart meter installed. So why buy another meter just to give your inverter the same information?
 
-OpenP1Bridge aims to support more solar inverters and energy systems over time.
+OpenP1Bridge reuses the meter you already have. It acts as a bridge between your P1 meter and your inverter, translating the readings into the format the inverter expects.
 
-Have an inverter that isn't supported yet? Contributions are welcome! Feel free to open an issue or submit a pull request to add support for your device.
+- Reuse your existing smart meter.
+- No separate Modbus energy meter needed.
+- Enable zero-export and export-limiting features.
+- Keep everything local, without cloud services.
+
+## How it works
+
+1. Your smart meter measures electricity usage and grid export.
+2. OpenP1Bridge reads the data through the P1 port.
+3. The ESP32 converts the readings into Modbus data.
+4. Your inverter reads the data as if it came from a supported energy meter.
+5. The inverter adjusts its output based on your actual grid usage.
+
+## Device support
+
+The goal is to support as many meters and inverters as possible.
+
+Currently, the project focuses on Dutch P1 smart meters and Modbus-compatible solar inverters. Support for other metering devices and inverters can be added over time.
+
+Have an inverter or meter that isn't supported yet? Contributions are welcome! Feel free to open an issue or submit a pull request.
+
+## Additional integrations
+
+OpenP1Bridge can also share meter readings with:
+
+- Home Assistant
+- HomeWizard
+- MQTT
+- ESPHome
 
 ## Documentation
 
