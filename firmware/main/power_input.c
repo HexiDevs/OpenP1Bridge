@@ -113,13 +113,30 @@ static bool power_input_init(void) {
     return false;
   }
 
+  // ESP32-S3 uses curve-fitting calibration; the classic ESP32 only has
+  // line-fitting. Compile the matching scheme for the selected target.
+  esp_err_t cali_err = ESP_ERR_NOT_SUPPORTED;
+#if ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
   adc_cali_curve_fitting_config_t cali_cfg = {
       .unit_id = unit,
       .chan = s_channel,
       .atten = ADC_ATTEN_DB_12,
       .bitwidth = ADC_BITWIDTH_DEFAULT,
   };
-  if (adc_cali_create_scheme_curve_fitting(&cali_cfg, &s_cali) == ESP_OK) {
+  cali_err = adc_cali_create_scheme_curve_fitting(&cali_cfg, &s_cali);
+#elif ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
+  adc_cali_line_fitting_config_t cali_cfg = {
+      .unit_id = unit,
+      .atten = ADC_ATTEN_DB_12,
+      .bitwidth = ADC_BITWIDTH_DEFAULT,
+#if CONFIG_IDF_TARGET_ESP32
+      .default_vref = 1100,
+#endif
+  };
+  cali_err = adc_cali_create_scheme_line_fitting(&cali_cfg, &s_cali);
+#endif
+
+  if (cali_err == ESP_OK) {
     ESP_LOGI(TAG, "ADC calibration enabled");
   } else {
     s_cali = NULL;

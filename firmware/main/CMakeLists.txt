@@ -34,6 +34,13 @@ idf_component_register(
     REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart esp_adc app_update mdns
 )
 
+# Release builds pass the GitHub tag in as APP_VERSION_STRING (without the
+# leading "v"), so the app reports the same version as the released assets.
+if(DEFINED APP_VERSION_STRING AND NOT "${APP_VERSION_STRING}" STREQUAL "")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE
+        APP_VERSION="${APP_VERSION_STRING}")
+endif()
+
 # Build the SvelteKit webapp and stage it into ../www before the LittleFS image
 # is generated, so `idf.py build` produces a complete, up-to-date image.
 add_custom_target(webapp ALL

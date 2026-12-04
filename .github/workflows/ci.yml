@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      app_version:
+        description: Firmware version to embed (leading "v" is stripped)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  webapp:
+    name: Webapp checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Install dependencies
+        working-directory: webapp
+        run: bun install --frozen-lockfile
+
+      - name: Type-check
+        working-directory: webapp
+        run: bun run check
+
+      - name: Build webapp
+        working-directory: webapp
+        run: bun run build
+
+      - name: Upload webapp build
+        uses: actions/upload-artifact@v7
+        with:
+          name: webapp-build
+          path: webapp/build
+          if-no-files-found: error
+          retention-days: 3
+
+  firmware:
+    name: Firmware (ESP32-S3 + ESP32)
+    runs-on: ubuntu-latest
+    needs: webapp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download webapp build
+        uses: actions/download-artifact@v8
+        with:
+          name: webapp-build
+          path: webapp/build
+
+      - name: Stage webapp into firmware
+        run: |
+          bash firmware/scripts/prepare_www.sh
+          test -f firmware/www/index.html.gz
+          touch firmware/www/index.html.gz
+
+      - name: Derive firmware version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.app_version }}
+        run: |
+          if [[ -n "$INPUT_VERSION" ]]; then
+            version="${INPUT_VERSION#v}"
+          else
+            version="0.1.0"
+          fi
+          echo "Firmware version: $version"
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build firmware
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.3-dev
+          target: esp32s3
+          path: firmware
+          extra_docker_args: -e APP_VERSION=${{ steps.version.outputs.value }}
+          command: |
+            idf.py set-target esp32s3
+            idf.py -DAPP_VERSION_STRING="$APP_VERSION" build
+            idf.py merge-bin -o openp1bridge-full.bin
+
+      - name: Run host DSMR tests
+        working-directory: firmware
+        run: |
+          gcc -I main/p1 -I managed_components/espressif__cjson/cJSON \
+            test/test_dsmr.c main/p1/p1_dsmr.c -o /tmp/test_dsmr
+          /tmp/test_dsmr
+
+      - name: Stage firmware assets
+        run: |
+          mkdir -p dist
+          cp firmware/build/firmware.bin dist/
+          cp firmware/build/storage.bin dist/
+          cp firmware/build/openp1bridge-ota.bin dist/
+          cp firmware/build/openp1bridge-full.bin dist/
+          cat > dist/BUILD_INFO.txt <<EOF
+          version=${{ steps.version.outputs.value }}
+          commit=${{ github.sha }}
+          target=esp32s3
+          idf=v6.3-dev
+          built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          EOF
+
+      - name: Upload firmware assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-esp32s3-${{ steps.version.outputs.value }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      # Compile-check the classic ESP32 target too. This runs after the S3
+      # artifacts are uploaded, in the same job, so the Docker image is already
+      # present and only one ESP-IDF image has to be pulled per CI run.
+      - name: Build firmware (ESP32)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.3-dev
+          target: esp32
+          path: firmware
+          extra_docker_args: -e APP_VERSION=${{ steps.version.outputs.value }}
+          command: |
+            rm -f sdkconfig
+            idf.py set-target esp32
+            idf.py -DAPP_VERSION_STRING="$APP_VERSION" build

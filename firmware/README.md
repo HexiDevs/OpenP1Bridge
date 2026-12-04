@@ -115,6 +115,41 @@ the filesystem to the `storage` partition, and only then switches the boot
 partition and restarts. If the upload fails before that final step the current
 firmware keeps running. The endpoint is `POST /api/ota` (see `main/ota.c`).
 
+### CI and releases
+
+GitHub Actions runs two workflows:
+
+- `.github/workflows/ci.yml` — on pushes to `main`, pull requests and manual
+  dispatches: builds the webapp, runs `svelte-check`, compiles the firmware for
+  ESP32-S3 and ESP32, builds the merged factory image, and runs the DSMR host
+  test.
+- `.github/workflows/release.yml` — on tags matching `v*.*.*`: reuses the CI
+  workflow and publishes a GitHub release.
+
+Create a release by pushing a tag:
+
+```bash
+git tag -a v0.2.0 -m "OpenP1Bridge v0.2.0"
+git push origin v0.2.0
+```
+
+The release assets are named with the tag, for example:
+
+```text
+OpenP1Bridge-v0.2.0-esp32s3-ota.bin       # upload via web UI / POST /api/ota
+OpenP1Bridge-v0.2.0-esp32s3-factory.bin   # merged image, flash at 0x0
+OpenP1Bridge-v0.2.0-esp32s3-firmware.bin  # app image only
+OpenP1Bridge-v0.2.0-esp32s3-storage.bin   # LittleFS web-UI image only
+SHA256SUMS.txt
+BUILD_INFO.txt
+```
+
+The tag version (without the leading `v`) is passed to the build as
+`-DAPP_VERSION_STRING=…`, so `get_status`/the web UI report the same version as
+the release. The release job needs `contents: write`, which is granted locally
+in the workflow; if the repository restricts workflow permissions, enable
+**Read and write permissions** under Settings → Actions → General.
+
 ### How flashing is routed
 
 `scripts/flash.sh` supports two setups and picks one automatically:

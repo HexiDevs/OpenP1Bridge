@@ -18,7 +18,10 @@ add_custom_target(ota_image ALL
             "${build_dir}/${project_name}.bin"
             "${build_dir}/storage.bin"
             "${build_dir}/openp1bridge-ota.bin"
-    DEPENDS "${project_name}.elf" littlefs_storage_bin
+    # `app` is the ESP-IDF target that runs elf2image and produces
+    # ${project_name}.bin. Without it, ota_image can run before the app binary
+    # exists on a clean build.
+    DEPENDS "${project_name}.elf" littlefs_storage_bin app
     WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}"
     COMMENT "Building combined OTA image (app + LittleFS)"
     VERBATIM

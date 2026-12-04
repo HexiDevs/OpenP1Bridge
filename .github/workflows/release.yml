@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Build and test
+    uses: ./.github/workflows/ci.yml
+    with:
+      app_version: ${{ github.ref_name }}
+
+  release:
+    name: Publish GitHub release
+    runs-on: ubuntu-latest
+    needs: ci
+    permissions:
+      contents: write
+    steps:
+      - name: Derive artifact version
+        id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Download firmware assets
+        uses: actions/download-artifact@v8
+        with:
+          name: firmware-esp32s3-${{ steps.version.outputs.value }}
+          path: dist
+
+      - name: Name artifacts with the release version
+        run: |
+          cd dist
+          version="${{ github.ref_name }}"
+          mv firmware.bin "OpenP1Bridge-${version}-esp32s3-firmware.bin"
+          mv storage.bin "OpenP1Bridge-${version}-esp32s3-storage.bin"
+          mv openp1bridge-ota.bin "OpenP1Bridge-${version}-esp32s3-ota.bin"
+          mv openp1bridge-full.bin "OpenP1Bridge-${version}-esp32s3-factory.bin"
+          sha256sum OpenP1Bridge-* BUILD_INFO.txt > SHA256SUMS.txt
+          test "$(head -c4 "OpenP1Bridge-${version}-esp32s3-ota.bin")" = "OP1B"
+          ls -lh
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: OpenP1Bridge ${{ github.ref_name }}
+          working_directory: dist
+          files: '*'
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body: |
+            ## Firmware assets
+
+            - **OTA** (`*-ota.bin`): upload through the web UI or with
+              `curl --data-binary @<file> http://<device-ip>/api/ota`.
+            - **Factory** (`*-factory.bin`): merged flash image for flashing at
+              `0x0` with esptool.
+            - **Firmware** (`*-firmware.bin`): application image only.
+            - **Storage** (`*-storage.bin`): LittleFS web-UI image only.
+            - **SHA256SUMS.txt**: checksums for all release assets.
+
+            The firmware reports the release version without the leading `v`.
