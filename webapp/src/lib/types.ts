@@ -1,0 +1,79 @@
+export type NodeHealth = 'ok' | 'warn' | 'error' | 'off';
+
+export type NavTab = 'status' | 'apparaten' | 'instellingen';
+
+export type P1Source = 'local' | 'esphome' | 'homewizard' | 'homeassistant';
+
+export type IpMode = 'dhcp' | 'static';
+
+export interface P1SourceInfo {
+	id: P1Source;
+	label: string;
+}
+
+/** Live P1 reading pushed by the firmware (source-agnostic shape). */
+export interface P1Data {
+	valid: boolean;
+	power_w: number;
+	energy_import_kwh: number;
+	energy_export_kwh: number;
+	gas_m3: number;
+	voltage_v: number;
+	current_a: number;
+	/** Per-phase values (L1 is also mirrored in voltage_v/current_a). */
+	voltage_l1_v?: number;
+	voltage_l2_v?: number;
+	voltage_l3_v?: number;
+	current_l1_a?: number;
+	current_l2_a?: number;
+	current_l3_a?: number;
+	last_update_ms: number;
+	source: string;
+	/** Device-side trend buffers: `[t_ms, value]` pairs, oldest first. */
+	power_history?: [number, number][];
+	/** Gas over the last ~10 min, relative to the start of the window. */
+	gas_history?: [number, number][];
+}
+
+export interface WifiNetwork {
+	ssid: string;
+	rssi: number;
+	secure: boolean;
+}
+
+/** A P1 meter / Home Assistant instance found via mDNS discovery. */
+export interface DiscoveredHost {
+	name: string;
+	host: string;
+	ip: string;
+	type: 'homewizard' | 'homeassistant';
+}
+
+export interface StatusNode {
+	status: string;
+	health: NodeHealth;
+}
+
+/** Reply shape for the firmware `get_settings` / `set_settings` commands. */
+export interface SettingsState {
+	active: Record<string, unknown>;
+	pending: Record<string, unknown>;
+	has_pending: boolean;
+}
+
+/** Reply shape for the firmware `get_status` command. */
+export interface BridgeStatus {
+	version: string;
+	uptime_ms: number;
+	wifi: {
+		connected: boolean;
+		ap_mode: boolean;
+		ssid: string;
+		ip: string;
+		rssi: number;
+	};
+	led: {
+		brightness: number;
+	};
+	p1: P1Data;
+}

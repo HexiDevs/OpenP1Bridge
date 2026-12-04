@@ -1,0 +1,365 @@
+<script lang="ts">
+	import PowerLinearIcon from '@solar-icons/svelte/linear/power';
+	import RestartLinearIcon from '@solar-icons/svelte/linear/restart';
+	import UploadLinearIcon from '@solar-icons/svelte/linear/upload';
+	import { onMount } from 'svelte';
+	import SettingsLink from '#lib/components/SettingsLink.svelte';
+	import SettingsRow from '#lib/components/SettingsRow.svelte';
+	import SettingsToggle from '#lib/components/SettingsToggle.svelte';
+	import { bridge } from '#lib/stores/bridge.svelte.js';
+	import { p1SourceFields, settingValue, settings } from '#lib/settings.js';
+
+	let otaFileInput: HTMLInputElement | undefined = $state();
+
+	// Remember the scroll position so returning from a setting detail page lands
+	// on the section you were editing.
+	const SCROLL_KEY = 'settings-scroll';
+	onMount(() => {
+		const saved = Number(sessionStorage.getItem(SCROLL_KEY) ?? '0');
+		if (saved > 0) {
+			requestAnimationFrame(() => window.scrollTo(0, saved));
+		}
+		const onScroll = () => sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+		window.addEventListener('scroll', onScroll, { passive: true });
+		return () => window.removeEventListener('scroll', onScroll);
+	});
+
+	const p1Source = $derived(bridge.pending.p1Source ?? bridge.p1Source);
+	const ipMode = $derived(bridge.pending.ipMode ?? bridge.ipMode);
+	const apMode = $derived(bridge.pending.apMode ?? bridge.apMode);
+
+	const otaPercent = $derived(Math.round(bridge.otaProgress * 100));
+
+	const uptimeLabel = $derived.by(() => {
+		const total = Math.floor(bridge.uptimeMs / 1000);
+		const days = Math.floor(total / 86_400);
+		const hours = Math.floor((total % 86_400) / 3600);
+		const minutes = Math.floor((total % 3600) / 60);
+		const seconds = total % 60;
+		const parts: string[] = [];
+		if (days) parts.push(`${days} d`);
+		if (hours || days) parts.push(`${hours} u`);
+		if (minutes || hours || days) parts.push(`${minutes} m`);
+		parts.push(`${seconds} s`);
+		return parts.join(' ');
+	});
+
+	const bridgeToggle = {
+		label: 'Bridge actief',
+		description:
+			'Lees actuele P1-meterwaarden uit en stuur deze via SunSpec RS485 naar de SolarEdge omvormer.'
+	};
+	const watchdogToggle = {
+		label: 'P1 watchdog',
+		description:
+			'Zet teruglevering automatisch naar 0 W als er langer dan de ingestelde tijd geen geldig P1-telegram binnenkomt.'
+	};
+	const apToggle = {
+		label: 'Access point-modus',
+		description:
+			'Laat de bridge een eigen Wi-Fi-netwerk uitzenden om in te stellen, in plaats van te verbinden met een bestaand netwerk.'
+	};
+
+	function displayValue(id: string): string {
+		if (id === 'wifi-password') {
+			return bridge.wifiPassword ? '••••••••' : 'Niet ingesteld';
+		}
+		if (id === 'ap-password') {
+			return bridge.apPassword ? '••••••••' : 'Open';
+		}
+		return settingValue(id);
+	}
+
+	function restart() {
+		bridge.restart();
+	}
+
+	function pickOtaFile() {
+		otaFileInput?.click();
+	}
+
+	function onOtaFileSelected(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (file) bridge.uploadOta(file);
+	}
+</script>
+
+<svelte:head>
+	<title>Instellingen · OpenP1Bridge</title>
+</svelte:head>
+
+<div class="space-y-2 px-2">
+	<!-- Snelle cirkel-acties bovenaan -->
+	<div class="grid grid-cols-3 gap-2 py-2 text-center">
+		<button
+			type="button"
+			onclick={() => bridge.toggle()}
+			class="flex flex-col items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+		>
+			<span
+				class={`flex size-12 items-center justify-center rounded-full transition-colors ${
+					bridge.enabled
+						? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+						: 'bg-muted text-muted-foreground'
+				}`}
+			>
+				<PowerLinearIcon size={20} />
+			</span>
+			<span>{bridge.enabled ? 'Bridge aan' : 'Bridge uit'}</span>
+		</button>
+
+		<button
+			type="button"
+			onclick={restart}
+			class={`flex flex-col items-center gap-2 text-xs transition-colors hover:text-foreground ${
+				bridge.hasPendingChanges ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
+			}`}
+		>
+			<span
+				class={`flex size-12 items-center justify-center rounded-full transition-colors ${
+					bridge.hasPendingChanges
+						? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+						: 'bg-muted text-foreground'
+				}`}
+			>
+				<RestartLinearIcon size={20} />
+			</span>
+			<span>Herstarten</span>
+		</button>
+
+		<button
+			type="button"
+			onclick={pickOtaFile}
+			disabled={bridge.otaUploading}
+			class="flex flex-col items-center gap-2 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
+		>
+			<span class="relative flex size-12 items-center justify-center">
+				{#if bridge.otaUploading}
+					<svg class="absolute inset-0 size-12 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
+						<circle
+							cx="24"
+							cy="24"
+							r="22"
+							fill="none"
+							stroke="currentColor"
+							class="text-muted"
+							stroke-width="3"
+						/>
+						<circle
+							cx="24"
+							cy="24"
+							r="22"
+							fill="none"
+							stroke="#00bc7d"
+							stroke-width="3"
+							stroke-linecap="round"
+							stroke-dasharray={2 * Math.PI * 22}
+							stroke-dashoffset={2 * Math.PI * 22 * (1 - bridge.otaProgress)}
+							class="transition-[stroke-dashoffset] duration-200"
+						/>
+					</svg>
+				{/if}
+				<span
+					class={`flex size-10 items-center justify-center rounded-full text-foreground ${
+						bridge.otaUploading ? 'bg-muted text-xs font-semibold tabular-nums' : 'bg-muted'
+					}`}
+				>
+					{#if bridge.otaUploading}
+						{otaPercent}%
+					{:else}
+						<UploadLinearIcon size={20} />
+					{/if}
+				</span>
+			</span>
+			<span>{bridge.otaUploading ? 'Updaten' : 'OTA-update'}</span>
+		</button>
+		<input
+			bind:this={otaFileInput}
+			type="file"
+			accept=".bin,application/octet-stream"
+			class="hidden"
+			onchange={onOtaFileSelected}
+		/>
+	</div>
+
+	{#if bridge.hasPendingChanges}
+		<div class="sticky top-0 z-10 -mx-2 bg-slate-50 px-2 py-2 dark:bg-zinc-900">
+			<div
+				class="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+			>
+				<p class="text-xs font-medium text-amber-700 dark:text-amber-300">
+					Wijzigingen wachten op een herstart.
+				</p>
+				<button
+					type="button"
+					onclick={restart}
+					class="shrink-0 rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/30 dark:text-amber-300"
+				>
+					Nu herstarten
+				</button>
+			</div>
+		</div>
+	{/if}
+
+	{#if bridge.otaError}
+		<p class="text-center text-xs font-medium text-red-600 dark:text-red-400">
+			{bridge.otaError}
+		</p>
+	{/if}
+
+	<hr class="border-border" />
+
+	<!-- Apparaat -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">Apparaat</h2>
+		<SettingsLink label="Naam" value={settingValue('name')} href="/instellingen/name" />
+		<SettingsLink label="Hostnaam" value={settingValue('hostname')} href="/instellingen/hostname" />
+		<SettingsLink
+			label="IP-configuratie"
+			value={settingValue('ip-mode')}
+			href="/instellingen/ip-mode"
+		/>
+		{#if ipMode === 'static'}
+			<SettingsLink
+				label="IP-adres"
+				value={settingValue('ip-address')}
+				href="/instellingen/ip-address"
+			/>
+		{:else}
+			<SettingsRow label="IP-adres" value={`${bridge.wifiIp || '—'} · automatisch`} />
+		{/if}
+	</div>
+
+	<hr class="border-border" />
+
+	<!-- Wi-Fi -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">Wi-Fi</h2>
+		<SettingsRow
+			label="Status"
+			value={bridge.apMode || bridge.wifiApMode
+				? 'Access point actief'
+				: bridge.wifiConnected
+					? `${bridge.wifiSsid} (${bridge.wifiRssi} dBm)`
+					: 'Offline'}
+		/>
+		<SettingsLink
+			label="Netwerk (SSID)"
+			value={settingValue('wifi-ssid')}
+			href="/instellingen/wifi-ssid"
+		/>
+		<SettingsLink
+			label="Wachtwoord"
+			value={displayValue('wifi-password')}
+			href="/instellingen/wifi-password"
+		/>
+		<SettingsToggle
+			label={apToggle.label}
+			description={apToggle.description}
+			checked={apMode}
+			onchange={(value) => bridge.update({ apMode: value })}
+		/>
+		<SettingsLink
+			label="Access point-naam"
+			value={settingValue('ap-ssid')}
+			href="/instellingen/ap-ssid"
+		/>
+		<SettingsLink
+			label="Access point-wachtwoord"
+			value={displayValue('ap-password')}
+			href="/instellingen/ap-password"
+		/>
+	</div>
+
+	<hr class="border-border" />
+
+	<!-- P1-bron -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">P1-bron</h2>
+		<SettingsLink label="Bron" value={settingValue('p1-source')} href="/instellingen/p1-source" />
+		{#each p1SourceFields[p1Source] ?? [] as fieldId (fieldId)}
+			<SettingsLink
+				label={settings[fieldId]?.label ?? fieldId}
+				value={settingValue(fieldId)}
+				href={`/instellingen/${fieldId}`}
+			/>
+		{/each}
+	</div>
+
+	<hr class="border-border" />
+
+	<!-- Bridgefuncties met schakelaars -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">Bridgefuncties</h2>
+
+		<SettingsToggle
+			label={bridgeToggle.label}
+			description={bridgeToggle.description}
+			bind:checked={bridge.enabled}
+		/>
+
+		<SettingsToggle
+			label={watchdogToggle.label}
+			description={watchdogToggle.description}
+			bind:checked={bridge.failSafeEnabled}
+		/>
+
+		<SettingsLink
+			label="Watchdog-tijd"
+			value={settingValue('watchdog')}
+			href="/instellingen/watchdog"
+		/>
+	</div>
+
+	<hr class="border-border" />
+
+	<!-- MQTT -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">MQTT-koppeling</h2>
+		<SettingsLink
+			label="Broker"
+			value={settingValue('mqtt-broker')}
+			href="/instellingen/mqtt-broker"
+		/>
+		<SettingsRow label="Topics" value="p1bridge/activated · status · power" />
+	</div>
+
+	<hr class="border-border" />
+
+	<!-- Technische informatie -->
+	<div class="space-y-1.5 py-2">
+		<h2 class="text-sm font-semibold text-foreground">Technische informatie</h2>
+		<SettingsLink
+			label="LED-helderheid"
+			value={settingValue('led-brightness')}
+			href="/instellingen/led-brightness"
+		/>
+		<SettingsLink
+			label="SunSpec ID"
+			value={settingValue('sunspec-id')}
+			href="/instellingen/sunspec-id"
+		/>
+		<div class="space-y-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
+			<p>Versie: v{bridge.version}</p>
+			<p>Uptime: {uptimeLabel}</p>
+			<p>Chip: ESP32-S3 (4 MB Flash)</p>
+			<p>Framework: ESP-IDF 6.3</p>
+			<p>Partities: ota_0 / ota_1 (2× 1,5 MB)</p>
+			<p>Bestandssysteem: LittleFS (960 KB)</p>
+			<p>P1 UART: DSMR 5.0 · {bridge.baudRate} baud</p>
+			<p>Omvormer: SolarEdge · SunSpec ID {bridge.sunspecId}</p>
+			<p>Status-LED: GPIO 48 · Helderheid {bridge.ledBrightness}/255</p>
+		</div>
+
+		<div class="pt-2">
+			<a
+				href="/instellingen/logs"
+				class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+			>
+				Logs bekijken
+			</a>
+		</div>
+	</div>
+</div>

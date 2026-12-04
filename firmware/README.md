@@ -1,6 +1,8 @@
 # OpenP1Bridge Firmware (ESP-IDF)
 
-ESP-IDF firmware for the OpenP1Bridge (ESP32-S3).
+ESP-IDF firmware for the OpenP1Bridge. The production board is an
+ESP32-S3-WROOM-1 (8 MB flash), but the same application also builds for the
+classic ESP32 (4 MB flash) used for development.
 
 ## Project Structure
 
@@ -9,19 +11,253 @@ firmware/
 ├── CMakeLists.txt
 ├── main/
 │   ├── CMakeLists.txt
-│   └── main.c
-├── sdkconfig
+│   ├── Kconfig.projbuild
+│   ├── main.c                 # app_main: boot sequence only
+│   ├── app_config.h           # shared constants (name, version, paths)
+│   ├── wifi.{c,h}             # STA connect + retry, status getters, soft-AP
+│   ├── captive_portal.{c,h}   # DNS hijack + AP IP for the captive portal
+│   ├── mdns_service.{c,h}     # mDNS advertisement
+│   ├── storage.{c,h}          # NVS + LittleFS (web assets)
+│   ├── led.{c,h}              # WS2812 rainbow task + brightness
+│   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
+│   ├── status.{c,h}           # shared status payload + periodic WS push
+│   ├── p1/                    # P1 manager, source plugins, parsers, HTTP helper
+│   │   ├── p1.{c,h}           # P1 manager: active reading + plugin registry
+│   │   ├── p1_source.h        # P1 source plugin interface (p1_reading_t, sink)
+│   │   ├── p1_dsmr.{c,h}      # DSMR telegram parser (host-testable)
+│   │   ├── p1_http.{c,h}      # shared HTTP GET/POST→JSON helper for HTTP sources
+│   │   ├── p1_source_local.c  # plugin: DSMR UART (RX GPIO 12)
+│   │   ├── p1_source_esphome.c # plugin: ESPHome / slimmelezer over MQTT
+│   │   ├── p1_source_homewizard.c # plugin: HomeWizard local REST API (v1/v2)
+│   │   └── p1_source_homeassistant.c # plugin: Home Assistant REST API
+│   ├── http_server.{c,h}      # static/gzip SPA server + /ws registration
+│   ├── ota.{c,h}              # POST /api/ota: combined app+LittleFS upload
+│   ├── websocket.{c,h}        # /ws endpoint, send + broadcast queue
+│   ├── jsonrpc.{c,h}          # JSON-RPC 2.0 builders/parser (cJSON)
+│   └── commands/
+│       ├── commands.{c,h}     # command_ctx_t + dispatch + method table
+│       ├── cmd_status.c
+│       ├── cmd_settings.c
+│       └── cmd_restart.c
+├── partitions.csv              # 4 MB layout (classic ESP32)
+├── partitions_8mb.csv          # 8 MB layout (ESP32-S3)
+├── sdkconfig.defaults          # shared defaults
+├── sdkconfig.defaults.esp32    # 4 MB flash + partitions.csv
+├── sdkconfig.defaults.esp32s3  # 8 MB flash + partitions_8mb.csv
+├── scripts/
+│   ├── build_webapp.sh      # build + stage the webapp (run by idf.py build)
+│   ├── make_ota_image.sh    # bundle app + LittleFS into one OTA image
+│   ├── flash_client.py         # upload to the OpenOCD tunnel
+│   └── debug.sh                # target-aware GDB launcher
 └── README.md
 ```
 
+## Targets
+
+The target selects both the flash size and the partition table via
+`sdkconfig.defaults.<target>`. Switching targets regenerates `sdkconfig`, so
+always use `set-target` (not just a rebuild) when changing boards:
+
+| Board           | Flash | Partition table      | Storage (LittleFS) |
+| --------------- | ----- | -------------------- | ------------------ |
+| ESP32-S3        | 8 MB  | `partitions_8mb.csv` | 1.5 MB             |
+| ESP32 (classic) | 4 MB  | `partitions.csv`     | 1.4 MB             |
+
+Both layouts use dual OTA app slots plus the LittleFS `storage` partition that
+holds the web UI. The SvelteKit build is ~1.1 MB, so it fits the storage
+partition on either board.
+
 ## Build & Flash
 
-Make sure your ESP-IDF environment is exported (e.g. `. $HOME/esp/espidf/export.sh`), then run from `firmware/`:
+Make sure your ESP-IDF environment is exported (e.g. `. $HOME/esp/espidf/export.sh`),
+then run from `firmware/`:
 
 ```bash
-idf.py set-target esp32s3
+# Pick the board once (regenerates sdkconfig):
+idf.py set-target esp32s3      # or: idf.py set-target esp32
+
+# Builds the webapp into firmware/www and then the firmware image:
 idf.py build
-idf.py -p <PORT> flash monitor
+
+# Flash. This auto-detects how the board is connected:
+#   app      -> just the application
+#   storage  -> just the LittleFS web assets
+#   all      -> bootloader + partition table + app + storage
+bash scripts/flash.sh app
 ```
 
-Build artifacts (such as `build/firmware.bin` and `build/firmware.elf`) are written to `firmware/build/`.
+`idf.py build` also builds the SvelteKit webapp (via
+`scripts/build_webapp.sh`) and stages it into `firmware/www` before the LittleFS
+image is generated, so a plain build/flash always produces a complete, current
+image. The webapp step is skipped when `firmware/www` is already newer than the
+webapp sources.
+
+### OTA updates
+
+Every build also produces a single uploadable OTA image at
+`build/openp1bridge-ota.bin` (see `scripts/make_ota_image.sh`). It bundles the
+app image and the LittleFS web-asset image in one file:
+
+```text
+"OP1B" | u16 version | u16 reserved | u32 app_len | u32 fs_len | app | fs
+```
+
+Upload it from the web UI (Instellingen → OTA-update) or with curl:
+
+```bash
+curl --data-binary @build/openp1bridge-ota.bin http://<device-ip>/api/ota
+```
+
+The device writes the app to the inactive OTA slot first (rollback-safe), then
+the filesystem to the `storage` partition, and only then switches the boot
+partition and restarts. If the upload fails before that final step the current
+firmware keeps running. The endpoint is `POST /api/ota` (see `main/ota.c`).
+
+### How flashing is routed
+
+`scripts/flash.sh` supports two setups and picks one automatically:
+
+- **OpenOCD tunnel** (the shared rig): if `127.0.0.1:4445` accepts a
+  connection — i.e. a teammate is running `scripts/flash_receiver.py` — the
+  image is uploaded over that tunnel with `scripts/flash_client.py`.
+- **Directly attached board** (your own USB-serial): otherwise it flashes the
+  local board with `idf.py`/`esptool`. Pass the serial port explicitly if
+  auto-detection is ambiguous:
+
+```bash
+PORT=/dev/ttyUSB0 bash scripts/flash.sh all
+```
+
+Handy overrides: `FLASH_MODE=direct` (or `tunnel`) forces a path,
+`FLASH_TUNNEL_HOST` / `FLASH_TUNNEL_PORT` change the tunnel endpoint. The
+`storage` offset is resolved from the built partition table, so it is correct
+for whichever target is active.
+
+The equivalent editor tasks live in `.zed/tasks.json` (set target, build,
+flash app, flash storage, build+flash all, debug, monitor).
+
+### Monitoring serial output
+
+`scripts/monitor.sh` mirrors the flash routing: it streams the shared-rig
+serial tunnel if `127.0.0.1:5555` is reachable, otherwise it runs
+`idf.py monitor` on the directly attached board.
+
+```bash
+bash scripts/monitor.sh            # auto-detect
+bash scripts/monitor.sh local      # force the locally attached board
+bash scripts/monitor.sh tunnel     # force the shared-rig tunnel
+PORT=/dev/ttyUSB0 MONITOR_BAUD=115200 bash scripts/monitor.sh local
+```
+
+Overrides: `MONITOR_TUNNEL_HOST` / `MONITOR_TUNNEL_PORT` for the tunnel
+endpoint, and `PORT` / `MONITOR_BAUD` for local monitoring.
+
+Build artifacts (such as `build/firmware.bin` and `build/firmware.elf`) are
+written to `firmware/build/`.
+
+## WebSocket / JSON-RPC API
+
+The HTTP server serves the Svelte web app and exposes a WebSocket endpoint at
+`ws://<host>/ws`. Messages are JSON-RPC 2.0 (built with cJSON; see
+`main/jsonrpc.c`).
+
+```jsonc
+// request
+{"jsonrpc":"2.0","id":1,"method":"get_status","params":{}}
+// success
+{"jsonrpc":"2.0","id":1,"result":{"version":"0.1.0","uptime_ms":1234,
+  "wifi":{"connected":true,"ssid":"…","ip":"…","rssi":-58},
+  "led":{"brightness":30}}}
+// error
+{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}
+// unsolicited push (notification, no id)
+{"jsonrpc":"2.0","method":"settings","params":{…}}
+{"jsonrpc":"2.0","method":"status","params":{…}}
+```
+
+Besides `settings`, the firmware pushes a `status` notification to every
+connected client every few seconds (and once to each client as it connects), so
+the UI gets live uptime/RSSI without polling `get_status`. Both `get_status` and
+the push are built by the single `status_snapshot()` helper in `main/status.c`.
+
+| Method           | Params         | Result                            |
+| ---------------- | -------------- | --------------------------------- |
+| `get_status`     | –              | version, uptime, Wi-Fi, LED, P1   |
+| `get_settings`   | –              | `{active, pending, has_pending}`  |
+| `set_settings`   | partial object | updated settings state + push     |
+| `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}` |
+| `get_p1_sources` | –              | `[{id,label}]` (source plugins)   |
+| `restart`        | –              | `{restarting:true}`               |
+
+Adding a command: drop a new `commands/cmd_<name>.c` defining a
+`void cmd_<name>(command_ctx_t *)` and add one row to `k_commands[]` in
+`commands/commands.c`.
+
+### P1 sources (plugins)
+
+P1 data is acquired through a small plugin interface (`p1_source.h`). Every
+source implements the same `p1_source_t` (`id`, `label`, `start`, `stop`) and
+pushes a source-agnostic `p1_reading_t` to a sink; the manager (`p1.c`), the
+`status` payload and the webapp never see anything source-specific. The active
+source is the `p1Source` setting:
+
+| `p1Source`      | Transport | Configuration                                                                                                  |
+| --------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `local`         | DSMR UART | RX GPIO 12, 115200 8N1 (no inversion), `baudRate`                                                              |
+| `esphome`       | MQTT      | `mqttBroker`, `p1PowerTopic`, `p1GasTopic`, … (covers slimmelezer)                                             |
+| `homewizard`    | HTTP      | `p1Host` → auto-detects via `GET /api`: v1 `GET /api/v1/data`, or v2 `POST /api/user` + `GET /api/measurement` |
+| `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, …                                                         |
+
+The manager broadcasts a `p1` notification about once a second and includes the
+latest reading in `get_status`. Each `p1` payload also carries two device-side
+trend buffers as `[t_ms, value]` pairs (oldest first): `power_history` (last
+~20 s, one sample per second) and `gas_history` (last ~10 min, one sample every
+30 s, values relative to the start of the window so the chart rises from zero).
+
+The reading itself includes per-phase values: `voltage_v`/`current_a` (phase L1,
+kept for backward compatibility) plus explicit `voltage_l1_v`, `voltage_l2_v`,
+`voltage_l3_v`, `current_l1_a`, `current_l2_a` and `current_l3_a`. On a
+single-phase meter the L2/L3 fields are 0.
+Adding a source is one new `p1_source_*.c` file, one row in the registry in
+`p1.c`, and one entry in the webapp's `p1SourceFields` map.
+
+The DSMR parser (`p1_dsmr.c`) has no ESP-IDF dependencies and is unit-tested on
+the host:
+
+```bash
+gcc -I main/p1 -I managed_components/espressif__cjson/cJSON \
+    test/test_dsmr.c main/p1/p1_dsmr.c -o /tmp/test_dsmr && /tmp/test_dsmr
+```
+
+### Settings lifecycle
+
+`set_settings` only stages a RAM **pending** patch; live behaviour does not
+change. `restart` merges pending into the active set, writes it to NVS and then
+reboots. On boot the active settings are applied: `name`/`hostname` (mDNS +
+netif), `wifiSsid`/`wifiPassword`, `apMode` (soft-AP instead of station),
+`ipMode`/`ipAddress` (static IP vs DHCP) and `ledBrightness`. If no Wi-Fi
+network is configured (empty or still the `your_ssid` placeholder), or the
+station fails to connect **5** times, the firmware automatically starts a
+fallback access point (SSID from `apSsid`, default `OpenP1Bridge-XXXX` where the
+suffix is derived from the device MAC) so the device stays reachable. The AP
+name (`apSsid`) and optional password (`apPassword`) are independent of the
+station credentials and editable in the UI. This fallback is runtime-only: it is
+not written to `apMode`, so the next boot tries the station again.
+
+### Captive portal
+
+Whenever the soft AP is up (either because `apMode` is set or via the fallback
+above), the device runs a captive portal. A small DNS server
+(`captive_portal.c`) answers every A lookup with the AP address, so a joining
+client believes it has connectivity and runs its OS connectivity probe. The
+HTTP server intercepts the usual probe endpoints (`/generate_204`,
+`/hotspot-detect.html`, `/connecttest.txt`, …) and any request whose `Host` is
+not the device itself, replying with a `302` to `http://<ap-ip>/`. The OS then
+shows its "sign in to network" sheet and opens the device's web UI
+automatically. Requests to the device directly (by IP, hostname or
+`<hostname>.local`) are served normally.
+
+The browser client
+lives in `webapp/src/lib/ws.ts` (`BridgeClient`) and is wired into
+`webapp/src/lib/stores/bridge.svelte.ts`; it no longer stores settings in
+localStorage.

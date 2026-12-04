@@ -1,0 +1,5 @@
+# ESP32-S3 specific defaults.
+# The S3 board has 8 MB flash, so use the larger partition layout, which gives
+# the web UI a 1.5 MB LittleFS storage partition.
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_8mb.csv"

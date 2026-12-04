@@ -11,8 +11,17 @@ print("Ready for remote ESP32-S3 flash on 127.0.0.1:4445...", flush=True)
 while True:
     conn, _ = srv.accept()
     try:
-        header = conn.recv(32).decode().strip()  # e.g. "0x10000 186464"
-        offset, size_str = header.split()
+        header = conn.recv(32).decode().strip()  # e.g. "0x10000 186464 reset"
+        parts = header.split()
+        if len(parts) < 2:
+            # Reachability probes (or malformed clients) connect and disconnect
+            # without sending a valid header. Ignore them and keep serving.
+            print(f"Ignoring probe/malformed connection: {header!r}", flush=True)
+            continue
+        offset, size_str = parts[0], parts[1]
+        # Optional third field: "noreset" skips the target reset after this
+        # write, so a multi-part flash only resets once at the end.
+        do_reset = not (len(parts) >= 3 and parts[2] == "noreset")
         expected_size = int(size_str)
 
         path = os.path.join(tempfile.gettempdir(), "remote_esp.bin").replace("\\", "/")
@@ -32,11 +41,15 @@ while True:
             except socket.timeout:
                 pass
 
-            ocd.sendall(f"program_esp {path} {offset} verify reset\n".encode())
+            flags = "verify reset" if do_reset else "verify"
+            ocd.sendall(f"program_esp {path} {offset} {flags}\n".encode())
             ocd.settimeout(20.0)
             out = b""
             while True:
-                chunk = ocd.recv(4096)
+                try:
+                    chunk = ocd.recv(4096)
+                except socket.timeout:
+                    break
                 if not chunk:
                     break
                 out += chunk
@@ -45,6 +58,8 @@ while True:
                 print(clean.decode(errors="ignore"), end="", flush=True)
                 if (
                     b"** Resetting Target **" in out
+                    or b"** Verified OK **" in out
+                    or b"** Programming Finished **" in out
                     or b"Error:" in out
                     or b"failed" in out.lower()
                 ):

@@ -6,8 +6,9 @@ managed_components/
 
 # Kconfig / menuconfig backups
 sdkconfig.old
-# Uncomment below if you manage configuration via sdkconfig.defaults instead of tracking sdkconfig
-# sdkconfig
+# Configuration is managed via sdkconfig.defaults (+ per-target overrides),
+# so the generated sdkconfig is not tracked.
+sdkconfig
 
 # Clangd / language server cache
 .cache/
@@ -19,7 +20,3 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 pytest_embedded_log/
-
-# Local secrets (e.g. Wi-Fi credentials)
-main/secrets.h
-

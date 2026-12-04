@@ -17,3 +17,7 @@ dependencies:
   espressif/led_strip: ^3.0.0
   espressif/mdns: '*'
   joltwallet/littlefs: '*'
+  # cJSON for the JSON-RPC WebSocket protocol (no longer bundled with ESP-IDF).
+  espressif/cjson: ^1.7.19
+  # esp-mqtt moved out of core ESP-IDF into the component manager (IDF 6.x).
+  espressif/mqtt: '*'

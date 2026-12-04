@@ -1,0 +1,229 @@
+#include "settings.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "app_config.h"
+
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "nvs.h"
+#include "sdkconfig.h"
+
+#define NVS_NAMESPACE "settings"
+#define NVS_KEY "blob"
+
+static const char *TAG = APP_LOG_TAG;
+
+static cJSON *s_active = NULL;
+static cJSON *s_pending = NULL;
+
+// Default setup-AP name: "OpenP1Bridge-" + 4 hex chars derived from the MAC, so
+// every device has a stable, unique name without storing anything up front.
+static void default_ap_ssid(char *out, size_t len) {
+  uint8_t mac[6] = {0};
+  if (esp_read_mac(mac, ESP_MAC_BASE) == ESP_OK) {
+    snprintf(out, len, "%s-%02X%02X", APP_NAME, mac[4], mac[5]);
+  } else {
+    snprintf(out, len, "%s", APP_NAME);
+  }
+}
+
+// Built-in defaults. Mirrors the webapp's EditableSettings so unsupported keys
+// are still stored and round-tripped until the firmware starts acting on them.
+static cJSON *build_defaults(void) {
+  char ap_ssid[40];
+  default_ap_ssid(ap_ssid, sizeof(ap_ssid));
+
+  cJSON *o = cJSON_CreateObject();
+  cJSON_AddStringToObject(o, "name", APP_NAME);
+  cJSON_AddStringToObject(o, "hostname", APP_HOSTNAME_DEFAULT);
+  cJSON_AddStringToObject(o, "wifiSsid", CONFIG_WIFI_SSID);
+  cJSON_AddStringToObject(o, "wifiPassword", CONFIG_WIFI_PASSWORD);
+  cJSON_AddBoolToObject(o, "apMode", false);
+  cJSON_AddStringToObject(o, "apSsid", ap_ssid);
+  cJSON_AddStringToObject(o, "apPassword", "");
+  cJSON_AddStringToObject(o, "ipMode", "dhcp");
+  cJSON_AddStringToObject(o, "ipAddress", "192.168.1.42");
+  cJSON_AddStringToObject(o, "mqttBroker", "192.168.1.10:1883");
+  cJSON_AddNumberToObject(o, "watchdogSec", 5);
+  cJSON_AddNumberToObject(o, "ledBrightness", 30);
+  cJSON_AddNumberToObject(o, "sunspecId", 2);
+  cJSON_AddNumberToObject(o, "baudRate", 115200);
+  cJSON_AddStringToObject(o, "p1Source", "local");
+  cJSON_AddStringToObject(o, "p1Host", "");
+  cJSON_AddStringToObject(o, "p1Token", "");
+  cJSON_AddStringToObject(o, "p1PowerEntity", "sensor.p1_power");
+  cJSON_AddStringToObject(o, "p1GasEntity", "sensor.p1_gas");
+  cJSON_AddStringToObject(o, "p1EnergyImportEntity", "");
+  cJSON_AddStringToObject(o, "p1EnergyExportEntity", "");
+  cJSON_AddStringToObject(o, "p1PowerTopic", "esphome/p1/sensor/power/state");
+  cJSON_AddStringToObject(o, "p1GasTopic", "");
+  cJSON_AddStringToObject(o, "p1EnergyImportTopic", "");
+  cJSON_AddStringToObject(o, "p1EnergyExportTopic", "");
+  return o;
+}
+
+// Overlay every top-level key of `patch` onto `target` (wholesale replace).
+static void merge_object(cJSON *target, const cJSON *patch) {
+  if (!cJSON_IsObject(target) || !cJSON_IsObject(patch)) {
+    return;
+  }
+
+  const cJSON *item = NULL;
+  cJSON_ArrayForEach(item, patch) {
+    if (!item->string) {
+      continue;
+    }
+    cJSON *dup = cJSON_Duplicate(item, true);
+    if (!dup) {
+      continue;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(target, item->string)) {
+      cJSON_ReplaceItemInObjectCaseSensitive(target, item->string, dup);
+    } else {
+      cJSON_AddItemToObject(target, item->string, dup);
+    }
+  }
+}
+
+static cJSON *load_from_nvs(void) {
+  nvs_handle_t handle;
+  if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) {
+    return NULL;
+  }
+
+  size_t len = 0;
+  if (nvs_get_str(handle, NVS_KEY, NULL, &len) != ESP_OK || len == 0) {
+    nvs_close(handle);
+    return NULL;
+  }
+
+  char *buf = malloc(len);
+  if (!buf) {
+    nvs_close(handle);
+    return NULL;
+  }
+
+  esp_err_t err = nvs_get_str(handle, NVS_KEY, buf, &len);
+  nvs_close(handle);
+  if (err != ESP_OK) {
+    free(buf);
+    return NULL;
+  }
+
+  cJSON *parsed = cJSON_Parse(buf);
+  free(buf);
+  return parsed;
+}
+
+static bool save_to_nvs(const cJSON *obj) {
+  nvs_handle_t handle;
+  if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) {
+    ESP_LOGE(TAG, "Failed to open NVS namespace '%s'", NVS_NAMESPACE);
+    return false;
+  }
+
+  char *text = cJSON_PrintUnformatted(obj);
+  if (!text) {
+    nvs_close(handle);
+    return false;
+  }
+
+  esp_err_t err = nvs_set_str(handle, NVS_KEY, text);
+  free(text);
+  if (err == ESP_OK) {
+    err = nvs_commit(handle);
+  }
+  nvs_close(handle);
+
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "Failed to save settings: %s", esp_err_to_name(err));
+    return false;
+  }
+  return true;
+}
+
+void settings_init(void) {
+  cJSON *active = build_defaults();
+
+  cJSON *loaded = load_from_nvs();
+  if (loaded && cJSON_IsObject(loaded)) {
+    merge_object(active, loaded);
+    ESP_LOGI(TAG, "Settings loaded from NVS");
+  } else {
+    ESP_LOGI(TAG, "No saved settings, using defaults");
+  }
+  cJSON_Delete(loaded);
+
+  if (s_active) {
+    cJSON_Delete(s_active);
+  }
+  if (s_pending) {
+    cJSON_Delete(s_pending);
+  }
+
+  s_active = active;
+  s_pending = cJSON_CreateObject();
+}
+
+const cJSON *settings_get_active(void) { return s_active; }
+const cJSON *settings_get_pending(void) { return s_pending; }
+
+bool settings_has_pending(void) {
+  return s_pending && cJSON_GetArraySize(s_pending) > 0;
+}
+
+void settings_set_pending(const cJSON *patch) {
+  if (!s_pending) {
+    return;
+  }
+  merge_object(s_pending, patch);
+}
+
+bool settings_commit_and_save(void) {
+  if (!settings_has_pending()) {
+    return true;
+  }
+
+  merge_object(s_active, s_pending);
+  if (!save_to_nvs(s_active)) {
+    return false;
+  }
+
+  cJSON_Delete(s_pending);
+  s_pending = cJSON_CreateObject();
+  return true;
+}
+
+cJSON *settings_state_json(void) {
+  cJSON *o = cJSON_CreateObject();
+  cJSON_AddItemToObject(o, "active", cJSON_Duplicate(s_active, true));
+  cJSON_AddItemToObject(o, "pending", cJSON_Duplicate(s_pending, true));
+  cJSON_AddBoolToObject(o, "has_pending", settings_has_pending());
+  return o;
+}
+
+const char *settings_get_string(const char *key, const char *fallback) {
+  const cJSON *item = cJSON_GetObjectItemCaseSensitive(s_active, key);
+  if (cJSON_IsString(item) && item->valuestring) {
+    return item->valuestring;
+  }
+  return fallback;
+}
+
+int settings_get_int(const char *key, int fallback) {
+  const cJSON *item = cJSON_GetObjectItemCaseSensitive(s_active, key);
+  if (cJSON_IsNumber(item)) {
+    return (int)item->valuedouble;
+  }
+  return fallback;
+}
+
+bool settings_get_bool(const char *key, bool fallback) {
+  const cJSON *item = cJSON_GetObjectItemCaseSensitive(s_active, key);
+  if (cJSON_IsBool(item)) {
+    return cJSON_IsTrue(item) != 0;
+  }
+  return fallback;
+}

@@ -1,7 +1,44 @@
 idf_component_register(
-    SRCS "main.c"
-    INCLUDE_DIRS "."
-    REQUIRES esp_wifi esp_http_server esp_netif nvs_flash esp_event
+    SRCS
+        "main.c"
+        "wifi.c"
+        "captive_portal.c"
+        "mdns_service.c"
+        "storage.c"
+        "led.c"
+        "settings.c"
+        "status.c"
+        "log_buffer.c"
+        "p1/p1.c"
+        "p1/p1_http.c"
+        "p1/p1_dsmr.c"
+        "p1/p1_source_local.c"
+        "p1/p1_source_esphome.c"
+        "p1/p1_source_homewizard.c"
+        "p1/p1_source_homeassistant.c"
+        "http_server.c"
+        "ota.c"
+        "websocket.c"
+        "jsonrpc.c"
+        "commands/commands.c"
+        "commands/cmd_status.c"
+        "commands/cmd_settings.c"
+        "commands/cmd_wifi_scan.c"
+        "commands/cmd_p1_sources.c"
+        "commands/cmd_logs.c"
+        "commands/cmd_discover_p1.c"
+        "commands/cmd_restart.c"
+    INCLUDE_DIRS "." "commands" "p1"
+    REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart app_update mdns
 )
 
-littlefs_create_partition_image(storage ../www FLASH_IN_PROJECT)
+# Build the SvelteKit webapp and stage it into ../www before the LittleFS image
+# is generated, so `idf.py build` produces a complete, up-to-date image.
+add_custom_target(webapp ALL
+    COMMAND bash "${CMAKE_CURRENT_LIST_DIR}/../scripts/build_webapp.sh"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/.."
+    COMMENT "Building webapp"
+    USES_TERMINAL
+)
+
+littlefs_create_partition_image(storage ../www FLASH_IN_PROJECT DEPENDS webapp)

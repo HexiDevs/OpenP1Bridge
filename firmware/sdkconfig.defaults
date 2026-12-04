@@ -1,0 +1,40 @@
+# Shared defaults for both ESP32 and ESP32-S3.
+# Do NOT set CONFIG_IDF_TARGET here — choose the target with
+# `idf.py set-target esp32` or `idf.py set-target esp32s3`.
+# Target-specific overrides live in sdkconfig.defaults.<target>.
+#
+# ESP-IDF merges, in order:
+#   sdkconfig.defaults  ->  sdkconfig.defaults.<target>  ->  sdkconfig (generated)
+
+# The espressif/mdns component defaults MDNS_ENABLE_CONSOLE_CLI to y, which makes
+# it require the 'console' component. This project uses MINIMAL_BUILD and does not
+# pull console into the build, so disable the mdns on-device CLI here.
+# Kept in sdkconfig.defaults so it survives 'idf.py set-target' / 'fullclean',
+# which regenerate sdkconfig from these defaults.
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+
+# WebSocket support in the HTTP server (used by the /ws endpoint).
+CONFIG_HTTPD_WS_SUPPORT=y
+
+# IPv6 is not needed: every P1 source talks to IPv4 LAN hosts (HomeWizard meter,
+# Home Assistant, MQTT broker). With IPv6 enabled the HTTP client tries the
+# meter's unroutable IPv6 address first and the connect hangs until select()
+# times out instead of falling back to IPv4.
+CONFIG_LWIP_IPV6=n
+
+# The web UI (HTTP + WebSocket + static assets) plus the HomeWizard/Home
+# Assistant polling share the lwIP socket pool. The default of 10 is easily
+# exhausted, which shows up as "httpd_accept_conn: error in accept (23)" and
+# "Failed to create socket". Give it some headroom.
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# The mDNS task defaults to priority 1, which gets starved when the device is
+# busy (HTTP polling, P1 parsing, web UI). Discovery then misses hosts because
+# responses are not processed before the query timeout. Raise it above the
+# P1/HTTP tasks and give it a bit more stack.
+CONFIG_MDNS_TASK_PRIORITY=5
+CONFIG_MDNS_TASK_STACK_SIZE=6144
+
+# Custom partition table: dual OTA + LittleFS (see partitions.csv).
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
