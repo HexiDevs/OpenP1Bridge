@@ -33,6 +33,14 @@ jobs:
         with:
           bun-version: 1.4.0
 
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('webapp/bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       - name: Install dependencies
         working-directory: webapp
         run: bun install --frozen-lockfile
@@ -56,7 +64,10 @@ jobs:
   firmware:
     name: Firmware (ESP32-S3 + ESP32)
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     needs: webapp
+    env:
+      IDF_IMAGE: espressif/idf:v6.3-dev
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -72,6 +83,47 @@ jobs:
           bash firmware/scripts/prepare_www.sh
           test -f firmware/www/index.html.gz
           touch firmware/www/index.html.gz
+
+      # espressif/idf is a large (~3.4 GB compressed) image. The GitHub-hosted
+      # runner has limited disk, so remove preinstalled toolchains we do not use
+      # before pulling it.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -f
+          df -h /
+
+      - name: Pull ESP-IDF image
+        timeout-minutes: 20
+        run: |
+          for attempt in 1 2 3; do
+            echo "Pulling $IDF_IMAGE (attempt $attempt/3)"
+            if docker pull "$IDF_IMAGE"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Failed to pull $IDF_IMAGE after 3 attempts" >&2
+          exit 1
+
+      - name: Prepare cache directories
+        run: mkdir -p .ccache firmware/managed_components
+
+      - name: Cache ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ runner.os }}-
+
+      - name: Cache managed components
+        uses: actions/cache@v6
+        with:
+          path: firmware/managed_components
+          key: managed-components-${{ runner.os }}-${{ hashFiles('firmware/dependencies.lock') }}
+          restore-keys: |
+            managed-components-${{ runner.os }}-
 
       - name: Derive firmware version
         id: version
@@ -92,7 +144,12 @@ jobs:
           esp_idf_version: v6.3-dev
           target: esp32s3
           path: firmware
-          extra_docker_args: -e APP_VERSION=${{ steps.version.outputs.value }}
+          extra_docker_args: >-
+            -e APP_VERSION=${{ steps.version.outputs.value }}
+            -v ${{ github.workspace }}/.ccache:/ccache
+            -e CCACHE_DIR=/ccache
+            -e CCACHE_MAXSIZE=500M
+            -e IDF_CCACHE_ENABLE=1
           command: |
             idf.py set-target esp32s3
             idf.py -DAPP_VERSION_STRING="$APP_VERSION" build
@@ -137,8 +194,19 @@ jobs:
           esp_idf_version: v6.3-dev
           target: esp32
           path: firmware
-          extra_docker_args: -e APP_VERSION=${{ steps.version.outputs.value }}
+          extra_docker_args: >-
+            -e APP_VERSION=${{ steps.version.outputs.value }}
+            -v ${{ github.workspace }}/.ccache:/ccache
+            -e CCACHE_DIR=/ccache
+            -e CCACHE_MAXSIZE=500M
+            -e IDF_CCACHE_ENABLE=1
           command: |
             rm -f sdkconfig
             idf.py set-target esp32
             idf.py -DAPP_VERSION_STRING="$APP_VERSION" build
+
+      # The Docker action runs as root; make the cache directories readable by
+      # the runner user before actions/cache saves them.
+      - name: Fix cache permissions
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" .ccache firmware/managed_components || true

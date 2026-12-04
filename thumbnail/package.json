@@ -1,0 +1,17 @@
+{
+  "name": "openp1bridge-thumbnail",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Satori thumbnail generator for the OpenP1Bridge README",
+  "scripts": {
+    "generate": "node generate.mjs",
+    "dev": "node server.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.2.5",
+    "@resvg/resvg-js": "^2.6.2",
+    "satori": "^0.64.3",
+    "satori-html": "^0.3.2"
+  }
+}

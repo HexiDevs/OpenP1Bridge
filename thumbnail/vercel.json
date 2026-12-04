@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "api/thumbnail.mjs": {
+      "includeFiles": "assets/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/thumbnail.png", "destination": "/api/thumbnail" }
+  ]
+}

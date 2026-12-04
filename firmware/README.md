@@ -1,5 +1,9 @@
 # OpenP1Bridge Firmware (ESP-IDF)
 
+<p align="center">
+  <img src="../photos/openp1bridge-thumbnail.png" alt="OpenP1Bridge — works with P1, HomeWizard, Home Assistant, SlimmeMeter and SolarEdge" width="100%">
+</p>
+
 ESP-IDF firmware for the OpenP1Bridge. The production board is an
 ESP32-S3-WROOM-1 (8 MB flash), but the same application also builds for the
 classic ESP32 (4 MB flash) used for development.
@@ -160,6 +164,17 @@ The tag version (without the leading `v`) is passed to the build as
 the release. The release job needs `contents: write`, which is granted locally
 in the workflow; if the repository restricts workflow permissions, enable
 **Read and write permissions** under Settings → Actions → General.
+
+The firmware CI job pulls the ~3.4 GB `espressif/idf` Docker image. It frees
+unused runner disk space and retries the pull up to three times. If a run is
+canceled while pulling the image, a newer run with the same ref may have
+replaced it via the workflow concurrency rule; check the latest run.
+
+Build caching is enabled for Bun packages, the ESP-IDF `ccache` directory and
+the managed components, so subsequent runs reuse downloaded packages and
+compiled objects. The Docker image itself is not cached across GitHub-hosted
+runners because each job starts on a fresh VM; a self-hosted runner with a
+persistent Docker cache is the way to avoid that pull entirely.
 
 ### How flashing is routed
 
