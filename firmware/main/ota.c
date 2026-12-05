@@ -15,6 +15,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "led.h"
 
 static const char *TAG = APP_LOG_TAG;
 
@@ -292,6 +293,9 @@ static esp_err_t ota_post_handler(httpd_req_t *req) {
     return ESP_OK;
   }
   s_in_progress = true;
+  // Fast cyan blink while the update is being received/written.
+  led_status_set_color("ota", LED_PRIO_OTA, 0, 255, 255, LED_PATTERN_BLINK,
+                       250);
 
   esp_err_t result = ESP_FAIL;
   const char *err_msg = "update failed";
@@ -301,6 +305,7 @@ static esp_err_t ota_post_handler(httpd_req_t *req) {
   body_reader_t *reader = calloc(1, sizeof(body_reader_t));
   if (!reader) {
     s_in_progress = false;
+    led_status_clear("ota");
     httpd_resp_set_status(req, "500 Internal Server Error");
     send_json(req, "error", "out of memory");
     return ESP_OK;
@@ -458,6 +463,7 @@ done:
     esp_ota_abort(ota);
   }
   s_in_progress = false;
+  led_status_clear("ota");
 
   if (result == ESP_OK) {
     ESP_LOGI(TAG, "OTA complete, restarting");

@@ -40,6 +40,22 @@ cJSON *status_snapshot(void) {
   cJSON *led_obj = cJSON_AddObjectToObject(result, "led");
   cJSON_AddNumberToObject(led_obj, "brightness", led_get_brightness());
 
+  char led_id[32] = {0};
+  led_style_t led_style = {0};
+  led_priority_t led_prio = 0;
+  if (led_get_active(led_id, sizeof(led_id), &led_style, &led_prio)) {
+    cJSON_AddStringToObject(led_obj, "state", led_id);
+    cJSON_AddStringToObject(led_obj, "pattern",
+                            led_pattern_name(led_style.pattern));
+    cJSON_AddNumberToObject(led_obj, "priority", led_prio);
+    cJSON_AddNumberToObject(led_obj, "r", led_style.r);
+    cJSON_AddNumberToObject(led_obj, "g", led_style.g);
+    cJSON_AddNumberToObject(led_obj, "b", led_style.b);
+  } else {
+    cJSON_AddStringToObject(led_obj, "state", "off");
+    cJSON_AddStringToObject(led_obj, "pattern", "off");
+  }
+
   cJSON_AddItemToObject(result, "power_input",
                         power_input_snapshot_json());
 

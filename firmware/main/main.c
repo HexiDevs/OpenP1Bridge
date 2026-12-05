@@ -1,6 +1,7 @@
 #include "app_config.h"
 #include "http_server.h"
 #include "led.h"
+#include "led_status.h"
 #include "log_buffer.h"
 #include "mdns_service.h"
 #include "p1.h"
@@ -30,6 +31,9 @@ void app_main(void) {
   led_init();
   power_input_start();
   p1_init();
+  // Translate Wi-Fi/P1 state into LED statuses. OTA and restart set their own
+  // higher-priority statuses on top of this.
+  led_status_start();
   rs485_start();
   websocket_init();
   http_server_start();

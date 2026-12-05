@@ -1,6 +1,7 @@
 #include "commands.h"
 
 #include "jsonrpc.h"
+#include "led.h"
 #include "settings.h"
 #include "websocket.h"
 

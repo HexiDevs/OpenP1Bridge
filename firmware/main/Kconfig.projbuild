@@ -23,6 +23,24 @@ menu "OpenP1Bridge Configuration"
             classic ESP32 dev board commonly uses GPIO 2. Override here if
             your board differs.
 
+    config LED_COUNT
+        int "Number of addressable LEDs"
+        range 1 16
+        default 1
+        help
+            Number of WS2812 pixels in the status LED chain. All pixels show
+            the same status colour.
+
+    config LED_P1_STALE_MS
+        int "P1 stale timeout for the status LED (ms)"
+        range 1000 120000
+        default 15000
+        help
+            When the last valid P1 reading is older than this, the status LED
+            switches from green (healthy) to an orange breathe to show that
+            meter data has stopped arriving. Set this above the update
+            interval of the active P1 source.
+
     config RS485_ENABLED
         bool "Enable RS485 service"
         default y if IDF_TARGET_ESP32S3
