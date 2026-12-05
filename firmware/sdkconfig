@@ -980,6 +980,10 @@ CONFIG_WIFI_PASSWORD="your_password"
 # default:
 CONFIG_LED_GPIO=48
 # default:
+CONFIG_LED_COUNT=1
+# default:
+CONFIG_LED_P1_STALE_MS=15000
+# default:
 CONFIG_RS485_ENABLED=y
 # default:
 CONFIG_RS485_UART_PORT=2

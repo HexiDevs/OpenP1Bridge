@@ -310,6 +310,43 @@ hysteresis are Kconfig options (`POWER_INPUT_THRESHOLD_MV`, default 1000 mV at
 the ADC pin; hysteresis 100 mV). The webapp shows the detected source on the
 Status page, the Apparaten page and in the device detail dialog.
 
+### Status LED
+
+`main/led.c` is a small indicator service rather than a fixed animation. The
+WS2812 strip is driven by an RMT task that renders the highest-priority status
+published by other modules; `main/led_status.c` translates Wi-Fi and P1 state
+into the default "health" status.
+
+| State                   | Colour | Pattern    |
+| ----------------------- | ------ | ---------- |
+| Boot                    | white  | breathe    |
+| Wi-Fi connecting        | blue   | blink      |
+| Fallback / AP mode      | amber  | blink      |
+| P1 waiting for data     | yellow | slow blink |
+| P1 healthy              | green  | solid      |
+| P1 stale                | orange | breathe    |
+| OTA upload              | cyan   | fast blink |
+| Restart                 | white  | solid      |
+
+The global `ledBrightness` setting scales every pattern and is previewed live
+when changed from the web UI (it is persisted on restart like the other
+settings).
+
+Publishing a status from a module:
+
+```c
+led_status_set_color("mqtt", LED_PRIO_ALERT, 255, 0, 0,
+                     LED_PATTERN_BLINK, 500);
+led_status_clear("mqtt");
+```
+
+`led_status_set()` takes a full `led_style_t` (colour, pattern, period, duty)
+and `led_status_set_for()` adds an automatic expiry. Priorities are defined in
+`led.h`; higher values win and ties go to the newest status. Available patterns
+are solid, blink, breathe, pulse, double-blink and rainbow. The current status
+is also exposed in the `status` JSON payload as `led.state`, `led.pattern` and
+`led.rgb`.
+
 ### P1 sources (plugins)
 
 P1 data is acquired through a small plugin interface (`p1_source.h`). Every

@@ -1,6 +1,7 @@
 #include "commands.h"
 
 #include "jsonrpc.h"
+#include "led.h"
 #include "settings.h"
 
 #include "esp_log.h"
@@ -24,6 +25,10 @@ void cmd_restart(command_ctx_t *ctx) {
     cmd_error(ctx, JSONRPC_INTERNAL_ERROR, "failed to save settings");
     return;
   }
+
+  // White while the device is about to reboot.
+  led_status_set_color("restart", LED_PRIO_CRITICAL, 255, 255, 255,
+                       LED_PATTERN_SOLID, 0);
 
   cJSON *result = cJSON_CreateObject();
   cJSON_AddBoolToObject(result, "restarting", true);

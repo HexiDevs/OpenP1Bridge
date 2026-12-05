@@ -6,6 +6,7 @@ idf_component_register(
         "mdns_service.c"
         "storage.c"
         "led.c"
+        "led_status.c"
         "power_input.c"
         "rs485.c"
         "settings.c"
