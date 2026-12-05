@@ -10,12 +10,12 @@
 #include "esp_littlefs.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
-#include "led.h"
 #include "esp_partition.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "led.h"
 
 static const char *TAG = APP_LOG_TAG;
 
@@ -466,8 +466,6 @@ done:
   led_status_clear("ota");
 
   if (result == ESP_OK) {
-    led_status_set_color("restart", LED_PRIO_CRITICAL, 255, 255, 255,
-                         LED_PATTERN_SOLID, 0);
     ESP_LOGI(TAG, "OTA complete, restarting");
     send_json(req, "ok", "update complete, restarting");
     // Give the response time to flush before rebooting.
