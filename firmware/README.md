@@ -24,8 +24,8 @@ firmware/
 │   ├── storage.{c,h}          # NVS + LittleFS (web assets)
 │   ├── led.{c,h}              # priority-based status LED service
 │   ├── led_status.{c,h}       # Wi-Fi/P1/ESP-NOW state -> LED policy
-│   ├── app_mode.{c,h}         # standalone / config AP / ESP-NOW mode
-│   ├── boot_button.{c,h}      # BOOT button mode switch + pairing trigger
+│   ├── app_mode.{c,h}         # single bridge runtime mode
+│   ├── boot_button.{c,h}      # BOOT button pairing trigger
 │   ├── espnow_link.{c,h}      # ESP-NOW LR link, encryption + pairing
 │   ├── espnow_packet.{c,h}    # versioned P1/pairing wire format
 │   ├── espnow_forward.{c,h}   # meter-node P1 forwarder
@@ -259,6 +259,8 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | `set_settings`   | partial object | updated settings state + push                 |
 | `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}`             |
 | `get_p1_sources` | –              | `[{id,label}]` (source plugins)               |
+| `espnow_start_pairing` | –        | `{pairing:true}`                               |
+| `espnow_clear_pairing` | –        | `{paired:false}`                               |
 | `restart`        | –              | `{restarting:true}`                           |
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
@@ -356,14 +358,16 @@ are solid, blink, breathe, pulse, double-blink and rainbow. The current status
 is also exposed in the `status` JSON payload as `led.state`, `led.pattern` and
 `led.rgb`.
 
-### ESP-NOW long-range link (detached two-node mode)
+### ESP-NOW link (always on when paired)
 
-The same firmware runs as two detached nodes without Wi-Fi or internet. There
-is no role or channel configuration in the web UI, and no fixed meter/inverter
-assignment.
+The firmware has a single runtime mode: Wi-Fi, the web UI and ESP-NOW all run on
+the same radio. A device with saved Wi-Fi credentials joins that network; a
+device without credentials starts its setup/fallback access point. The dashboard
+stays reachable in both cases, and HTTP P1 sources such as HomeWizard keep
+working. There is no fixed meter/inverter assignment.
 
-Both nodes run the local DSMR input and the ESP-NOW receiver at the same time.
-The role is dynamic:
+Both nodes run their configured P1 input and the ESP-NOW receiver at the same
+time. The role is dynamic:
 
 - The node with **fresh local P1 data** becomes the meter: it uses its local
   readings and transmits them to the peer.
@@ -376,56 +380,54 @@ The role is dynamic:
 - If both have P1, each keeps its own local reading (local wins) and ignores
   the peer's P1 data.
 
-The device goes straight into pairing on boot; there is no sensor check or
-role-detection delay. Pairing works even with no meter attached. Local P1 is
-considered stale after `CONFIG_ESPNOW_ROLE_SWITCH_MS` (default 3 s), which is
-when the node switches to the inverter role.
+ESP-NOW is idle until a peer is paired. Once paired, the link is active
+immediately after boot; there is no mode switch. Local P1 is considered stale
+after `CONFIG_ESPNOW_ROLE_SWITCH_MS` (default 3 s), which is when the node
+switches to the inverter role.
 
-ESP-NOW mode only supports the **local DSMR UART** as the P1 input. The
-HTTP/MQTT sources (HomeWizard, Home Assistant, ESPHome) require Wi-Fi and are
-only started in Wi-Fi mode; starting them without lwIP would crash the device.
+The `auto` P1 source uses the configured `p1Source` as its local input. This
+means a node can poll **HomeWizard** (or Home Assistant/ESPHome) over Wi-Fi and
+forward those readings over ESP-NOW to the other node. If the configured source
+cannot start or has no data, the node stays in the inverter/receive role. A node
+without Wi-Fi credentials continues to use the local DSMR UART.
 
-#### Switching between Wi-Fi and ESP-NOW
+Both nodes must use the same ESP-NOW radio mode. Standard ESP-NOW is the
+default; enable the `espnowLr` setting on both nodes if long-range rates are
+needed. ESP-NOW attaches to the active Wi-Fi/AP channel.
 
-The device boots in ESP-NOW link mode. The BOOT button (GPIO 0) switches to the
-normal Wi-Fi mode:
+#### Pairing and clearing the pair
 
-| Action | Result |
-| ------ | ------ |
-| Short press | Toggle Wi-Fi mode ↔ ESP-NOW link mode, then reboot |
-| Long press (3 s) | Reboot into ESP-NOW pairing mode (purple breathe) |
+Pairing is explicit; the device no longer opens a pairing window automatically
+on boot.
 
-In **Wi-Fi mode** the firmware runs the normal Wi-Fi/web-UI path and respects
-the saved `apMode`, `wifiSsid`, `ipMode` and `apSsid` settings. It does not force
-an access point or overwrite the configured SSID. If no station is configured,
-the existing setup-AP fallback still applies.
+- Hold BOOT for 3 seconds, or press **Koppelen** in the web UI.
+- A pairing window stays open for `CONFIG_ESPNOW_PAIR_TIMEOUT_SEC` (purple
+  breathe).
+- **Koppeling wissen** in the web UI removes the stored peer and key. Wi-Fi and
+  the dashboard keep running.
+- Successful pairing shows a green double-blink for 3 seconds.
 
-In **ESP-NOW link mode** there is no AP, no HTTP server and no internet: only
-the ESP-NOW LR radio is active. This keeps the detached link independent of any
-home network.
+#### Pairing details
 
-The reboot after a button action only happens after the button is released;
-holding GPIO0 through a reset would enter the serial bootloader instead.
-
-#### Pairing
-
-- On first boot, or when no peer is stored, a node automatically opens a
-  pairing window and breathes purple.
-- Hold BOOT for 3 seconds on both nodes to re-pair an existing pair.
 - One node generates a random 16-byte key and sends it in a pairing response;
   the peer confirms receipt. Both sides store the peer MAC and key in NVS and
   switch to encrypted unicast.
-- Successful pairing shows a green double-blink for 3 seconds.
 - Pairing uses unencrypted broadcast frames (the window is short). The normal
   P1 link is encrypted with the generated key.
+- A node that is not a connected Wi-Fi station during pairing hops through
+  channels 1–13 and locks onto the first channel that delivers a valid pairing
+  frame. The discovered channel is stored in `espnowChannel`.
+- If the router later changes channel, re-pair the nodes or configure the
+  router to use a fixed channel.
 
 #### Long range
 
-The link enables Espressif's `WIFI_PROTOCOL_LR` mode and sets the maximum TX
-power (`CONFIG_ESPNOW_TX_POWER`, default 84 = 21 dBm). Both nodes use the same
-internal channel (`espnowChannel`, default 1). LR is an Espressif-only 802.11
-mode; it is not compatible with normal Wi-Fi clients, which is why link mode
-deliberately does not start an AP.
+Standard ESP-NOW is the default: normal 802.11b/g/n plus the driver's 1 Mbps
+ESP-NOW rate. Set `espnowLr=true` on **both** nodes to enable Espressif's
+`WIFI_PROTOCOL_LR` mode and the LR peer rate instead. The maximum TX power is
+`CONFIG_ESPNOW_TX_POWER` (default 84 = 21 dBm). LR is an Espressif-only 802.11
+mode; the AP interface stays on b/g/n so phones/laptops can still join the
+fallback access point.
 
 #### LED indication in link mode
 
@@ -433,7 +435,6 @@ deliberately does not start an AP.
 | ----- | ------ | ------- |
 | Pairing window | purple | breathe |
 | Pairing success | green | double blink, 3s |
-| No peer | blue | blink |
 | Meter: waiting for P1 | yellow | blink |
 | Meter: P1 stale | orange | breathe |
 | Meter: last send OK | green | solid |
@@ -443,8 +444,10 @@ deliberately does not start an AP.
 | Inverter: P1 stale | orange | breathe |
 | Fatal init error | red | blink |
 
-Wi-Fi mode keeps the normal Wi-Fi/P1 LED indication (blue while connecting,
-amber in AP mode, green when healthy).
+When no peer is paired, the LED shows the normal Wi-Fi/P1 indication (blue while
+connecting, amber in AP mode, yellow while waiting for P1, green when healthy).
+While paired, the ESP-NOW link indication above is used; the Wi-Fi connection
+state is shown in the web UI.
 
 #### Wire format
 
@@ -507,6 +510,27 @@ suffix is derived from the device MAC) so the device stays reachable. The AP
 name (`apSsid`) and optional password (`apPassword`) are independent of the
 station credentials and editable in the UI. This fallback is runtime-only: it is
 not written to `apMode`, so the next boot tries the station again.
+
+### Simple and advanced settings
+
+The web UI shows a simplified settings page by default. Low-level options such
+as ESP-NOW, MQTT, IP configuration, AP mode, watchdog tuning, SunSpec/Modbus
+addressing and the ESPHome/Home Assistant P1 sources are hidden behind an
+**advanced settings** gate.
+
+- The toggle is under **Technische informatie**.
+- Clicking it shows a short confirmation dialog; confirm to show the advanced
+  sections.
+- The state is stored in `localStorage`, so it survives reloads until you press
+  **Vergrendelen**.
+- This is a UI convenience only, not a security boundary: the JSON-RPC API
+  remains reachable to anyone who can access the device.
+- The advanced ESP-NOW section has **Koppelen** and **Koppeling wissen** buttons
+  for pairing and clearing the stored peer.
+
+Simple mode keeps the everyday settings visible: device name, hostname, Wi-Fi
+network/password, P1 source (local DSMR or HomeWizard), bridge on/off, LED
+brightness, OTA updates and restart.
 
 ### Captive portal
 

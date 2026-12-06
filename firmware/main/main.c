@@ -21,6 +21,19 @@
 
 static const char *TAG = APP_LOG_TAG;
 
+// Start the normal Wi-Fi services (web UI, mDNS, status/log pushes).
+static void start_web_stack(void) {
+  mdns_service_start();
+  power_input_start();
+  led_status_start();
+  rs485_start();
+  websocket_init();
+  http_server_start();
+  status_push_start();
+  p1_push_start();
+  log_push_start();
+}
+
 void app_main(void) {
   // Capture logs into RAM first, so the web UI can show the boot sequence.
   log_buffer_init();
@@ -36,39 +49,33 @@ void app_main(void) {
 
   bool pair_request = boot_button_take_pair_request();
 
-  if (boot_button_config_mode()) {
-    // Wi-Fi mode: respect the saved AP/STA settings (SSID, apMode, IP, ...).
-    app_mode_set(APP_MODE_STANDALONE);
-    wifi_init();
-    mdns_service_start();
-    power_input_start();
-    p1_init();
-    led_status_start();
-    rs485_start();
-    websocket_init();
-    http_server_start();
-    status_push_start();
-    p1_push_start();
-    log_push_start();
-    return;
+  // Single runtime mode: Wi-Fi, web UI and ESP-NOW always share the radio.
+  // ESP-NOW is active automatically when a peer is stored; pairing is only
+  // started on BOOT long-press or from the web UI.
+  app_mode_set(APP_MODE_BRIDGE);
+  ESP_LOGI(TAG, "Starting bridge (Wi-Fi + web + ESP-NOW)");
+
+  wifi_init();
+
+  if (!wifi_wait_for_connected(15000)) {
+    ESP_LOGW(TAG,
+             "Wi-Fi is not connected yet; continuing with the setup AP and "
+             "the current ESP-NOW channel");
   }
 
-  // Detached ESP-NOW mode: no Wi-Fi, no HTTP server.
-  app_mode_set(APP_MODE_ESPNOW);
-  ESP_LOGI(TAG, "Starting ESP-NOW LR auto link");
-
-  // Pair immediately; there is no sensor/role detection delay. After pairing,
-  // the "auto" P1 source runs both the local DSMR input and the ESP-NOW
-  // receiver and switches the operational role dynamically based on fresh
-  // local P1 data.
-  if (espnow_link_init(ESPNOW_ROLE_INVERTER, pair_request, false) == ESP_OK) {
-    p1_init_source("auto");
+  bool espnow_ready = false;
+  if (espnow_link_attach(ESPNOW_ROLE_INVERTER, pair_request, false) == ESP_OK) {
+    espnow_ready = true;
     espnow_forward_start();
-    led_status_start();
-    return;
+  } else {
+    ESP_LOGE(TAG, "ESP-NOW attach failed; continuing with Wi-Fi/web only");
   }
 
-  ESP_LOGE(TAG, "ESP-NOW init failed; short-press BOOT for Wi-Fi mode");
-  led_status_set_color("espnow.error", LED_PRIO_CRITICAL, 255, 0, 0,
-                       LED_PATTERN_BLINK, 500);
+  p1_init_source("auto");
+  start_web_stack();
+
+  if (!espnow_ready) {
+    led_status_set_color("espnow.error", LED_PRIO_CRITICAL, 255, 0, 0,
+                         LED_PATTERN_BLINK, 500);
+  }
 }

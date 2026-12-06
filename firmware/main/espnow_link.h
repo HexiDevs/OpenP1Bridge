@@ -7,12 +7,12 @@
 #include "espnow_packet.h"
 #include "p1_source.h"
 
-// Low-level ESP-NOW Long Range link used by the detached two-node setup.
+// ESP-NOW link attached to the always-on Wi-Fi/web stack.
 //
 // The meter node parses P1 locally and sends compact packets; the inverter node
-// receives them and feeds the normal P1 manager. Pairing is button-driven: both
-// nodes broadcast a discovery frame, the meter answers with a freshly generated
-// key, and both store the peer MAC + key in NVS.
+// receives them and feeds the normal P1 manager. Pairing is explicit (BOOT long
+// press or web UI): the nodes broadcast a discovery frame, the meter answers
+// with a freshly generated key, and both store the peer MAC + key in NVS.
 
 typedef struct {
   bool active;
@@ -31,10 +31,10 @@ typedef struct {
   bool last_tx_ok;
 } espnow_status_t;
 
-// Bring up Wi-Fi in station mode with the Espressif Long Range protocol, then
-// initialise ESP-NOW on the configured channel. `start_pairing` forces the
-// pairing window even when a peer is already stored.
-esp_err_t espnow_link_init(espnow_role_t role, bool start_pairing, bool has_p1);
+// Attach ESP-NOW to the always-on Wi-Fi stack (wifi_init() must have been
+// called). The station/AP channel is used as-is and the dashboard stays
+// reachable. `start_pairing` opens a pairing window immediately.
+esp_err_t espnow_link_attach(espnow_role_t role, bool start_pairing, bool has_p1);
 
 // Update the operational role at runtime. The dynamic P1 source uses this to
 // switch between meter (local P1 is fresh) and inverter (receiving from peer)
@@ -43,6 +43,10 @@ void espnow_link_set_role(espnow_role_t role);
 
 void espnow_link_start_pairing(void);
 void espnow_link_stop_pairing(void);
+
+// Remove the stored peer and key. The radio and web UI keep running; ESP-NOW
+// stays idle until pairing is requested again.
+esp_err_t espnow_link_clear_pairing(void);
 
 bool espnow_link_is_active(void);
 bool espnow_link_is_pairing(void);

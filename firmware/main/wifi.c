@@ -12,6 +12,8 @@
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 // Start a fallback access point after this many failed station attempts.
 #define WIFI_MAX_STA_ATTEMPTS 5
@@ -27,10 +29,26 @@ static wifi_status_t s_status = {
 };
 
 static int s_sta_attempts = 0;
+static esp_netif_t *s_sta_netif = NULL;
+static bool s_espnow_lr = false;
 
 // A network is "unset" when it is empty or still the Kconfig placeholder.
 static bool ssid_is_unset(const char *ssid) {
   return !ssid || ssid[0] == '\0' || strcmp(ssid, "your_ssid") == 0;
+}
+
+// Apply the station protocol. Standard ESP-NOW uses normal 802.11b/g/n; long
+// range additionally enables the LR protocol. The AP interface intentionally
+// stays on b/g/n so normal phones/laptops can still join the fallback AP.
+static void apply_sta_protocol(void) {
+  uint8_t protocol = WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N;
+  if (s_espnow_lr) {
+    protocol |= WIFI_PROTOCOL_LR;
+  }
+  esp_err_t err = esp_wifi_set_protocol(WIFI_IF_STA, protocol);
+  if (err != ESP_OK) {
+    ESP_LOGW(TAG, "Could not set Wi-Fi protocol: %s", esp_err_to_name(err));
+  }
 }
 
 // Configure and enable the soft access point. Safe to call while WiFi is
@@ -55,7 +73,9 @@ static void configure_ap(void) {
     ap_config.ap.authmode = WIFI_AUTH_OPEN;
   }
 
-  esp_wifi_set_mode(WIFI_MODE_AP);
+  // The station interface stays alive so ESP-NOW keeps working while the
+  // setup/fallback AP is active.
+  esp_wifi_set_mode(WIFI_MODE_APSTA);
   esp_wifi_set_config(WIFI_IF_AP, &ap_config);
 
   strncpy(s_status.ssid, ap_ssid, sizeof(s_status.ssid) - 1);
@@ -159,6 +179,15 @@ static void apply_static_ip(esp_netif_t *netif, const char *address) {
   ESP_LOGI(TAG, "Using static IP %s", address);
 }
 
+bool wifi_is_configured(void) {
+  if (settings_get_bool("apMode", false)) {
+    return true;
+  }
+  return !ssid_is_unset(settings_get_string("wifiSsid", ""));
+}
+
+bool wifi_has_sta_interface(void) { return s_sta_netif != NULL; }
+
 void wifi_init(void) {
   esp_netif_init();
   esp_event_loop_create_default();
@@ -167,6 +196,8 @@ void wifi_init(void) {
   const bool ap_setting = settings_get_bool("apMode", false);
   const char *ssid = settings_get_string("wifiSsid", "");
   const char *pass = settings_get_string("wifiPassword", "");
+  const bool setup_ap = ap_setting || ssid_is_unset(ssid);
+  s_espnow_lr = settings_get_bool("espnowLr", false);
 
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
   esp_wifi_init(&cfg);
@@ -175,20 +206,23 @@ void wifi_init(void) {
   esp_netif_t *ap_netif = esp_netif_create_default_wifi_ap();
   esp_netif_set_hostname(ap_netif, hostname);
 
-  if (ap_setting || ssid_is_unset(ssid)) {
+  // The station interface is always created: ESP-NOW uses it, also while the
+  // device runs as an access point.
+  s_sta_netif = esp_netif_create_default_wifi_sta();
+  esp_netif_set_hostname(s_sta_netif, hostname);
+
+  if (setup_ap) {
     if (!ap_setting) {
       ESP_LOGW(TAG, "No Wi-Fi network configured, starting setup access point");
     }
     configure_ap();
     esp_wifi_start();
+    apply_sta_protocol();
     return;
   }
 
-  esp_netif_t *sta_netif = esp_netif_create_default_wifi_sta();
-  esp_netif_set_hostname(sta_netif, hostname);
-
   if (strcmp(settings_get_string("ipMode", "dhcp"), "static") == 0) {
-    apply_static_ip(sta_netif, settings_get_string("ipAddress", ""));
+    apply_static_ip(s_sta_netif, settings_get_string("ipAddress", ""));
   }
 
   esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
@@ -209,9 +243,34 @@ void wifi_init(void) {
   esp_wifi_set_mode(WIFI_MODE_STA);
   esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
   esp_wifi_start();
+  apply_sta_protocol();
 
   ESP_LOGI(TAG, "Connecting to Wi-Fi SSID: %s", ssid);
   esp_wifi_connect();
+}
+
+bool wifi_wait_for_connected(uint32_t timeout_ms) {
+  if (s_status.ap_mode) {
+    return true;
+  }
+
+  int64_t deadline_ms = esp_timer_get_time() / 1000 + (int64_t)timeout_ms;
+  while (!s_status.connected) {
+    if (esp_timer_get_time() / 1000 >= deadline_ms) {
+      return false;
+    }
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
+  return true;
+}
+
+uint8_t wifi_get_channel(void) {
+  uint8_t primary = 0;
+  wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
+  if (esp_wifi_get_channel(&primary, &second) != ESP_OK) {
+    return 0;
+  }
+  return primary;
 }
 
 wifi_status_t wifi_get_status(void) { return s_status; }

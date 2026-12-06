@@ -16,10 +16,15 @@
 	} from '#lib/components/ui/input-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { settings } from '#lib/settings.js';
+	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import type { DiscoveredHost, WifiNetwork } from '#lib/types.js';
 
 	const settingId = $derived(page.params.setting ?? '');
 	const def = $derived(settings[settingId]);
+	const lockedAdvanced = $derived(!!def?.advanced && !bridge.advancedUnlocked);
+	const visibleOptions = $derived(
+		(def?.options ?? []).filter((option) => !option.advanced || bridge.advancedUnlocked)
+	);
 
 	let draft = $state(untrack(() => settings[settingId]?.get() ?? ''));
 	let saved = $state(false);
@@ -152,13 +157,32 @@
 			Terug naar instellingen
 		</a>
 	</div>
+{:else if lockedAdvanced}
+	<div class="flex flex-col items-center gap-3 px-2 py-16 text-center">
+		<span
+			class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground"
+		>
+			<LockLinearIcon size={22} />
+		</span>
+		<p class="text-sm font-medium text-foreground">Deze instelling is geavanceerd</p>
+		<p class="max-w-xs text-xs leading-relaxed text-muted-foreground">
+			Ontgrendel de geavanceerde instellingen op de overzichtspagina om hier wijzigingen te kunnen
+			maken.
+		</p>
+		<a
+			href="/instellingen"
+			class="mt-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+		>
+			Terug naar instellingen
+		</a>
+	</div>
 {:else}
 	<div class="space-y-2 px-2">
 		<p class="text-xs leading-relaxed text-muted-foreground">{def.description}</p>
 
 		{#if def.type === 'select'}
 			<div class="grid gap-2">
-				{#each def.options ?? [] as option (option.value)}
+				{#each visibleOptions as option (option.value)}
 					<button
 						type="button"
 						onclick={() => (draft = option.value)}

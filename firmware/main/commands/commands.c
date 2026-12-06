@@ -20,6 +20,8 @@ extern void cmd_get_p1_sources(command_ctx_t *ctx);
 extern void cmd_get_logs(command_ctx_t *ctx);
 extern void cmd_set_logs_live(command_ctx_t *ctx);
 extern void cmd_discover_p1(command_ctx_t *ctx);
+extern void cmd_espnow_start_pairing(command_ctx_t *ctx);
+extern void cmd_espnow_clear_pairing(command_ctx_t *ctx);
 extern void cmd_restart(command_ctx_t *ctx);
 
 typedef struct {
@@ -36,6 +38,8 @@ static const command_entry_t k_commands[] = {
     {"get_logs", cmd_get_logs},
     {"set_logs_live", cmd_set_logs_live},
     {"discover_p1", cmd_discover_p1},
+    {"espnow_start_pairing", cmd_espnow_start_pairing},
+    {"espnow_clear_pairing", cmd_espnow_clear_pairing},
     {"restart", cmd_restart},
 };
 

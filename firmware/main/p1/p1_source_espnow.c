@@ -27,7 +27,7 @@ static void espnow_stop(void) { espnow_link_set_p1_sink(NULL); }
 
 static const p1_source_t k_espnow = {
     .id = "espnow",
-    .label = "ESP-NOW (meter node)",
+    .label = "ESP-NOW",
     .start = espnow_start,
     .stop = espnow_stop,
 };

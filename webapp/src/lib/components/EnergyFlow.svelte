@@ -83,8 +83,11 @@
 		return connected ? 'text-[#00bc7d]' : 'text-muted-foreground';
 	}
 
+	const p1ActualSource = $derived(
+		bridge.p1Valid && bridge.p1.source ? bridge.p1.source : bridge.p1Source
+	);
 	const p1SourceLabel = $derived(
-		bridge.p1Sources.find((s) => s.id === bridge.p1Source)?.label ?? bridge.p1Source
+		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? p1ActualSource
 	);
 	const powerInputLabel = $derived(
 		bridge.powerInput.source === 'usb_c'

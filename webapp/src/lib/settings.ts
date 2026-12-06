@@ -7,6 +7,8 @@ export type SettingType = 'text' | 'number' | 'select';
 export interface SettingOption {
 	value: string;
 	label: string;
+	/** Only shown when the advanced settings are unlocked. */
+	advanced?: boolean;
 }
 
 export interface SettingDef {
@@ -18,6 +20,8 @@ export interface SettingDef {
 	placeholder?: string;
 	required?: boolean;
 	secret?: boolean;
+	/** Only shown/editable when the advanced settings are unlocked. */
+	advanced?: boolean;
 	min?: number;
 	max?: number;
 	options?: SettingOption[];
@@ -96,6 +100,7 @@ export const settings: Record<string, SettingDef> = {
 	'ap-ssid': {
 		id: 'ap-ssid',
 		label: 'Access point-naam',
+		advanced: true,
 		description:
 			'Naam van het Wi-Fi-netwerk dat de bridge uitzendt in access point-modus (bijv. bij de eerste installatie).',
 		type: 'text',
@@ -107,6 +112,7 @@ export const settings: Record<string, SettingDef> = {
 	'ap-password': {
 		id: 'ap-password',
 		label: 'Access point-wachtwoord',
+		advanced: true,
 		description:
 			'Optioneel wachtwoord voor het access point (minimaal 8 tekens). Laat leeg voor een open netwerk.',
 		type: 'text',
@@ -122,6 +128,7 @@ export const settings: Record<string, SettingDef> = {
 	'ip-mode': {
 		id: 'ip-mode',
 		label: 'IP-configuratie',
+		advanced: true,
 		description:
 			'Kies of de bridge automatisch een IP-adres via DHCP krijgt of een vast adres gebruikt.',
 		type: 'select',
@@ -135,6 +142,7 @@ export const settings: Record<string, SettingDef> = {
 	'ip-address': {
 		id: 'ip-address',
 		label: 'IP-adres',
+		advanced: true,
 		description: 'Het vaste IP-adres van de bridge in het lokale netwerk.',
 		type: 'text',
 		required: true,
@@ -151,6 +159,7 @@ export const settings: Record<string, SettingDef> = {
 	'mqtt-broker': {
 		id: 'mqtt-broker',
 		label: 'MQTT-broker',
+		advanced: true,
 		description: 'Adres en poort van de MQTT-broker, bijvoorbeeld 192.168.1.10:1883.',
 		type: 'text',
 		required: true,
@@ -161,6 +170,7 @@ export const settings: Record<string, SettingDef> = {
 	watchdog: {
 		id: 'watchdog',
 		label: 'P1 watchdog',
+		advanced: true,
 		description:
 			'Zet teruglevering naar 0 W als er langer dan deze tijd geen geldig P1-telegram binnenkomt.',
 		type: 'number',
@@ -183,6 +193,7 @@ export const settings: Record<string, SettingDef> = {
 	'sunspec-id': {
 		id: 'sunspec-id',
 		label: 'SunSpec ID',
+		advanced: true,
 		description: 'Modbus-adres waarop de omvormer de nagebootste meter verwacht.',
 		type: 'number',
 		min: 1,
@@ -193,6 +204,7 @@ export const settings: Record<string, SettingDef> = {
 	baudrate: {
 		id: 'baudrate',
 		label: 'P1 baudrate',
+		advanced: true,
 		description: 'Snelheid van de bedrade P1-verbinding (DSMR).',
 		type: 'select',
 		options: [
@@ -210,9 +222,10 @@ export const settings: Record<string, SettingDef> = {
 		type: 'select',
 		options: [
 			{ value: 'local', label: 'Lokale P1 (DSMR UART)' },
-			{ value: 'esphome', label: 'ESPHome / slimmelezer (MQTT)' },
 			{ value: 'homewizard', label: 'HomeWizard P1 (lokaal)' },
-			{ value: 'homeassistant', label: 'Home Assistant' }
+			{ value: 'esphome', label: 'ESPHome / slimmelezer (MQTT)', advanced: true },
+			{ value: 'homeassistant', label: 'Home Assistant', advanced: true },
+			{ value: 'espnow', label: 'ESP-NOW', advanced: true }
 		],
 		get: () => bridge.pending.p1Source ?? bridge.p1Source,
 		save: (raw) => bridge.update({ p1Source: raw as P1Source })
@@ -239,6 +252,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-token': {
 		id: 'p1-token',
 		label: 'Home Assistant-token',
+		advanced: true,
 		description: 'Langlevend toegangstoken voor de Home Assistant REST API.',
 		type: 'text',
 		secret: true,
@@ -249,6 +263,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-power-entity': {
 		id: 'p1-power-entity',
 		label: 'Vermogen-entiteit',
+		advanced: true,
 		description: 'Home Assistant-entiteit met het actuele vermogen in watt.',
 		type: 'text',
 		placeholder: 'sensor.p1_power',
@@ -258,6 +273,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-gas-entity': {
 		id: 'p1-gas-entity',
 		label: 'Gas-entiteit',
+		advanced: true,
 		description: 'Home Assistant-entiteit met de gasstand in m³.',
 		type: 'text',
 		placeholder: 'sensor.p1_gas',
@@ -267,6 +283,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-energy-import-entity': {
 		id: 'p1-energy-import-entity',
 		label: 'Import-entiteit',
+		advanced: true,
 		description: 'Home Assistant-entiteit met de totale import in kWh.',
 		type: 'text',
 		placeholder: 'sensor.p1_energy_import',
@@ -276,6 +293,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-energy-export-entity': {
 		id: 'p1-energy-export-entity',
 		label: 'Export-entiteit',
+		advanced: true,
 		description: 'Home Assistant-entiteit met de totale export in kWh.',
 		type: 'text',
 		placeholder: 'sensor.p1_energy_export',
@@ -285,6 +303,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-power-topic': {
 		id: 'p1-power-topic',
 		label: 'Vermogen-topic',
+		advanced: true,
 		description: 'MQTT-topic waarop ESPHome het actuele vermogen publiceert.',
 		type: 'text',
 		placeholder: 'esphome/p1/sensor/power/state',
@@ -294,6 +313,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-gas-topic': {
 		id: 'p1-gas-topic',
 		label: 'Gas-topic',
+		advanced: true,
 		description: 'MQTT-topic waarop ESPHome de gasstand publiceert.',
 		type: 'text',
 		placeholder: 'esphome/p1/sensor/gas/state',
@@ -303,6 +323,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-energy-import-topic': {
 		id: 'p1-energy-import-topic',
 		label: 'Import-topic',
+		advanced: true,
 		description: 'MQTT-topic waarop ESPHome de totale import in kWh publiceert.',
 		type: 'text',
 		placeholder: 'esphome/p1/sensor/energy_import/state',
@@ -312,6 +333,7 @@ export const settings: Record<string, SettingDef> = {
 	'p1-energy-export-topic': {
 		id: 'p1-energy-export-topic',
 		label: 'Export-topic',
+		advanced: true,
 		description: 'MQTT-topic waarop ESPHome de totale export in kWh publiceert.',
 		type: 'text',
 		placeholder: 'esphome/p1/sensor/energy_export/state',
@@ -347,6 +369,13 @@ export const p1SourceFields: Record<P1Source, string[]> = {
 		'p1-energy-export-entity'
 	]
 };
+
+/** Sources that are only offered after unlocking the advanced settings. */
+const advancedP1Sources: P1Source[] = ['esphome', 'homeassistant', 'espnow'];
+
+export function isAdvancedP1Source(source: P1Source): boolean {
+	return advancedP1Sources.includes(source);
+}
 
 /** Weergavewaarde voor de instellingenlijst. */
 export function settingValue(id: string): string {

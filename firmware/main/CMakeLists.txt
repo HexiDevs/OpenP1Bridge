@@ -37,6 +37,7 @@ idf_component_register(
         "commands/cmd_p1_sources.c"
         "commands/cmd_logs.c"
         "commands/cmd_discover_p1.c"
+        "commands/cmd_espnow.c"
         "commands/cmd_restart.c"
     INCLUDE_DIRS "." "commands" "p1"
     REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart esp_adc app_update mdns

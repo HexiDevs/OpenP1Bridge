@@ -159,8 +159,12 @@ cJSON *p1_snapshot_json(void) {
   cJSON_AddNumberToObject(o, "current_l2_a", r.current_l2_a);
   cJSON_AddNumberToObject(o, "current_l3_a", r.current_l3_a);
   cJSON_AddNumberToObject(o, "last_update_ms", (double)r.last_update_ms);
-  cJSON_AddStringToObject(o, "source",
-                          s_active && s_active->id ? s_active->id : "");
+  // Prefer the actual origin reported by a composite source. Plain plugins
+  // leave it empty, in which case the active plugin is the source.
+  const char *source = r.source[0] ? r.source
+                                   : (s_active && s_active->id ? s_active->id
+                                                               : "");
+  cJSON_AddStringToObject(o, "source", source);
 
   // Device-side trend buffers: power over the last ~20 s, gas (relative to the
   // start of the window) over the last ~10 min. Each entry is [t_ms, value].

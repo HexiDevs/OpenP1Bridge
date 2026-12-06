@@ -1,9 +1,11 @@
 #include "p1.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "app_config.h"
 #include "espnow_link.h"
+#include "settings.h"
 
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -51,6 +53,8 @@ static void local_sink(const p1_reading_t *reading) {
   p1_reading_t copy = *reading;
   copy.valid = true;
   copy.last_update_ms = now_ms();
+  snprintf(copy.source, sizeof(copy.source), "%s",
+           (s_local && s_local->id) ? s_local->id : "local");
 
   xSemaphoreTake(s_lock, portMAX_DELAY);
   s_local_reading = copy;
@@ -82,7 +86,9 @@ static void remote_sink(const p1_reading_t *reading) {
 
   publish_role(ESPNOW_ROLE_INVERTER);
   if (s_sink) {
-    s_sink(reading);
+    p1_reading_t copy = *reading;
+    snprintf(copy.source, sizeof(copy.source), "%s", "espnow");
+    s_sink(&copy);
   }
 }
 
@@ -101,16 +107,31 @@ static bool auto_start(const cJSON *cfg, p1_sink_fn sink) {
   espnow_link_set_p1_sink(remote_sink);
   publish_role(ESPNOW_ROLE_INVERTER);
 
-  s_local = p1_source_by_id("local");
+  // Use the configured P1 source as the "local" input. This lets a Wi-Fi node
+  // acquire its meter over HTTP (e.g. HomeWizard) and forward those readings
+  // over ESP-NOW to a detached node.
+  const char *source_id = settings_get_string("p1Source", "local");
+  if (!source_id || source_id[0] == '\0' || strcmp(source_id, "auto") == 0 ||
+      strcmp(source_id, "espnow") == 0) {
+    source_id = "local";
+  }
+
+  s_local = p1_source_by_id(source_id);
+  if (!s_local) {
+    ESP_LOGW(TAG, "P1 source '%s' unavailable, falling back to local",
+             source_id);
+    s_local = p1_source_by_id("local");
+  }
   if (!s_local || !s_local->start) {
     ESP_LOGE(TAG, "Local P1 source unavailable");
     return false;
   }
   if (!s_local->start(cfg, local_sink)) {
-    ESP_LOGW(TAG, "Local P1 source failed to start; receive-only mode");
+    ESP_LOGW(TAG, "P1 source '%s' failed to start; receive-only mode",
+             s_local->id);
   }
 
-  ESP_LOGI(TAG, "Dynamic P1 source active (local + ESP-NOW)");
+  ESP_LOGI(TAG, "Dynamic P1 source active (%s + ESP-NOW)", s_local->id);
   return true;
 }
 
