@@ -1,0 +1,7 @@
+firmware.bin
+firmware.hex
+firmware.elf
+firmware.lst
+firmware.map
+firmware_ext.bin
+__pycache__/

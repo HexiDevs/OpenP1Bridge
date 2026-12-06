@@ -1,0 +1,21 @@
+# ch32fun is fetched by `make setup`
+third_party/ch32fun/
+
+# Generated build output
+bootloader/bootloader.ld
+app/app.ld
+bootloader/*.elf
+bootloader/*.bin
+bootloader/*.hex
+bootloader/*.lst
+bootloader/*.map
+app/*.elf
+app/*.bin
+app/*.hex
+app/*.lst
+app/*.map
+factory.bin
+factory.hex
+
+__pycache__/
+*.pyc
