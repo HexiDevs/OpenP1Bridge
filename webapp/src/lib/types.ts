@@ -2,7 +2,7 @@ export type NodeHealth = 'ok' | 'warn' | 'error' | 'off';
 
 export type NavTab = 'status' | 'apparaten' | 'instellingen';
 
-export type P1Source = 'local' | 'esphome' | 'homewizard' | 'homeassistant';
+export type P1Source = 'local' | 'esphome' | 'homewizard' | 'homeassistant' | 'espnow';
 
 export type IpMode = 'dhcp' | 'static';
 
@@ -52,6 +52,24 @@ export interface WifiNetwork {
 	secure: boolean;
 }
 
+/** Detached ESP-NOW long-range link diagnostics. */
+export interface EspnowStatus {
+	mode: string;
+	active: boolean;
+	paired: boolean;
+	pairing: boolean;
+	role: string;
+	peer: string;
+	channel: number;
+	rssi: number;
+	tx_count: number;
+	tx_fail: number;
+	rx_count: number;
+	last_rx_age_ms: number;
+	last_tx_age_ms: number;
+	last_tx_ok: boolean;
+}
+
 /** A P1 meter / Home Assistant instance found via mDNS discovery. */
 export interface DiscoveredHost {
 	name: string;
@@ -86,6 +104,7 @@ export interface BridgeStatus {
 	led: {
 		brightness: number;
 	};
+	espnow?: EspnowStatus;
 	power_input?: PowerInput;
 	p1: P1Data;
 }

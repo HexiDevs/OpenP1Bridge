@@ -22,12 +22,16 @@ extern const p1_source_t *p1_source_local(void);
 extern const p1_source_t *p1_source_esphome(void);
 extern const p1_source_t *p1_source_homewizard(void);
 extern const p1_source_t *p1_source_homeassistant(void);
+extern const p1_source_t *p1_source_espnow(void);
+extern const p1_source_t *p1_source_auto(void);
 
 static const p1_source_t *(*const k_plugins[])(void) = {
     p1_source_local,
     p1_source_esphome,
     p1_source_homewizard,
     p1_source_homeassistant,
+    p1_source_espnow,
+    p1_source_auto,
 };
 
 static const int k_plugin_count = sizeof(k_plugins) / sizeof(k_plugins[0]);
@@ -172,18 +176,37 @@ cJSON *p1_snapshot_json(void) {
   return o;
 }
 
-void p1_init(void) {
+void p1_stop_source(void) {
+  if (s_active && s_active->stop) {
+    s_active->stop();
+  }
+  s_active = NULL;
+
+  if (s_lock && xSemaphoreTake(s_lock, portMAX_DELAY) == pdTRUE) {
+    memset(&s_reading, 0, sizeof(s_reading));
+    xSemaphoreGive(s_lock);
+  }
+}
+
+void p1_start_source(const char *id) {
   if (!s_lock) {
     s_lock = xSemaphoreCreateMutex();
   }
-  memset(&s_reading, 0, sizeof(s_reading));
-  s_power_count = 0;
-  s_power_head = 0;
-  s_gas_count = 0;
-  s_gas_head = 0;
-  s_last_gas_sample_ms = 0;
+  if (!id || id[0] == '\0') {
+    id = "local";
+  }
 
-  const char *id = settings_get_string("p1Source", "local");
+  // Stop any previous source before switching.
+  if (s_active && s_active->stop) {
+    s_active->stop();
+  }
+  s_active = NULL;
+
+  if (s_lock && xSemaphoreTake(s_lock, portMAX_DELAY) == pdTRUE) {
+    memset(&s_reading, 0, sizeof(s_reading));
+    xSemaphoreGive(s_lock);
+  }
+
   // Migrate the old two-value setting.
   if (strcmp(id, "onboard") == 0) {
     id = "local";
@@ -201,15 +224,32 @@ void p1_init(void) {
     return;
   }
 
-  const cJSON *cfg = settings_get_active();
   s_active = src;
-  if (src->start && !src->start(cfg, p1_on_reading)) {
+  if (src->start && !src->start(settings_get_active(), p1_on_reading)) {
     ESP_LOGE(TAG, "Failed to start P1 source '%s'", src->id);
     s_active = NULL;
     return;
   }
 
   ESP_LOGI(TAG, "P1 source: %s", src->label ? src->label : src->id);
+}
+
+void p1_init_source(const char *id) {
+  if (!s_lock) {
+    s_lock = xSemaphoreCreateMutex();
+  }
+  memset(&s_reading, 0, sizeof(s_reading));
+  s_power_count = 0;
+  s_power_head = 0;
+  s_gas_count = 0;
+  s_gas_head = 0;
+  s_last_gas_sample_ms = 0;
+
+  p1_start_source(id);
+}
+
+void p1_init(void) {
+  p1_init_source(settings_get_string("p1Source", "local"));
 }
 
 static void p1_push_task(void *arg) {

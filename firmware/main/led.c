@@ -300,9 +300,7 @@ void led_init(void) {
     s_strip = NULL;
   }
 
-  // Show a boot indicator until led_status_start() takes over.
-  led_status_set_color("boot", LED_PRIO_BOOT, 255, 255, 255,
-                       LED_PATTERN_BREATHE, 1200);
+  // No boot colour: stay off until the status task knows the real state.
 
   xTaskCreate(led_task, "led", 3072, NULL, 4, NULL);
 }

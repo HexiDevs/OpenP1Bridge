@@ -1,5 +1,6 @@
 import type {
 	BridgeStatus,
+	EspnowStatus,
 	IpMode,
 	NodeHealth,
 	P1Data,
@@ -119,6 +120,9 @@ class BridgeStore {
 
 	/** Current power input reported by the firmware (USB-C vs P1/external). */
 	powerInput = $state<PowerInput>({ ...EMPTY_POWER_INPUT });
+
+	/** Detached ESP-NOW link diagnostics, when reported by the firmware. */
+	espnow = $state<EspnowStatus | null>(null);
 
 	/** Latest live P1 reading pushed by the firmware. */
 	p1 = $state<P1Data>({ ...EMPTY_P1 });
@@ -315,10 +319,13 @@ class BridgeStore {
 		this.uptimeMs = status.uptime_ms;
 		this.wifiConnected = status.wifi.connected;
 		this.wifiApMode = status.wifi.ap_mode;
-		if (status.wifi.ssid) this.wifiSsid = status.wifi.ssid;
+		// In AP mode `wifi.ssid` is the AP name, not the saved station SSID.
+		// Don't let it overwrite the configured network in the settings form.
+		if (status.wifi.ssid && !status.wifi.ap_mode) this.wifiSsid = status.wifi.ssid;
 		if (status.wifi.ip && status.wifi.ip !== '0.0.0.0') this.wifiIp = status.wifi.ip;
 		this.wifiRssi = status.wifi.rssi;
 		this.ledBrightness = status.led.brightness;
+		this.espnow = status.espnow ?? null;
 		if (status.power_input) {
 			this.powerInput = { ...EMPTY_POWER_INPUT, ...status.power_input };
 		}
@@ -376,7 +383,8 @@ class BridgeStore {
 			patch.p1Source === 'local' ||
 			patch.p1Source === 'esphome' ||
 			patch.p1Source === 'homewizard' ||
-			patch.p1Source === 'homeassistant'
+			patch.p1Source === 'homeassistant' ||
+			patch.p1Source === 'espnow'
 		) {
 			this.p1Source = patch.p1Source;
 		}

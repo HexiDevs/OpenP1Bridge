@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "app_config.h"
+#include "app_mode.h"
+#include "espnow_link.h"
 #include "led.h"
 #include "p1.h"
 #include "wifi.h"
@@ -15,12 +17,23 @@
 
 #define LED_STATUS_POLL_MS 200
 
-// Default palette. The global `ledBrightness` setting scales all of these.
+// Standard LED language, used by both Wi-Fi and ESP-NOW modes:
+//   green solid      healthy / data flowing
+//   blue blink       searching / connecting (no peer, Wi-Fi connecting)
+//   purple breathe   pairing window
+//   yellow blink     paired/connected, waiting for P1 data
+//   orange breathe   stale data or transmit failure
+//   amber blink      Wi-Fi access point / fallback
+//   red blink        fatal/init error
+//   cyan fast blink  OTA upload
+//   green double     pairing succeeded (transient, 3 s)
+// There is no white boot state; the LED stays off until a real state exists.
 #define COLOR_GREEN 0, 255, 0
 #define COLOR_BLUE 0, 80, 255
 #define COLOR_AMBER 255, 120, 0
 #define COLOR_YELLOW 255, 200, 0
 #define COLOR_ORANGE 255, 60, 0
+#define COLOR_PURPLE 160, 0, 255
 
 static const char *TAG = APP_LOG_TAG;
 
@@ -44,27 +57,73 @@ static void led_status_task(void *arg) {
   (void)arg;
 
   while (1) {
-    wifi_status_t wifi = wifi_get_status();
-    p1_reading_t p1 = p1_get_reading();
+    app_mode_t mode = app_mode_get();
     int64_t now_ms = esp_timer_get_time() / 1000;
 
-    if (wifi.ap_mode) {
-      // Fallback/configured access point: reachable, but not on the network.
-      apply("wifi.ap", LED_PRIO_NETWORK, COLOR_AMBER, LED_PATTERN_BLINK,
-            1000);
-    } else if (!wifi.connected) {
-      apply("wifi.connecting", LED_PRIO_NETWORK, COLOR_BLUE,
-            LED_PATTERN_BLINK, 500);
-    } else if (!p1.valid) {
-      // Network is up, but the meter has not produced a reading yet.
-      apply("p1.waiting", LED_PRIO_P1, COLOR_YELLOW, LED_PATTERN_BLINK, 1500);
-    } else if (p1.last_update_ms > 0 &&
-               (now_ms - p1.last_update_ms) > CONFIG_LED_P1_STALE_MS) {
-      // Readings have stopped arriving: data is stale.
-      apply("p1.stale", LED_PRIO_P1, COLOR_ORANGE, LED_PATTERN_BREATHE, 1500);
+    if (mode == APP_MODE_ESPNOW) {
+      espnow_status_t link = espnow_link_get_status();
+
+      if (link.pairing) {
+        // Pairing window: purple breathe.
+        apply("espnow.pairing", LED_PRIO_CRITICAL, COLOR_PURPLE,
+              LED_PATTERN_BREATHE, 1200);
+      } else if (!link.paired) {
+        apply("espnow.nopeer", LED_PRIO_NETWORK, COLOR_BLUE,
+              LED_PATTERN_BLINK, 500);
+      } else if (link.role == ESPNOW_ROLE_METER) {
+        p1_reading_t p1 = p1_get_reading();
+        if (!p1.valid) {
+          apply("espnow.tx.wait", LED_PRIO_P1, COLOR_YELLOW,
+                LED_PATTERN_BLINK, 1000);
+        } else if (p1.last_update_ms > 0 &&
+                   (now_ms - p1.last_update_ms) > CONFIG_LED_P1_STALE_MS) {
+          apply("espnow.tx.stale", LED_PRIO_P1, COLOR_ORANGE,
+                LED_PATTERN_BREATHE, 1500);
+        } else if (link.last_tx_ok) {
+          apply("espnow.tx.ok", LED_PRIO_P1, COLOR_GREEN,
+                LED_PATTERN_SOLID, 0);
+        } else {
+          apply("espnow.tx.fail", LED_PRIO_P1, COLOR_ORANGE,
+                LED_PATTERN_BREATHE, 1500);
+        }
+      } else {
+        p1_reading_t p1 = p1_get_reading();
+        if (!p1.valid) {
+          apply("espnow.rx.wait", LED_PRIO_P1, COLOR_YELLOW,
+                LED_PATTERN_BLINK, 1000);
+        } else if (p1.last_update_ms > 0 &&
+                   (now_ms - p1.last_update_ms) > CONFIG_LED_P1_STALE_MS) {
+          apply("espnow.rx.stale", LED_PRIO_P1, COLOR_ORANGE,
+                LED_PATTERN_BREATHE, 1500);
+        } else {
+          apply("espnow.rx.ok", LED_PRIO_P1, COLOR_GREEN,
+                LED_PATTERN_SOLID, 0);
+        }
+      }
     } else {
-      // Everything is healthy.
-      apply("p1.ok", LED_PRIO_P1, COLOR_GREEN, LED_PATTERN_SOLID, 0);
+      wifi_status_t wifi = wifi_get_status();
+      p1_reading_t p1 = p1_get_reading();
+
+      if (wifi.ap_mode) {
+        // Fallback/configured access point: reachable, but not on the network.
+        apply("wifi.ap", LED_PRIO_NETWORK, COLOR_AMBER, LED_PATTERN_BLINK,
+              1000);
+      } else if (!wifi.connected) {
+        apply("wifi.connecting", LED_PRIO_NETWORK, COLOR_BLUE,
+              LED_PATTERN_BLINK, 500);
+      } else if (!p1.valid) {
+        // Network is up, but the meter has not produced a reading yet.
+        apply("p1.waiting", LED_PRIO_P1, COLOR_YELLOW, LED_PATTERN_BLINK,
+              1000);
+      } else if (p1.last_update_ms > 0 &&
+                 (now_ms - p1.last_update_ms) > CONFIG_LED_P1_STALE_MS) {
+        // Readings have stopped arriving: data is stale.
+        apply("p1.stale", LED_PRIO_P1, COLOR_ORANGE, LED_PATTERN_BREATHE,
+              1500);
+      } else {
+        // Everything is healthy.
+        apply("p1.ok", LED_PRIO_P1, COLOR_GREEN, LED_PATTERN_SOLID, 0);
+      }
     }
 
     vTaskDelay(pdMS_TO_TICKS(LED_STATUS_POLL_MS));

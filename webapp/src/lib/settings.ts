@@ -329,6 +329,7 @@ export const settingIds = Object.keys(settings);
  */
 export const p1SourceFields: Record<P1Source, string[]> = {
 	local: ['baudrate'],
+	espnow: [],
 	esphome: [
 		'mqtt-broker',
 		'p1-power-topic',

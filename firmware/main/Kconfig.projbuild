@@ -41,6 +41,49 @@ menu "OpenP1Bridge Configuration"
             meter data has stopped arriving. Set this above the update
             interval of the active P1 source.
 
+    config BUTTON_GPIO
+        int "Boot/config button GPIO"
+        default 0
+        help
+            Active-low button used to switch between the configuration access
+            point and the detached ESP-NOW link, and (long press) to start
+            pairing. The production PCB wires the BOOT button to GPIO 0.
+
+    config ESPNOW_TX_POWER
+        int "ESP-NOW maximum TX power (0.25 dBm units)"
+        range 8 84
+        default 84
+        help
+            Maximum Wi-Fi transmit power used for the long-range link. The
+            value is in 0.25 dBm steps: 84 = 21 dBm. Lower it if your regulatory
+            domain or antenna requires less.
+
+    config ESPNOW_TX_INTERVAL_MS
+        int "ESP-NOW P1 heartbeat interval (ms)"
+        range 200 10000
+        default 1000
+        help
+            Even when the P1 reading does not change, the meter node sends a
+            heartbeat this often so the inverter node can detect a dead link.
+
+    config ESPNOW_PAIR_TIMEOUT_SEC
+        int "ESP-NOW pairing window (seconds)"
+        range 10 300
+        default 60
+        help
+            How long a node stays in pairing mode (purple breathe) before it
+            gives up and returns to the normal link indication.
+
+    config ESPNOW_ROLE_SWITCH_MS
+        int "P1 role switch timeout (ms)"
+        range 1000 60000
+        default 3000
+        help
+            If the local P1 input has not produced a valid reading for this
+            long, the node switches to the inverter role and accepts readings
+            from its ESP-NOW peer. When local P1 data returns, it switches back
+            to the meter role automatically.
+
     config RS485_ENABLED
         bool "Enable RS485 service"
         default y if IDF_TARGET_ESP32S3

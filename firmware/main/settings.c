@@ -50,6 +50,11 @@ static cJSON *build_defaults(void) {
   cJSON_AddNumberToObject(o, "ledBrightness", 30);
   cJSON_AddNumberToObject(o, "sunspecId", 2);
   cJSON_AddNumberToObject(o, "baudRate", 115200);
+  // Detached ESP-NOW link. The role is auto-detected and the channel is an
+  // internal default; the peer/key are filled in by the pairing handshake.
+  cJSON_AddNumberToObject(o, "espnowChannel", 1);
+  cJSON_AddStringToObject(o, "espnowPeer", "");
+  cJSON_AddStringToObject(o, "espnowKey", "");
   cJSON_AddStringToObject(o, "p1Source", "local");
   cJSON_AddStringToObject(o, "p1Host", "");
   cJSON_AddStringToObject(o, "p1Token", "");

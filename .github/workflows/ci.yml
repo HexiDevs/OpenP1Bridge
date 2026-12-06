@@ -162,6 +162,14 @@ jobs:
             test/test_dsmr.c main/p1/p1_dsmr.c -o /tmp/test_dsmr
           /tmp/test_dsmr
 
+      - name: Run host ESP-NOW packet tests
+        working-directory: firmware
+        run: |
+          gcc -I main -I main/p1 -I managed_components/espressif__cjson/cJSON \
+            test/test_espnow_packet.c main/espnow_packet.c \
+            -lm -o /tmp/test_espnow_packet
+          /tmp/test_espnow_packet
+
       - name: Stage firmware assets
         run: |
           mkdir -p dist

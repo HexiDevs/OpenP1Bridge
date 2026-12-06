@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "app_config.h"
+#include "app_mode.h"
+#include "espnow_link.h"
 #include "jsonrpc.h"
 #include "led.h"
 #include "p1.h"
@@ -55,6 +57,34 @@ cJSON *status_snapshot(void) {
     cJSON_AddStringToObject(led_obj, "state", "off");
     cJSON_AddStringToObject(led_obj, "pattern", "off");
   }
+
+  espnow_status_t link = espnow_link_get_status();
+  int64_t now_ms = esp_timer_get_time() / 1000;
+  cJSON *espnow = cJSON_AddObjectToObject(result, "espnow");
+  cJSON_AddStringToObject(espnow, "mode", app_mode_name(app_mode_get()));
+  cJSON_AddBoolToObject(espnow, "active", link.active);
+  cJSON_AddBoolToObject(espnow, "paired", link.paired);
+  cJSON_AddBoolToObject(espnow, "pairing", link.pairing);
+  cJSON_AddStringToObject(espnow, "role", espnow_role_name(link.role));
+  cJSON_AddStringToObject(espnow, "peer", link.peer_str);
+  cJSON_AddNumberToObject(espnow, "channel", link.channel);
+  cJSON_AddNumberToObject(espnow, "rssi", link.rssi);
+  cJSON_AddNumberToObject(espnow, "tx_count", link.tx_count);
+  cJSON_AddNumberToObject(espnow, "tx_fail", link.tx_fail);
+  cJSON_AddNumberToObject(espnow, "rx_count", link.rx_count);
+  double rx_age_ms = -1;
+  if (link.last_rx_ms > 0) {
+    int64_t age = now_ms - link.last_rx_ms;
+    rx_age_ms = age > 0 ? (double)age : 0;
+  }
+  double tx_age_ms = -1;
+  if (link.last_tx_ms > 0) {
+    int64_t age = now_ms - link.last_tx_ms;
+    tx_age_ms = age > 0 ? (double)age : 0;
+  }
+  cJSON_AddNumberToObject(espnow, "last_rx_age_ms", rx_age_ms);
+  cJSON_AddNumberToObject(espnow, "last_tx_age_ms", tx_age_ms);
+  cJSON_AddBoolToObject(espnow, "last_tx_ok", link.last_tx_ok);
 
   cJSON_AddItemToObject(result, "power_input",
                         power_input_snapshot_json());

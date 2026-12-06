@@ -13,6 +13,16 @@
 // Select and start the configured source. Requires settings to be initialised.
 void p1_init(void);
 
+// Start a specific source instead of the configured one. Used by ESP-NOW mode,
+// which must not start HTTP/MQTT sources without Wi-Fi.
+void p1_init_source(const char *id);
+
+// Runtime source switching, used by the ESP-NOW role auto-detection: the node
+// first listens to the local P1 source and later becomes either the meter
+// (keeps that source) or the inverter (switches to "espnow").
+void p1_start_source(const char *id);
+void p1_stop_source(void);
+
 // Snapshot of the latest reading (thread-safe copy).
 p1_reading_t p1_get_reading(void);
 

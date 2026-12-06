@@ -22,7 +22,13 @@ firmware/
 │   ├── captive_portal.{c,h}   # DNS hijack + AP IP for the captive portal
 │   ├── mdns_service.{c,h}     # mDNS advertisement
 │   ├── storage.{c,h}          # NVS + LittleFS (web assets)
-│   ├── led.{c,h}              # WS2812 rainbow task + brightness
+│   ├── led.{c,h}              # priority-based status LED service
+│   ├── led_status.{c,h}       # Wi-Fi/P1/ESP-NOW state -> LED policy
+│   ├── app_mode.{c,h}         # standalone / config AP / ESP-NOW mode
+│   ├── boot_button.{c,h}      # BOOT button mode switch + pairing trigger
+│   ├── espnow_link.{c,h}      # ESP-NOW LR link, encryption + pairing
+│   ├── espnow_packet.{c,h}    # versioned P1/pairing wire format
+│   ├── espnow_forward.{c,h}   # meter-node P1 forwarder
 │   ├── power_input.{c,h}      # USB-C vs P1 power-source detection (ADC GPIO 16)
 │   ├── rs485.{c,h}            # RS485 heartbeat service (TX 10/RX 11/CON 40)
 │   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
@@ -35,7 +41,8 @@ firmware/
 │   │   ├── p1_source_local.c  # plugin: DSMR UART (RX GPIO 12)
 │   │   ├── p1_source_esphome.c # plugin: ESPHome / slimmelezer over MQTT
 │   │   ├── p1_source_homewizard.c # plugin: HomeWizard local REST API (v1/v2)
-│   │   └── p1_source_homeassistant.c # plugin: Home Assistant REST API
+│   │   ├── p1_source_homeassistant.c # plugin: Home Assistant REST API
+│   │   └── p1_source_espnow.c # plugin: ESP-NOW receiver (inverter node)
 │   ├── http_server.{c,h}      # static/gzip SPA server + /ws registration
 │   ├── ota.{c,h}              # POST /api/ota: combined app+LittleFS upload
 │   ├── websocket.{c,h}        # /ws endpoint, send + broadcast queue
@@ -317,16 +324,18 @@ WS2812 strip is driven by an RMT task that renders the highest-priority status
 published by other modules; `main/led_status.c` translates Wi-Fi and P1 state
 into the default "health" status.
 
-| State                   | Colour | Pattern    |
-| ----------------------- | ------ | ---------- |
-| Boot                    | white  | breathe    |
-| Wi-Fi connecting        | blue   | blink      |
-| Fallback / AP mode      | amber  | blink      |
-| P1 waiting for data     | yellow | slow blink |
-| P1 healthy              | green  | solid      |
-| P1 stale                | orange | breathe    |
-| OTA upload              | cyan   | fast blink |
-| Restart                 | white  | solid      |
+| State                     | Colour | Pattern          |
+| ------------------------- | ------ | ---------------- |
+| Boot                      | off    | –                |
+| Searching / Wi-Fi connect | blue   | blink            |
+| Pairing                   | purple | breathe          |
+| Pairing success           | green  | double blink, 3s |
+| Fallback / AP mode        | amber  | blink            |
+| P1 waiting for data       | yellow | blink            |
+| P1 healthy                | green  | solid            |
+| P1 stale                  | orange | breathe          |
+| OTA upload                | cyan   | fast blink       |
+| Error                     | red    | blink            |
 
 The global `ledBrightness` setting scales every pattern and is previewed live
 when changed from the web UI (it is persisted on restart like the other
@@ -346,6 +355,107 @@ and `led_status_set_for()` adds an automatic expiry. Priorities are defined in
 are solid, blink, breathe, pulse, double-blink and rainbow. The current status
 is also exposed in the `status` JSON payload as `led.state`, `led.pattern` and
 `led.rgb`.
+
+### ESP-NOW long-range link (detached two-node mode)
+
+The same firmware runs as two detached nodes without Wi-Fi or internet. There
+is no role or channel configuration in the web UI, and no fixed meter/inverter
+assignment.
+
+Both nodes run the local DSMR input and the ESP-NOW receiver at the same time.
+The role is dynamic:
+
+- The node with **fresh local P1 data** becomes the meter: it uses its local
+  readings and transmits them to the peer.
+- The node **without local P1 data** becomes the inverter: it accepts the
+  peer's readings.
+- If P1 moves to the other node, the roles swap automatically without
+  re-pairing.
+- If neither node has P1, both stay paired as inverters; the first one to
+  receive a valid P1 reading becomes the meter.
+- If both have P1, each keeps its own local reading (local wins) and ignores
+  the peer's P1 data.
+
+The device goes straight into pairing on boot; there is no sensor check or
+role-detection delay. Pairing works even with no meter attached. Local P1 is
+considered stale after `CONFIG_ESPNOW_ROLE_SWITCH_MS` (default 3 s), which is
+when the node switches to the inverter role.
+
+ESP-NOW mode only supports the **local DSMR UART** as the P1 input. The
+HTTP/MQTT sources (HomeWizard, Home Assistant, ESPHome) require Wi-Fi and are
+only started in Wi-Fi mode; starting them without lwIP would crash the device.
+
+#### Switching between Wi-Fi and ESP-NOW
+
+The device boots in ESP-NOW link mode. The BOOT button (GPIO 0) switches to the
+normal Wi-Fi mode:
+
+| Action | Result |
+| ------ | ------ |
+| Short press | Toggle Wi-Fi mode ↔ ESP-NOW link mode, then reboot |
+| Long press (3 s) | Reboot into ESP-NOW pairing mode (purple breathe) |
+
+In **Wi-Fi mode** the firmware runs the normal Wi-Fi/web-UI path and respects
+the saved `apMode`, `wifiSsid`, `ipMode` and `apSsid` settings. It does not force
+an access point or overwrite the configured SSID. If no station is configured,
+the existing setup-AP fallback still applies.
+
+In **ESP-NOW link mode** there is no AP, no HTTP server and no internet: only
+the ESP-NOW LR radio is active. This keeps the detached link independent of any
+home network.
+
+The reboot after a button action only happens after the button is released;
+holding GPIO0 through a reset would enter the serial bootloader instead.
+
+#### Pairing
+
+- On first boot, or when no peer is stored, a node automatically opens a
+  pairing window and breathes purple.
+- Hold BOOT for 3 seconds on both nodes to re-pair an existing pair.
+- One node generates a random 16-byte key and sends it in a pairing response;
+  the peer confirms receipt. Both sides store the peer MAC and key in NVS and
+  switch to encrypted unicast.
+- Successful pairing shows a green double-blink for 3 seconds.
+- Pairing uses unencrypted broadcast frames (the window is short). The normal
+  P1 link is encrypted with the generated key.
+
+#### Long range
+
+The link enables Espressif's `WIFI_PROTOCOL_LR` mode and sets the maximum TX
+power (`CONFIG_ESPNOW_TX_POWER`, default 84 = 21 dBm). Both nodes use the same
+internal channel (`espnowChannel`, default 1). LR is an Espressif-only 802.11
+mode; it is not compatible with normal Wi-Fi clients, which is why link mode
+deliberately does not start an AP.
+
+#### LED indication in link mode
+
+| State | Colour | Pattern |
+| ----- | ------ | ------- |
+| Pairing window | purple | breathe |
+| Pairing success | green | double blink, 3s |
+| No peer | blue | blink |
+| Meter: waiting for P1 | yellow | blink |
+| Meter: P1 stale | orange | breathe |
+| Meter: last send OK | green | solid |
+| Meter: send failing | orange | breathe |
+| Inverter: waiting for P1 | yellow | blink |
+| Inverter: P1 fresh | green | solid |
+| Inverter: P1 stale | orange | breathe |
+| Fatal init error | red | blink |
+
+Wi-Fi mode keeps the normal Wi-Fi/P1 LED indication (blue while connecting,
+amber in AP mode, green when healthy).
+
+#### Wire format
+
+Only the parsed `p1_reading_t` is sent, never a raw DSMR telegram, so a packet
+always fits in one ESP-NOW frame. `main/espnow_packet.c` defines a versioned,
+CRC-protected 44-byte packet plus the pairing frames; the codec is host-testable
+(`test/test_espnow_packet.c`).
+
+The inverter-side Modbus/SunSpec output is intentionally not part of this
+change yet. The ESP-NOW receiver publishes a normal `p1_reading_t`, so the
+existing status, web UI, LED and future Modbus layer can consume it unchanged.
 
 ### P1 sources (plugins)
 
