@@ -16,6 +16,7 @@ idf_component_register(
         "rs485.c"
         "settings.c"
         "status.c"
+        "hardware.c"
         "log_buffer.c"
         "p1/p1.c"
         "p1/p1_http.c"
@@ -43,6 +44,7 @@ idf_component_register(
         "jsonrpc.c"
         "commands/commands.c"
         "commands/cmd_status.c"
+        "commands/cmd_hardware.c"
         "commands/cmd_settings.c"
         "commands/cmd_wifi_scan.c"
         "commands/cmd_p1_sources.c"
@@ -52,7 +54,7 @@ idf_component_register(
         "commands/cmd_restart.c"
         "commands/cmd_activated.c"
     INCLUDE_DIRS "." "commands" "p1" "mqtt"
-    REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart esp_adc app_update mdns
+    REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart esp_adc app_update spi_flash mdns
 )
 
 # Release builds pass the GitHub tag in as APP_VERSION_STRING (without the

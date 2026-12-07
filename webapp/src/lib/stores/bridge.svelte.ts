@@ -1,6 +1,7 @@
 import type {
 	BridgeStatus,
 	EspnowStatus,
+	HardwareInfo,
 	IpMode,
 	NodeHealth,
 	P1Data,
@@ -134,6 +135,9 @@ class BridgeStore {
 
 	/** Source plugins advertised by the firmware (`get_p1_sources`). */
 	p1Sources = $state<P1SourceInfo[]>([]);
+
+	/** Static board facts from the firmware (`get_hardware`), fetched on connect. */
+	hardware = $state<HardwareInfo | null>(null);
 
 	/** Current power input reported by the firmware (USB-C vs P1/external). */
 	powerInput = $state<PowerInput>({ ...EMPTY_POWER_INPUT });
@@ -325,6 +329,9 @@ class BridgeStore {
 				'get_p1_sources'
 			);
 			this.p1Sources = Array.isArray(sources) ? sources : (sources.sources ?? []);
+			// Older firmware does not implement `get_hardware`; leave the
+			// technical block empty rather than showing guessed values.
+			this.hardware = await bridgeClient.call<HardwareInfo>('get_hardware');
 		} catch {
 			// Device not reachable yet; keep the current state.
 		}

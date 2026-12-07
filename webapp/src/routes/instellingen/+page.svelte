@@ -40,9 +40,7 @@
 	const apMode = $derived(bridge.pending.apMode ?? bridge.apMode);
 	const espnowLr = $derived(bridge.pending.espnowLr ?? bridge.espnowLr);
 	const mqttEnabled = $derived(bridge.pending.mqttEnabled ?? bridge.mqttEnabled);
-	const mqttHomeAssistant = $derived(
-		bridge.pending.mqttHomeAssistant ?? bridge.mqttHomeAssistant
-	);
+	const mqttHomeAssistant = $derived(bridge.pending.mqttHomeAssistant ?? bridge.mqttHomeAssistant);
 	const mqttBaseTopic = $derived(bridge.pending.mqttBaseTopic ?? bridge.mqttBaseTopic);
 	const advanced = $derived(bridge.advancedUnlocked);
 	const p1SourceIsAdvanced = $derived(isAdvancedP1Source(p1Source));
@@ -59,9 +57,7 @@
 			};
 			return `Verbonden · ${states[bridge.mqttState] ?? bridge.mqttState}`;
 		}
-		return bridge.mqttLastError
-			? `Niet verbonden (${bridge.mqttLastError})`
-			: 'Niet verbonden';
+		return bridge.mqttLastError ? `Niet verbonden (${bridge.mqttLastError})` : 'Niet verbonden';
 	});
 
 	const uptimeLabel = $derived.by(() => {
@@ -76,6 +72,58 @@
 		if (minutes || hours || days) parts.push(`${minutes} m`);
 		parts.push(`${seconds} s`);
 		return parts.join(' ');
+	});
+
+	// Technische gegevens komen uit `get_hardware` op het apparaat zelf. Toon
+	// nooit verzonnen waarden: zonder antwoord (oudere firmware) blijft het "—".
+	function formatSize(bytes: number): string {
+		if (!Number.isFinite(bytes) || bytes < 0) return '—';
+		const mb = bytes / (1024 * 1024);
+		return `${mb.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} MB`;
+	}
+
+	const chipLabel = $derived.by(() => {
+		const hw = bridge.hardware;
+		if (!hw) return '—';
+		const flash = hw.flash_mb > 0 ? ` (${Math.round(hw.flash_mb)} MB Flash)` : '';
+		return `${hw.chip}${flash}`;
+	});
+
+	const frameworkLabel = $derived(
+		bridge.hardware?.framework ? `ESP-IDF ${bridge.hardware.framework}` : '—'
+	);
+
+	const partitionsLabel = $derived.by(() => {
+		const hw = bridge.hardware;
+		if (!hw || hw.partitions.length === 0) return '—';
+		return hw.partitions
+			.map(
+				(part) =>
+					`${part.label} (${formatSize(part.size)}${
+						part.label === hw.running_partition ? ', actief' : ''
+					})`
+			)
+			.join(' · ');
+	});
+
+	const storageLabel = $derived.by(() => {
+		const storage = bridge.hardware?.storage;
+		if (!storage || storage.size <= 0) return '—';
+		const total = storage.total && storage.total > 0 ? storage.total : storage.size;
+		if (storage.used < 0) return `${storage.type} (${formatSize(total)})`;
+		return `${storage.type} (${formatSize(storage.used)} / ${formatSize(total)} gebruikt)`;
+	});
+
+	const p1UartLabel = $derived.by(() => {
+		const p1 = bridge.hardware?.p1;
+		if (!p1) return '—';
+		return `${p1.protocol} · ${p1.baud.toLocaleString('nl-NL')} baud · UART${p1.uart} RX GPIO ${p1.rx_gpio}`;
+	});
+
+	const ledLabel = $derived.by(() => {
+		const led = bridge.hardware?.led;
+		if (!led) return '—';
+		return `GPIO ${led.gpio} · ${led.count} LED · Helderheid ${bridge.ledBrightness}/255`;
 	});
 
 	const bridgeToggle = {
@@ -514,13 +562,13 @@
 				href="/instellingen/sunspec-id"
 			/>
 			<div class="space-y-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
-				<p>Chip: ESP32-S3 (4 MB Flash)</p>
-				<p>Framework: ESP-IDF 6.3</p>
-				<p>Partities: ota_0 / ota_1 (2× 1,5 MB)</p>
-				<p>Bestandssysteem: LittleFS (960 KB)</p>
-				<p>P1 UART: DSMR 5.0 · {bridge.baudRate} baud</p>
-				<p>Omvormer: SolarEdge · SunSpec ID {bridge.sunspecId}</p>
-				<p>Status-LED: GPIO 48 · Helderheid {bridge.ledBrightness}/255</p>
+				<p>Chip: {chipLabel}</p>
+				<p>Framework: {frameworkLabel}</p>
+				<p>Partities: {partitionsLabel}</p>
+				<p>Bestandssysteem: {storageLabel}</p>
+				<p>P1 UART: {p1UartLabel}</p>
+				<p>Omvormer: SunSpec-ID {bridge.sunspecId}</p>
+				<p>Status-LED: {ledLabel}</p>
 			</div>
 
 			<div class="pt-2">

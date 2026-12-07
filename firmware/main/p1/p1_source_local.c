@@ -2,6 +2,7 @@
 
 #include "app_config.h"
 #include "p1_dsmr.h"
+#include "p1_source_local.h"
 #include "settings.h"
 
 #include "driver/uart.h"
@@ -16,14 +17,14 @@
 // applied. DSMR v5 runs at 115200 8N1; the baud rate is configurable for older
 // meters. The telegram parsing itself lives in p1_dsmr.c.
 
-#define P1_UART_PORT UART_NUM_1
-#define P1_RX_GPIO 12
+#define P1_UART_PORT ((uart_port_t)P1_LOCAL_UART_PORT)
+#define P1_RX_GPIO P1_LOCAL_RX_GPIO
 // A full 3-phase DSMR5 telegram (per-phase voltage/current, sag/swell counters,
 // gas) can exceed 2 KB, so size the driver buffer and telegram buffer to hold
 // the whole thing without truncating the trailing L2/L3 lines.
 #define P1_RX_BUF_SIZE 4096
 #define P1_TELEGRAM_MAX 4096
-#define P1_DEFAULT_BAUD 115200
+#define P1_DEFAULT_BAUD P1_LOCAL_DEFAULT_BAUD
 
 static const char *TAG = APP_LOG_TAG;
 

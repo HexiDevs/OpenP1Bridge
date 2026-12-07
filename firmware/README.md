@@ -33,6 +33,7 @@ firmware/
 │   ├── rs485.{c,h}            # RS485 heartbeat service (TX 10/RX 11/CON 40)
 │   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
 │   ├── status.{c,h}           # shared status payload + periodic WS push
+│   ├── hardware.{c,h}         # static board facts for get_hardware
 │   ├── p1/                    # P1 manager, source plugins, parsers, HTTP helper
 │   │   ├── p1.{c,h}           # P1 manager: active reading + plugin registry
 │   │   ├── p1_source.h        # P1 source plugin interface (p1_reading_t, sink)
@@ -270,6 +271,7 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | Method           | Params         | Result                                        |
 | ---------------- | -------------- | --------------------------------------------- |
 | `get_status`     | –              | version, uptime, Wi-Fi, LED, power input, P1 |
+| `get_hardware`   | –              | chip, flash, framework, partitions, LittleFS, LED/P1 wiring |
 | `get_settings`   | –              | `{active, pending, has_pending}`              |
 | `set_settings`   | partial object | updated settings state + push                 |
 | `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}`             |

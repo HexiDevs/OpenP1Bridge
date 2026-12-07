@@ -105,6 +105,40 @@ export interface SettingsState {
 	has_pending: boolean;
 }
 
+/** One app partition as reported by the firmware `get_hardware` command. */
+export interface HardwarePartition {
+	label: string;
+	size: number;
+}
+
+/** Static board facts reported by the firmware `get_hardware` command. */
+export interface HardwareInfo {
+	chip: string;
+	cores: number;
+	revision: number;
+	flash_mb: number;
+	framework: string;
+	partitions: HardwarePartition[];
+	running_partition: string;
+	storage: {
+		label: string;
+		type: string;
+		size: number;
+		used: number;
+		total?: number;
+	};
+	led: {
+		gpio: number;
+		count: number;
+	};
+	p1: {
+		uart: number;
+		rx_gpio: number;
+		baud: number;
+		protocol: string;
+	};
+}
+
 /** Reply shape for the firmware `get_status` command. */
 export interface BridgeStatus {
 	version: string;
