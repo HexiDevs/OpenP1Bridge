@@ -167,6 +167,39 @@ export const settings: Record<string, SettingDef> = {
 		get: () => bridge.pending.mqttBroker ?? bridge.mqttBroker,
 		save: (raw) => bridge.update({ mqttBroker: raw.trim() })
 	},
+	'mqtt-username': {
+		id: 'mqtt-username',
+		label: 'MQTT-gebruikersnaam',
+		advanced: true,
+		description: 'Optionele gebruikersnaam voor de MQTT-broker. Laat leeg als de broker geen aanmelding vereist.',
+		type: 'text',
+		placeholder: 'mqtt',
+		get: () => bridge.pending.mqttUsername ?? bridge.mqttUsername,
+		save: (raw) => bridge.update({ mqttUsername: raw.trim() })
+	},
+	'mqtt-password': {
+		id: 'mqtt-password',
+		label: 'MQTT-wachtwoord',
+		advanced: true,
+		description: 'Optioneel wachtwoord voor de MQTT-broker.',
+		type: 'text',
+		secret: true,
+		placeholder: '••••••••',
+		get: () => bridge.pending.mqttPassword ?? bridge.mqttPassword,
+		save: (raw) => bridge.update({ mqttPassword: raw })
+	},
+	'mqtt-base-topic': {
+		id: 'mqtt-base-topic',
+		label: 'MQTT-basis-topic',
+		advanced: true,
+		description:
+			'Basis-topic waaronder de bridge publiceert en luistert, bijvoorbeeld p1bridge. De topics zijn <basis>/power, <basis>/status en <basis>/activated.',
+		type: 'text',
+		required: true,
+		placeholder: 'p1bridge',
+		get: () => bridge.pending.mqttBaseTopic ?? bridge.mqttBaseTopic,
+		save: (raw) => bridge.update({ mqttBaseTopic: raw.trim() })
+	},
 	watchdog: {
 		id: 'watchdog',
 		label: 'P1 watchdog',

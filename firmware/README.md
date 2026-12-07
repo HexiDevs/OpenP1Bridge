@@ -43,6 +43,21 @@ firmware/
 │   │   ├── p1_source_homewizard.c # plugin: HomeWizard local REST API (v1/v2)
 │   │   ├── p1_source_homeassistant.c # plugin: Home Assistant REST API
 │   │   └── p1_source_espnow.c # plugin: ESP-NOW receiver (inverter node)
+│   ├── mqtt/                  # bridge MQTT client (two-way: status out, control in)
+│   │   ├── mqtt.{c,h}         # core: connect, dispatch, publish, activation
+│   │   ├── mqtt_types.h       # mqtt_setter_t / mqtt_handler_t extension points
+│   │   ├── mqtt_setters.c     # setter registry (published values)
+│   │   ├── mqtt_handlers.c    # handler registry (subscribed commands)
+│   │   ├── mqtt_discovery.c   # Home Assistant discovery from setter metadata
+│   │   ├── handlers/          # one file per subscribed topic
+│   │   │   └── handler_activated.c
+│   │   └── setters/           # one file per published value
+│   │       ├── setter_status.c
+│   │       ├── setter_power.c
+│   │       ├── setter_energy_import.c
+│   │       ├── setter_energy_export.c
+│   │       ├── setter_gas.c
+│   │       └── setter_activated.c
 │   ├── http_server.{c,h}      # static/gzip SPA server + /ws registration
 │   ├── ota.{c,h}              # POST /api/ota: combined app+LittleFS upload
 │   ├── websocket.{c,h}        # /ws endpoint, send + broadcast queue
@@ -495,6 +510,57 @@ the host:
 gcc -I main/p1 -I managed_components/espressif__cjson/cJSON \
     test/test_dsmr.c main/p1/p1_dsmr.c -o /tmp/test_dsmr && /tmp/test_dsmr
 ```
+
+### MQTT bridge (two-way)
+
+`main/mqtt/` is a small, two-way MQTT client that is independent of the P1
+source plugins (the `esphome` source keeps its own client; both may point at the
+same broker). It is opt-in: enable the **MQTT** toggle in the advanced settings
+(`mqttEnabled`) and set a broker (`mqttBroker`, optionally `mqttUsername` /
+`mqttPassword`). The topic prefix is `mqttBaseTopic` (default `p1bridge`).
+
+Topics (under the configured base topic):
+
+| Topic                       | Direction       | Payload                                          |
+| --------------------------- | --------------- | ------------------------------------------------ |
+| `<base>/status`             | out (retained)  | `running` / `disabled` / `p1Error`               |
+| `<base>/power`              | out             | signed watts                                     |
+| `<base>/energy_import`      | out             | kWh                                              |
+| `<base>/energy_export`      | out             | kWh                                              |
+| `<base>/gas`                | out             | m³                                               |
+| `<base>/activated/state`    | out (retained)  | `true` / `false`                                 |
+| `<base>/activated`          | in              | `true` / `false` (also `1`/`0`, `on`/`off`)      |
+
+The device publishes a retained last-will `offline` on `<base>/status`, so a
+broker or consumer can detect a dropped connection. `disabled` is reported while
+the bridge is deactivated, `p1Error` when no valid P1 reading has arrived within
+`watchdogSec`, and `running` otherwise. (A `transformerError` state will follow
+once the Modbus/SunSpec layer can detect missing inverter requests.)
+
+Bridge activation is runtime state (default on, not persisted). It is set by the
+`<base>/activated` MQTT topic or by the web UI's power toggle through the
+`set_activated` JSON-RPC command, and echoed on `<base>/activated/state` and in
+the `status` payload.
+
+When `mqttHomeAssistant` is on (default), the device also publishes retained
+Home Assistant MQTT discovery messages on
+`homeassistant/<component>/<node>/<object>/config`, derived entirely from the
+setter metadata, so the entities (power, status, energy, gas and an activation
+switch) appear automatically.
+
+#### Extending it
+
+The client is built from two registries, mirroring the P1 source plugins:
+
+- **Setters** (`mqtt/setters/`) publish one value each and optionally declare
+  its Home Assistant discovery metadata. A setter either polls (`read`) or is
+  pushed to with `mqtt_set_double/bool/str("id", …)`; the core owns the topic,
+  the payload format and the discovery message.
+- **Handlers** (`mqtt/handlers/`) react to one subscribed topic suffix.
+
+Adding a metric or a command is one new file plus one registry row in
+`mqtt_setters.c` / `mqtt_handlers.c`; nothing else in the firmware needs to
+change. `mqtt_get_status()` feeds the `mqtt` object in the `status` payload.
 
 ### Settings lifecycle
 

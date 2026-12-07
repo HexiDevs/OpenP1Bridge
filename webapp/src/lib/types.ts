@@ -52,6 +52,21 @@ export interface WifiNetwork {
 	secure: boolean;
 }
 
+/** Two-way MQTT bridge link status. */
+export interface MqttStatus {
+	/** The mqttEnabled setting. */
+	enabled: boolean;
+	/** Broker connection is up. */
+	connected: boolean;
+	/** Bridge activation (from MQTT or the web UI). */
+	activated: boolean;
+	broker: string;
+	base_topic: string;
+	/** "running" | "disabled" | "p1Error". */
+	state: string;
+	last_error: string;
+}
+
 /** Detached ESP-NOW long-range link diagnostics. */
 export interface EspnowStatus {
 	mode: string;
@@ -107,4 +122,7 @@ export interface BridgeStatus {
 	espnow?: EspnowStatus;
 	power_input?: PowerInput;
 	p1: P1Data;
+	mqtt?: MqttStatus;
+	/** Bridge activation state (MQTT + web UI). */
+	activated?: boolean;
 }

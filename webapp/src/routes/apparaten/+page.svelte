@@ -110,8 +110,12 @@
 			<InfoRow label="Voeding" value={powerInputLabel} health={powerInputHealth} />
 			<InfoRow
 				label="MQTT-broker"
-				value={bridge.mqttConnected ? bridge.mqttBroker : 'Niet verbonden'}
-				health={bridge.mqttConnected ? 'ok' : 'error'}
+				value={!bridge.mqttEnabled
+					? 'Uitgeschakeld'
+					: bridge.mqttConnected
+						? bridge.mqttBroker
+						: 'Niet verbonden'}
+				health={!bridge.mqttEnabled ? 'off' : bridge.mqttConnected ? 'ok' : 'error'}
 			/>
 		</Card.Content>
 	</Card.Root>

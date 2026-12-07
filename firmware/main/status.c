@@ -7,6 +7,7 @@
 #include "espnow_link.h"
 #include "jsonrpc.h"
 #include "led.h"
+#include "mqtt.h"
 #include "p1.h"
 #include "power_input.h"
 #include "websocket.h"
@@ -90,6 +91,17 @@ cJSON *status_snapshot(void) {
                         power_input_snapshot_json());
 
   cJSON_AddItemToObject(result, "p1", p1_snapshot_json());
+
+  mqtt_status_t mqtt = mqtt_get_status();
+  cJSON *mqtt_obj = cJSON_AddObjectToObject(result, "mqtt");
+  cJSON_AddBoolToObject(mqtt_obj, "enabled", mqtt.enabled);
+  cJSON_AddBoolToObject(mqtt_obj, "connected", mqtt.connected);
+  cJSON_AddBoolToObject(mqtt_obj, "activated", mqtt.activated);
+  cJSON_AddStringToObject(mqtt_obj, "broker", mqtt.broker);
+  cJSON_AddStringToObject(mqtt_obj, "base_topic", mqtt.base_topic);
+  cJSON_AddStringToObject(mqtt_obj, "state", mqtt.state);
+  cJSON_AddStringToObject(mqtt_obj, "last_error", mqtt.last_error);
+  cJSON_AddBoolToObject(result, "activated", mqtt.activated);
 
   return result;
 }

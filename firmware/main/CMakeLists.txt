@@ -26,6 +26,17 @@ idf_component_register(
         "p1/p1_source_homeassistant.c"
         "p1/p1_source_espnow.c"
         "p1/p1_source_auto.c"
+        "mqtt/mqtt.c"
+        "mqtt/mqtt_setters.c"
+        "mqtt/mqtt_handlers.c"
+        "mqtt/mqtt_discovery.c"
+        "mqtt/handlers/handler_activated.c"
+        "mqtt/setters/setter_status.c"
+        "mqtt/setters/setter_power.c"
+        "mqtt/setters/setter_energy_import.c"
+        "mqtt/setters/setter_energy_export.c"
+        "mqtt/setters/setter_gas.c"
+        "mqtt/setters/setter_activated.c"
         "http_server.c"
         "ota.c"
         "websocket.c"
@@ -39,7 +50,8 @@ idf_component_register(
         "commands/cmd_discover_p1.c"
         "commands/cmd_espnow.c"
         "commands/cmd_restart.c"
-    INCLUDE_DIRS "." "commands" "p1"
+        "commands/cmd_activated.c"
+    INCLUDE_DIRS "." "commands" "p1" "mqtt"
     REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart esp_adc app_update mdns
 )
 

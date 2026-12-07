@@ -39,10 +39,30 @@
 	const ipMode = $derived(bridge.pending.ipMode ?? bridge.ipMode);
 	const apMode = $derived(bridge.pending.apMode ?? bridge.apMode);
 	const espnowLr = $derived(bridge.pending.espnowLr ?? bridge.espnowLr);
+	const mqttEnabled = $derived(bridge.pending.mqttEnabled ?? bridge.mqttEnabled);
+	const mqttHomeAssistant = $derived(
+		bridge.pending.mqttHomeAssistant ?? bridge.mqttHomeAssistant
+	);
+	const mqttBaseTopic = $derived(bridge.pending.mqttBaseTopic ?? bridge.mqttBaseTopic);
 	const advanced = $derived(bridge.advancedUnlocked);
 	const p1SourceIsAdvanced = $derived(isAdvancedP1Source(p1Source));
 
 	const otaPercent = $derived(Math.round(bridge.otaProgress * 100));
+
+	const mqttStatusLabel = $derived.by(() => {
+		if (!mqttEnabled) return 'Uitgeschakeld';
+		if (bridge.mqttConnected) {
+			const states: Record<string, string> = {
+				running: 'actief',
+				disabled: 'gepauzeerd',
+				p1Error: 'P1-fout'
+			};
+			return `Verbonden · ${states[bridge.mqttState] ?? bridge.mqttState}`;
+		}
+		return bridge.mqttLastError
+			? `Niet verbonden (${bridge.mqttLastError})`
+			: 'Niet verbonden';
+	});
 
 	const uptimeLabel = $derived.by(() => {
 		const total = Math.floor(bridge.uptimeMs / 1000);
@@ -85,6 +105,9 @@
 		}
 		if (id === 'ap-password') {
 			return bridge.apPassword ? '••••••••' : 'Open';
+		}
+		if (id === 'mqtt-password') {
+			return bridge.mqttPassword ? '••••••••' : 'Geen';
 		}
 		return settingValue(id);
 	}
@@ -402,7 +425,8 @@
 		<SettingsToggle
 			label={bridgeToggle.label}
 			description={bridgeToggle.description}
-			bind:checked={bridge.enabled}
+			checked={bridge.enabled}
+			onchange={(value) => bridge.setActivated(value)}
 		/>
 
 		{#if advanced}
@@ -426,12 +450,45 @@
 		<!-- MQTT -->
 		<div class="pt-2">
 			<h2 class="pb-1 text-sm font-semibold text-foreground">MQTT-koppeling</h2>
-			<SettingsLink
-				label="Broker"
-				value={settingValue('mqtt-broker')}
-				href="/instellingen/mqtt-broker"
+			<SettingsToggle
+				label="MQTT"
+				description="Publiceer de status en meterwaarden naar een MQTT-broker en laat de bridge op afstand in- en uitschakelen."
+				checked={mqttEnabled}
+				onchange={(value) => bridge.update({ mqttEnabled: value })}
 			/>
-			<SettingsRow label="Topics" value="p1bridge/activated · status · power" />
+			{#if mqttEnabled}
+				<SettingsRow label="Status" value={mqttStatusLabel} />
+				<SettingsLink
+					label="Broker"
+					value={settingValue('mqtt-broker')}
+					href="/instellingen/mqtt-broker"
+				/>
+				<SettingsLink
+					label="Gebruikersnaam"
+					value={settingValue('mqtt-username') || 'Geen'}
+					href="/instellingen/mqtt-username"
+				/>
+				<SettingsLink
+					label="Wachtwoord"
+					value={displayValue('mqtt-password')}
+					href="/instellingen/mqtt-password"
+				/>
+				<SettingsLink
+					label="Basis-topic"
+					value={settingValue('mqtt-base-topic')}
+					href="/instellingen/mqtt-base-topic"
+				/>
+				<SettingsToggle
+					label="Home Assistant-discovery"
+					description="Maak automatisch entiteiten aan in Home Assistant via MQTT-discovery."
+					checked={mqttHomeAssistant}
+					onchange={(value) => bridge.update({ mqttHomeAssistant: value })}
+				/>
+				<SettingsRow
+					label="Topics"
+					value={`${mqttBaseTopic}/activated · status · power · energy_import · energy_export · gas`}
+				/>
+			{/if}
 		</div>
 	{/if}
 

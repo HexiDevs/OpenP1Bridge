@@ -8,6 +8,7 @@
 #include "led_status.h"
 #include "log_buffer.h"
 #include "mdns_service.h"
+#include "mqtt.h"
 #include "p1.h"
 #include "power_input.h"
 #include "rs485.h"
@@ -31,6 +32,7 @@ static void start_web_stack(void) {
   http_server_start();
   status_push_start();
   p1_push_start();
+  mqtt_start();
   log_push_start();
 }
 

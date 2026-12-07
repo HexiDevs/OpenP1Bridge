@@ -21,7 +21,12 @@ export interface EditableSettings {
 	apPassword: string;
 	ipMode: IpMode;
 	ipAddress: string;
+	mqttEnabled: boolean;
 	mqttBroker: string;
+	mqttUsername: string;
+	mqttPassword: string;
+	mqttBaseTopic: string;
+	mqttHomeAssistant: boolean;
 	watchdogSec: number;
 	ledBrightness: number;
 	sunspecId: number;
@@ -94,8 +99,16 @@ class BridgeStore {
 	uptimeMs = $state(0);
 	ipMode = $state<IpMode>('dhcp');
 	ipAddress = $state('192.168.1.42');
-	mqttConnected = $state(true);
+	mqttEnabled = $state(false);
+	mqttConnected = $state(false);
+	/** Effective bridge state reported by the firmware ("running"/"disabled"/"p1Error"). */
+	mqttState = $state('');
+	mqttLastError = $state('');
 	mqttBroker = $state('192.168.1.10:1883');
+	mqttUsername = $state('');
+	mqttPassword = $state('');
+	mqttBaseTopic = $state('p1bridge');
+	mqttHomeAssistant = $state(true);
 	watchdogSec = $state(5);
 	ledBrightness = $state(30);
 	/** UI-only gate for the low-level settings. Persisted in localStorage. */
@@ -331,6 +344,12 @@ class BridgeStore {
 		this.wifiRssi = status.wifi.rssi;
 		this.ledBrightness = status.led.brightness;
 		this.espnow = status.espnow ?? null;
+		if (status.mqtt) {
+			this.mqttConnected = status.mqtt.connected;
+			this.mqttState = status.mqtt.state;
+			this.mqttLastError = status.mqtt.last_error;
+		}
+		if (typeof status.activated === 'boolean') this.enabled = status.activated;
 		if (status.power_input) {
 			this.powerInput = { ...EMPTY_POWER_INPUT, ...status.power_input };
 		}
@@ -380,6 +399,13 @@ class BridgeStore {
 		if (patch.ipMode === 'dhcp' || patch.ipMode === 'static') this.ipMode = patch.ipMode;
 		if (typeof patch.ipAddress === 'string') this.ipAddress = patch.ipAddress;
 		if (typeof patch.mqttBroker === 'string') this.mqttBroker = patch.mqttBroker;
+		if (typeof patch.mqttEnabled === 'boolean') this.mqttEnabled = patch.mqttEnabled;
+		if (typeof patch.mqttUsername === 'string') this.mqttUsername = patch.mqttUsername;
+		if (typeof patch.mqttPassword === 'string') this.mqttPassword = patch.mqttPassword;
+		if (typeof patch.mqttBaseTopic === 'string') this.mqttBaseTopic = patch.mqttBaseTopic;
+		if (typeof patch.mqttHomeAssistant === 'boolean') {
+			this.mqttHomeAssistant = patch.mqttHomeAssistant;
+		}
 		if (typeof patch.watchdogSec === 'number') this.watchdogSec = patch.watchdogSec;
 		if (typeof patch.ledBrightness === 'number') this.ledBrightness = patch.ledBrightness;
 		if (typeof patch.sunspecId === 'number') this.sunspecId = patch.sunspecId;
@@ -453,8 +479,14 @@ class BridgeStore {
 		}
 	}
 
+	/** Enable or disable the bridge on the device (mirrored over MQTT). */
+	setActivated(activated: boolean): void {
+		this.enabled = activated;
+		void bridgeClient.call('set_activated', { activated }).catch(() => {});
+	}
+
 	toggle() {
-		this.enabled = !this.enabled;
+		this.setActivated(!this.enabled);
 	}
 }
 
