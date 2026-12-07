@@ -18,9 +18,7 @@ export interface P1Data {
 	energy_import_kwh: number;
 	energy_export_kwh: number;
 	gas_m3: number;
-	voltage_v: number;
-	current_a: number;
-	/** Per-phase values (L1 is also mirrored in voltage_v/current_a). */
+	/** Per-phase values. */
 	voltage_l1_v?: number;
 	voltage_l2_v?: number;
 	voltage_l3_v?: number;
@@ -30,9 +28,9 @@ export interface P1Data {
 	last_update_ms: number;
 	source: string;
 	/** Device-side trend buffers: `[t_ms, value]` pairs, oldest first. */
-	power_history?: [number, number][];
+	power_history: [number, number][];
 	/** Gas over the last ~10 min, relative to the start of the window. */
-	gas_history?: [number, number][];
+	gas_history: [number, number][];
 }
 
 /** Current power input detected by the firmware's USB-C sense divider. */

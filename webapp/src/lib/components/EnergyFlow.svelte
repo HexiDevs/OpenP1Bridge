@@ -126,15 +126,10 @@
 			{ label: 'Gas', value: `${fmt(p.gas_m3, 3)} m³` }
 		];
 
-		// Per-phase voltage/current. L1 falls back to the legacy fields. A phase
-		// that the meter does not report stays undefined and is shown as "—"; a
-		// genuine 0 is shown as 0.
+		// Per-phase voltage/current. A phase that the meter does not report stays
+		// undefined and is shown as "—"; a genuine 0 is shown as 0.
 		const phases = [
-			{
-				name: 'L1',
-				v: p.voltage_l1_v ?? p.voltage_v,
-				a: p.current_l1_a ?? p.current_a
-			},
+			{ name: 'L1', v: p.voltage_l1_v, a: p.current_l1_a },
 			{ name: 'L2', v: p.voltage_l2_v, a: p.current_l2_a },
 			{ name: 'L3', v: p.voltage_l3_v, a: p.current_l3_a }
 		];

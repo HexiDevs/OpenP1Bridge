@@ -518,8 +518,7 @@ trend buffers as `[t_ms, value]` pairs (oldest first): `power_history` (last
 ~20 s, one sample per second) and `gas_history` (last ~10 min, one sample every
 30 s, values relative to the start of the window so the chart rises from zero).
 
-The reading itself includes per-phase values: `voltage_v`/`current_a` (phase L1,
-kept for backward compatibility) plus explicit `voltage_l1_v`, `voltage_l2_v`,
+The reading itself includes per-phase values: `voltage_l1_v`, `voltage_l2_v`,
 `voltage_l3_v`, `current_l1_a`, `current_l2_a` and `current_l3_a`. On a
 single-phase meter the L2/L3 fields are 0.
 Adding a source is one new `p1_source_*.c` file, one row in the registry in

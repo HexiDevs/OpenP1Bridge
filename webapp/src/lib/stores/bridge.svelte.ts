@@ -54,10 +54,10 @@ const EMPTY_P1: P1Data = {
 	energy_import_kwh: 0,
 	energy_export_kwh: 0,
 	gas_m3: 0,
-	voltage_v: 0,
-	current_a: 0,
 	last_update_ms: 0,
-	source: ''
+	source: '',
+	power_history: [],
+	gas_history: []
 };
 
 const EMPTY_POWER_INPUT: PowerInput = {
@@ -68,11 +68,7 @@ const EMPTY_POWER_INPUT: PowerInput = {
 };
 
 // The firmware keeps the trend buffers on-device: power over the last ~20 s and
-// gas (relative to the window start) over the last ~10 min. These constants are
-// only used as a fallback for older firmware that does not send the buffers.
-const HISTORY_MAX = 20;
-const GAS_MAX = 20;
-const GAS_SAMPLE_MS = 30_000;
+// gas (relative to the window start) over the last ~10 min.
 
 /** A single trend sample: timestamp (ms) and value. */
 export interface TrendPoint {
@@ -169,7 +165,6 @@ class BridgeStore {
 	/** Rolling gas trend (m³, relative to the window start) for the chart. */
 	gasHistory = $state<TrendPoint[]>([]);
 
-	private lastGasSampleMs = 0;
 	private initialized = false;
 
 	/** Nog niet toegepaste wijzigingen; worden pas actief na een herstart. */
@@ -331,8 +326,7 @@ class BridgeStore {
 
 	/** Fetch the recent firmware log lines (oldest first). */
 	async getLogs(): Promise<string[]> {
-		const logs = await bridgeClient.call<string[] | { logs: string[] }>('get_logs');
-		return Array.isArray(logs) ? logs : (logs.logs ?? []);
+		return bridgeClient.call<string[]>('get_logs');
 	}
 
 	/** Enable or disable live log streaming on the device (global switch). */
@@ -452,12 +446,8 @@ class BridgeStore {
 			this.applyState(settings);
 			const status = await bridgeClient.call<BridgeStatus>('get_status');
 			this.applyStatus(status);
-			const sources = await bridgeClient.call<{ sources: P1SourceInfo[] } | P1SourceInfo[]>(
-				'get_p1_sources'
-			);
-			this.p1Sources = Array.isArray(sources) ? sources : (sources.sources ?? []);
-			// Older firmware does not implement `get_hardware`; leave the
-			// technical block empty rather than showing guessed values.
+			const sources = await bridgeClient.call<P1SourceInfo[]>('get_p1_sources');
+			this.p1Sources = sources;
 			this.hardware = await bridgeClient.call<HardwareInfo>('get_hardware');
 			// Passcode state is served separately (it never rides along in the
 			// settings blob).
@@ -499,24 +489,9 @@ class BridgeStore {
 		this.p1 = p1;
 		if (!p1.valid) return;
 
-		// Prefer the device-side buffers; fall back to accumulating locally for
-		// firmware that predates them.
-		if (Array.isArray(p1.power_history)) {
-			this.history = p1.power_history.map(([t, v]) => ({ t, v }));
-		} else {
-			const now = Date.now();
-			this.history = [...this.history.slice(-(HISTORY_MAX - 1)), { t: now, v: p1.power_w }];
-		}
-
-		if (Array.isArray(p1.gas_history)) {
-			this.gasHistory = p1.gas_history.map(([t, v]) => ({ t, v }));
-		} else {
-			const now = Date.now();
-			if (this.lastGasSampleMs === 0 || now - this.lastGasSampleMs >= GAS_SAMPLE_MS) {
-				this.lastGasSampleMs = now;
-				this.gasHistory = [...this.gasHistory.slice(-(GAS_MAX - 1)), { t: now, v: p1.gas_m3 }];
-			}
-		}
+		// The device keeps the trend buffers; just mirror them.
+		this.history = p1.power_history.map(([t, v]) => ({ t, v }));
+		this.gasHistory = p1.gas_history.map(([t, v]) => ({ t, v }));
 	}
 
 	private applyState(state: SettingsState): void {
