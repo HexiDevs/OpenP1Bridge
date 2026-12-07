@@ -9,6 +9,7 @@
 #include "led.h"
 #include "mqtt.h"
 #include "p1.h"
+#include "pin_lock.h"
 #include "power_input.h"
 #include "websocket.h"
 #include "wifi.h"
@@ -113,11 +114,31 @@ static void status_send_to(int fd) {
   cJSON_Delete(notification);
 }
 
+// Tell a locked client that it must enter the passcode. Sent both as the
+// greeting for a freshly connected locked socket and as a periodic heartbeat:
+// the webapp treats any frame as proof the link is alive, so this keeps the
+// connection from being torn down as "dead" while the UI sits on the lock
+// screen.
+static void lock_send_to(int fd) {
+  cJSON *params = cJSON_CreateObject();
+  cJSON_AddBoolToObject(params, "locked", true);
+  cJSON *notification = jsonrpc_notification_new("lock", params);
+  websocket_send_json(fd, notification);
+  cJSON_Delete(notification);
+}
+
+static bool fd_is_locked(int fd) {
+  return pin_lock_enabled() && !pin_lock_fd_authenticated(fd);
+}
+
 static void status_push_task(void *arg) {
   (void)arg;
 
-  // Clients that already received their initial snapshot, so we only greet each
-  // connection once (and not again if its fd is reused after a disconnect).
+  // Descriptors seen on the previous tick. A descriptor that newly appears is
+  // (re)marked unauthenticated; one that disappears has its auth state dropped
+  // so a later reuse cannot inherit an unlock.
+  bool seen[STATUS_MAX_FD] = {0};
+  // Clients that already received their authenticated status snapshot.
   bool greeted[STATUS_MAX_FD] = {0};
   int elapsed_ms = 0;
 
@@ -138,16 +159,44 @@ static void status_push_task(void *arg) {
         continue;
       }
       present[fd] = true;
-      if (!greeted[fd]) {
-        status_send_to(fd);
+    }
+
+    for (int fd = 0; fd < STATUS_MAX_FD; fd++) {
+      if (present[fd] && !seen[fd]) {
+        pin_lock_mark_connect(fd);
+        greeted[fd] = false;
+        if (fd_is_locked(fd)) {
+          lock_send_to(fd);
+        }
+      } else if (!present[fd] && seen[fd]) {
+        pin_lock_mark_gone(fd);
+        greeted[fd] = false;
       }
     }
-    memcpy(greeted, present, sizeof(greeted));
+
+    // Greet any authenticated client that has not had its snapshot yet. This
+    // also covers a socket that was just unlocked this tick.
+    for (int fd = 0; fd < STATUS_MAX_FD; fd++) {
+      if (!present[fd] || fd_is_locked(fd) || greeted[fd]) {
+        continue;
+      }
+      status_send_to(fd);
+      greeted[fd] = true;
+    }
+
+    memcpy(seen, present, sizeof(seen));
 
     elapsed_ms += STATUS_PUSH_TICK_MS;
     if (elapsed_ms >= STATUS_PUSH_INTERVAL_MS) {
       elapsed_ms = 0;
       websocket_broadcast_event("status", status_snapshot());
+      // Keep locked clients' links alive; the broadcast above skips them.
+      for (int i = 0; i < count; i++) {
+        int fd = fds[i];
+        if (fd >= 0 && fd < STATUS_MAX_FD && fd_is_locked(fd)) {
+          lock_send_to(fd);
+        }
+      }
     }
   }
 }

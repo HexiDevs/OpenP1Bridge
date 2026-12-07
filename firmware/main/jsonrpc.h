@@ -13,6 +13,9 @@ enum {
   JSONRPC_METHOD_NOT_FOUND = -32601,
   JSONRPC_INVALID_PARAMS = -32602,
   JSONRPC_INTERNAL_ERROR = -32603,
+  // Application-specific: the request was refused because the device is
+  // passcode-locked and this socket has not been unlocked yet.
+  JSONRPC_LOCKED = -32001,
 };
 
 // Sentinel id used for responses that cannot be correlated to a request id

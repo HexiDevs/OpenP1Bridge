@@ -279,6 +279,26 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | `espnow_start_pairing` | –        | `{pairing:true}`                               |
 | `espnow_clear_pairing` | –        | `{paired:false}`                               |
 | `restart`        | –              | `{restarting:true}`                           |
+| `unlock`         | `{pin}`        | `{unlocked:true}` or `{unlocked:false, reason, …}` |
+| `get_pin_status` | –              | `{enabled}`                                   |
+| `set_pin`        | `{pin}` or `{enabled:false}` | `{enabled}`                     |
+| `reset_pin`      | –              | `{reset:true}` (wipes all user data, reboots) |
+
+#### Passcode lock
+
+An optional 4–6 digit passcode can gate the WebSocket UI. When enabled, every
+connection starts unauthenticated: it is sent only a `lock` notification and
+every method except `unlock` and `reset_pin` is refused with error code
+`-32001`. The passcode is stored in the `pinlock` NVS namespace, kept out of the
+settings blob so `get_settings` cannot expose it. It is stored in plain text on
+purpose: the passcode only gates the UI at runtime, the other stored credentials
+(Wi-Fi/MQTT/HA) are already plain text in the settings blob, and a 4–6 digit code
+cannot be protected by hashing anyway. Five wrong attempts lock further tries out
+for one minute. `reset_pin` is the "forgot passcode" escape hatch: it erases the
+settings and pinlock namespaces and reboots, deliberately discarding all user
+data. The `lock` notification is also re-sent every few seconds to locked clients
+so the webapp's heartbeat does not treat the link as dead.
+
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
 `void cmd_<name>(command_ctx_t *)` and add one row to `k_commands[]` in

@@ -6,6 +6,7 @@
 #include "app_config.h"
 #include "commands.h"
 #include "jsonrpc.h"
+#include "pin_lock.h"
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -45,7 +46,8 @@ static void ws_tx_task(void *arg) {
         };
         for (size_t i = 0; i < count; i++) {
           if (httpd_ws_get_fd_info(s_server, client_fds[i]) ==
-              HTTPD_WS_CLIENT_WEBSOCKET) {
+                  HTTPD_WS_CLIENT_WEBSOCKET &&
+              pin_lock_fd_authenticated(client_fds[i])) {
             httpd_ws_send_frame_async(s_server, client_fds[i], &frame);
           }
         }

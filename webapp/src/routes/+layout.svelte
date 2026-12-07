@@ -4,6 +4,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Header from '#lib/components/Header.svelte';
 	import BottomNav from '#lib/components/BottomNav.svelte';
+	import LockScreen from '#lib/components/LockScreen.svelte';
 	import RestartOverlay from '#lib/components/RestartOverlay.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
@@ -144,5 +145,9 @@
 		{/if}
 	</div>
 </div>
+
+{#if bridge.locked}
+	<LockScreen />
+{/if}
 
 <RestartOverlay />

@@ -105,6 +105,19 @@ export interface SettingsState {
 	has_pending: boolean;
 }
 
+/** Reply shape for `get_pin_status` / `set_pin`. */
+export interface PinStatus {
+	enabled: boolean;
+}
+
+/** Reply shape for `unlock`. Always a result, never a JSON-RPC error. */
+export interface UnlockResult {
+	unlocked: boolean;
+	reason?: 'wrong' | 'locked_out';
+	attempts_left?: number;
+	retry_after_s?: number;
+}
+
 /** One app partition as reported by the firmware `get_hardware` command. */
 export interface HardwarePartition {
 	label: string;

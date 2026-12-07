@@ -542,6 +542,21 @@
 
 	<hr class="border-border" />
 
+	<!-- Beveiliging -->
+	<div class="pt-2">
+		<h2 class="pb-1 text-sm font-semibold text-foreground">Beveiliging</h2>
+		<SettingsLink
+			label="Toegangscode"
+			value={bridge.pinEnabled ? 'Ingeschakeld' : 'Uitgeschakeld'}
+			href="/instellingen/toegangscode"
+		/>
+		<p class="pt-1 text-xs leading-relaxed text-muted-foreground">
+			Vraag een 4–6-cijferige code voordat de bediening gegevens toont of wijzigingen accepteert.
+		</p>
+	</div>
+
+	<hr class="border-border" />
+
 	<!-- Technische informatie -->
 	<div class="space-y-1.5 py-2">
 		<h2 class="text-sm font-semibold text-foreground">Technische informatie</h2>

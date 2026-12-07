@@ -11,6 +11,7 @@
 typedef struct {
   int id;
   bool has_id;
+  int fd;              // WebSocket descriptor the request arrived on
   const cJSON *params; // borrowed; may be NULL
   cJSON *result;       // set by cmd_result()
   bool failed;         // set by cmd_error()

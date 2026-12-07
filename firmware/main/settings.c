@@ -207,6 +207,16 @@ bool settings_commit_and_save(void) {
   return true;
 }
 
+void settings_erase_all(void) {
+  nvs_handle_t handle;
+  if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) {
+    return;
+  }
+  nvs_erase_all(handle);
+  nvs_commit(handle);
+  nvs_close(handle);
+}
+
 cJSON *settings_state_json(void) {
   cJSON *o = cJSON_CreateObject();
   cJSON_AddItemToObject(o, "active", cJSON_Duplicate(s_active, true));

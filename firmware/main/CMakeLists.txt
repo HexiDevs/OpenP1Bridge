@@ -15,6 +15,7 @@ idf_component_register(
         "power_input.c"
         "rs485.c"
         "settings.c"
+        "pin_lock.c"
         "status.c"
         "hardware.c"
         "log_buffer.c"
@@ -53,6 +54,9 @@ idf_component_register(
         "commands/cmd_espnow.c"
         "commands/cmd_restart.c"
         "commands/cmd_activated.c"
+        "commands/cmd_unlock.c"
+        "commands/cmd_pin.c"
+        "commands/cmd_reset_pin.c"
     INCLUDE_DIRS "." "commands" "p1" "mqtt"
     REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart esp_adc app_update spi_flash mdns
 )

@@ -10,6 +10,7 @@
 #include "mdns_service.h"
 #include "mqtt.h"
 #include "p1.h"
+#include "pin_lock.h"
 #include "power_input.h"
 #include "rs485.h"
 #include "settings.h"
@@ -46,6 +47,7 @@ void app_main(void) {
   storage_init();
   nvs_init();
   settings_init();
+  pin_lock_init();
   led_init();
   boot_button_init();
 

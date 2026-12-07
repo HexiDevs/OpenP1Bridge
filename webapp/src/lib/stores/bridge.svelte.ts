@@ -7,8 +7,10 @@ import type {
 	P1Data,
 	P1Source,
 	P1SourceInfo,
+	PinStatus,
 	PowerInput,
-	SettingsState
+	SettingsState,
+	UnlockResult
 } from '#lib/types.js';
 import { bridgeClient } from '#lib/ws.js';
 
@@ -119,6 +121,20 @@ class BridgeStore {
 	espnowLr = $state(false);
 	version = $state('0.0.0');
 
+	/** True while the device demands the passcode before serving any data. */
+	locked = $state(false);
+	/** Whether a UI passcode is configured on the device. */
+	pinEnabled = $state(false);
+	/** Remaining seconds of the wrong-passcode lockout, 0 when not locked out. */
+	pinLockoutSeconds = $state(0);
+	/** Error text shown on the lock screen. */
+	unlockError = $state<string | null>(null);
+	/** True while an unlock request is in flight. */
+	unlocking = $state(false);
+	/** Passcode kept in memory only, to re-unlock silently after a reconnect. */
+	private rememberedPin: string | null = null;
+	private lockoutTimer: ReturnType<typeof setInterval> | null = null;
+
 	name = $state('OpenP1Bridge');
 	hostname = $state('openp1bridge');
 	p1Source = $state<P1Source>('local');
@@ -198,6 +214,15 @@ class BridgeStore {
 	restart(): void {
 		if (this.restarting) return;
 
+		this.beginRestart();
+
+		// The device commits settings to NVS, replies, then reboots. The reply
+		// may be lost when it drops the socket, so failures are expected here.
+		void bridgeClient.call('restart').catch(() => {});
+	}
+
+	/** Show the restart overlay and arm the safety timer. */
+	private beginRestart(): void {
 		this.restarting = true;
 		if (this.restartTimer) clearTimeout(this.restartTimer);
 		// Safety net: never leave the overlay up forever.
@@ -205,10 +230,103 @@ class BridgeStore {
 			this.restarting = false;
 			this.restartTimer = null;
 		}, 90_000);
+	}
 
-		// The device commits settings to NVS, replies, then reboots. The reply
-		// may be lost when it drops the socket, so failures are expected here.
-		void bridgeClient.call('restart').catch(() => {});
+	/**
+	 * Unlock the UI with a passcode. On success the session is remembered so a
+	 * later reconnect (device reboot, Wi-Fi blip) re-unlocks without prompting.
+	 */
+	async unlock(pin: string): Promise<boolean> {
+		if (this.unlocking) return false;
+		this.unlocking = true;
+		this.unlockError = null;
+		try {
+			const result = await bridgeClient.call<UnlockResult>('unlock', { pin });
+			if (result?.unlocked) {
+				this.locked = false;
+				this.rememberedPin = pin;
+				this.setLockout(0);
+				await this.hydrate();
+				return true;
+			}
+			this.rememberedPin = null;
+			if (result?.reason === 'locked_out') {
+				this.setLockout(result.retry_after_s ?? 60);
+			} else {
+				this.unlockError =
+					result?.attempts_left != null
+						? `Onjuiste code. Nog ${result.attempts_left} pogingen.`
+						: 'Onjuiste code.';
+			}
+			return false;
+		} catch {
+			this.unlockError = 'Geen verbinding met de bridge.';
+			return false;
+		} finally {
+			this.unlocking = false;
+		}
+	}
+
+	/** Try the remembered passcode after a reconnect, without prompting. */
+	private autoUnlock(): void {
+		const pin = this.rememberedPin;
+		if (!pin || this.unlocking || this.pinLockoutSeconds > 0) return;
+		void this.unlock(pin);
+	}
+
+	/** "Forgot passcode": wipe all user data and reboot. */
+	factoryReset(): void {
+		this.rememberedPin = null;
+		this.beginRestart();
+		void bridgeClient.call('reset_pin').catch(() => {});
+	}
+
+	/** Refresh whether a UI passcode is configured on the device. */
+	async refreshPinStatus(): Promise<void> {
+		try {
+			const pin = await bridgeClient.call<PinStatus>('get_pin_status');
+			this.pinEnabled = pin?.enabled ?? false;
+		} catch {
+			// Keep the current value on a transient failure.
+		}
+	}
+
+	/** Enable or change the passcode. */
+	async setPin(pin: string): Promise<boolean> {
+		try {
+			const result = await bridgeClient.call<PinStatus>('set_pin', { pin });
+			this.pinEnabled = result?.enabled ?? true;
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	/** Disable the passcode. */
+	async disablePin(): Promise<boolean> {
+		try {
+			const result = await bridgeClient.call<PinStatus>('set_pin', { enabled: false });
+			this.pinEnabled = result?.enabled ?? false;
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	private setLockout(seconds: number): void {
+		this.pinLockoutSeconds = Math.max(0, Math.ceil(seconds));
+		if (this.lockoutTimer) {
+			clearInterval(this.lockoutTimer);
+			this.lockoutTimer = null;
+		}
+		if (this.pinLockoutSeconds <= 0) return;
+		this.lockoutTimer = setInterval(() => {
+			this.pinLockoutSeconds = Math.max(0, this.pinLockoutSeconds - 1);
+			if (this.pinLockoutSeconds <= 0 && this.lockoutTimer) {
+				clearInterval(this.lockoutTimer);
+				this.lockoutTimer = null;
+			}
+		}, 1000);
 	}
 
 	/** Fetch the recent firmware log lines (oldest first). */
@@ -297,6 +415,15 @@ class BridgeStore {
 		bridgeClient.on('status', (params) => {
 			this.applyStatus(params as BridgeStatus);
 		});
+		// The firmware tells a fresh socket that a passcode is required; it then
+		// refuses all other traffic until `unlock` succeeds.
+		bridgeClient.on('lock', (params) => {
+			const locked = (params as { locked?: boolean } | undefined)?.locked === true;
+			this.locked = locked;
+			if (locked) {
+				this.autoUnlock();
+			}
+		});
 		// Live P1 readings are pushed about once a second.
 		bridgeClient.on('p1', (params) => {
 			this.applyP1(params as P1Data);
@@ -332,6 +459,9 @@ class BridgeStore {
 			// Older firmware does not implement `get_hardware`; leave the
 			// technical block empty rather than showing guessed values.
 			this.hardware = await bridgeClient.call<HardwareInfo>('get_hardware');
+			// Passcode state is served separately (it never rides along in the
+			// settings blob).
+			await this.refreshPinStatus();
 		} catch {
 			// Device not reachable yet; keep the current state.
 		}
