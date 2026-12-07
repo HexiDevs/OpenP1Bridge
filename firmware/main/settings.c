@@ -53,6 +53,7 @@ static cJSON *build_defaults(void) {
   // Detached ESP-NOW link. The role is auto-detected and the channel is an
   // internal default; the peer/key are filled in by the pairing handshake.
   cJSON_AddNumberToObject(o, "espnowChannel", 1);
+  cJSON_AddBoolToObject(o, "espnowLr", false);
   cJSON_AddStringToObject(o, "espnowPeer", "");
   cJSON_AddStringToObject(o, "espnowKey", "");
   cJSON_AddStringToObject(o, "p1Source", "local");

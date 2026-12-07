@@ -32,6 +32,10 @@ typedef struct {
   double voltage_l3_v;      // phase L3
   double current_l2_a;      // phase L2
   double current_l3_a;      // phase L3
+  // Actual origin of this reading (e.g. "local", "homewizard", "espnow").
+  // Filled in by composite sources such as the dynamic ESP-NOW source; the
+  // manager falls back to the active plugin id when it is empty.
+  char source[16];
   int64_t last_update_ms;   // filled in by the manager
 } p1_reading_t;
 

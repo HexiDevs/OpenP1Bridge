@@ -7,17 +7,22 @@
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
 
+	const p1ActualSource = $derived(
+		bridge.p1Valid && bridge.p1.source ? bridge.p1.source : bridge.p1Source
+	);
 	const p1SourceLabel = $derived(
-		bridge.p1Sources.find((s) => s.id === bridge.p1Source)?.label ?? bridge.p1Source
+		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? p1ActualSource
 	);
 	const p1Protocol = $derived(
-		bridge.p1Source === 'local'
+		p1ActualSource === 'local'
 			? 'DSMR (UART)'
-			: bridge.p1Source === 'esphome'
+			: p1ActualSource === 'esphome'
 				? 'ESPHome (MQTT)'
-				: bridge.p1Source === 'homewizard'
+				: p1ActualSource === 'homewizard'
 					? 'HomeWizard (HTTP)'
-					: 'Home Assistant (REST)'
+					: p1ActualSource === 'espnow'
+						? 'ESP-NOW (2.4 GHz)'
+						: 'Home Assistant (REST)'
 	);
 	const powerInputLabel = $derived(
 		bridge.powerInput.source === 'usb_c'
@@ -26,9 +31,7 @@
 				? 'Extern / P1'
 				: 'Onbekend'
 	);
-	const powerInputHealth = $derived(
-		bridge.powerInput.source === 'unknown' ? 'warn' : 'ok'
-	);
+	const powerInputHealth = $derived(bridge.powerInput.source === 'unknown' ? 'warn' : 'ok');
 </script>
 
 <svelte:head>
@@ -55,7 +58,7 @@
 		<Card.Content class="space-y-2 pt-3">
 			<InfoRow label="Bron" value={p1SourceLabel} />
 			<InfoRow label="Protocol" value={p1Protocol} />
-			{#if bridge.p1Source === 'local'}
+			{#if p1ActualSource === 'local'}
 				<InfoRow label="Baudrate" value={`${bridge.baudRate} baud`} />
 			{/if}
 			<InfoRow
@@ -63,14 +66,8 @@
 				value={formatWatts(bridge.latestPower)}
 				health={bridge.p1Valid ? 'ok' : 'warn'}
 			/>
-			<InfoRow
-				label="Energie import"
-				value={`${bridge.p1.energy_import_kwh.toFixed(3)} kWh`}
-			/>
-			<InfoRow
-				label="Energie export"
-				value={`${bridge.p1.energy_export_kwh.toFixed(3)} kWh`}
-			/>
+			<InfoRow label="Energie import" value={`${bridge.p1.energy_import_kwh.toFixed(3)} kWh`} />
+			<InfoRow label="Energie export" value={`${bridge.p1.energy_export_kwh.toFixed(3)} kWh`} />
 			<InfoRow label="Gasstand" value={`${bridge.p1.gas_m3.toFixed(3)} m³`} />
 			<InfoRow label="Watchdog" value={`< ${bridge.watchdogSec}s`} health="ok" />
 		</Card.Content>

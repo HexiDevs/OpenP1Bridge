@@ -1,20 +1,31 @@
 <script lang="ts">
+	import LockLinearIcon from '@solar-icons/svelte/linear/lock';
 	import PowerLinearIcon from '@solar-icons/svelte/linear/power';
 	import RestartLinearIcon from '@solar-icons/svelte/linear/restart';
 	import UploadLinearIcon from '@solar-icons/svelte/linear/upload';
 	import { onMount } from 'svelte';
+	import {
+		Dialog,
+		DialogContent,
+		DialogDescription,
+		DialogHeader,
+		DialogTitle
+	} from '#lib/components/ui/dialog/index.js';
 	import SettingsLink from '#lib/components/SettingsLink.svelte';
 	import SettingsRow from '#lib/components/SettingsRow.svelte';
 	import SettingsToggle from '#lib/components/SettingsToggle.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
-	import { p1SourceFields, settingValue, settings } from '#lib/settings.js';
+	import { isAdvancedP1Source, p1SourceFields, settingValue, settings } from '#lib/settings.js';
 
 	let otaFileInput: HTMLInputElement | undefined = $state();
+	let advancedDialogOpen = $state(false);
+	let clearDialogOpen = $state(false);
 
 	// Remember the scroll position so returning from a setting detail page lands
 	// on the section you were editing.
 	const SCROLL_KEY = 'settings-scroll';
 	onMount(() => {
+		bridge.restoreAdvanced();
 		const saved = Number(sessionStorage.getItem(SCROLL_KEY) ?? '0');
 		if (saved > 0) {
 			requestAnimationFrame(() => window.scrollTo(0, saved));
@@ -27,6 +38,9 @@
 	const p1Source = $derived(bridge.pending.p1Source ?? bridge.p1Source);
 	const ipMode = $derived(bridge.pending.ipMode ?? bridge.ipMode);
 	const apMode = $derived(bridge.pending.apMode ?? bridge.apMode);
+	const espnowLr = $derived(bridge.pending.espnowLr ?? bridge.espnowLr);
+	const advanced = $derived(bridge.advancedUnlocked);
+	const p1SourceIsAdvanced = $derived(isAdvancedP1Source(p1Source));
 
 	const otaPercent = $derived(Math.round(bridge.otaProgress * 100));
 
@@ -59,6 +73,11 @@
 		description:
 			'Laat de bridge een eigen Wi-Fi-netwerk uitzenden om in te stellen, in plaats van te verbinden met een bestaand netwerk.'
 	};
+	const espnowLrToggle = {
+		label: 'ESP-NOW long range',
+		description:
+			'Gebruik 802.11 long-range rates voor ESP-NOW. Schakel dit op beide ESP-NOW-nodes in: de link werkt alleen als beide nodes dezelfde modus gebruiken.'
+	};
 
 	function displayValue(id: string): string {
 		if (id === 'wifi-password') {
@@ -72,6 +91,25 @@
 
 	function restart() {
 		bridge.restart();
+	}
+
+	function confirmAdvanced() {
+		bridge.unlockAdvanced();
+		advancedDialogOpen = false;
+	}
+
+	function lockAdvanced() {
+		bridge.lockAdvanced();
+	}
+
+	async function startPairing() {
+		await bridge.startEspnowPairing();
+	}
+
+	async function clearPairing() {
+		if (await bridge.clearEspnowPairing()) {
+			clearDialogOpen = false;
+		}
 	}
 
 	function pickOtaFile() {
@@ -216,19 +254,23 @@
 		<h2 class="pb-1 text-sm font-semibold text-foreground">Apparaat</h2>
 		<SettingsLink label="Naam" value={settingValue('name')} href="/instellingen/name" />
 		<SettingsLink label="Hostnaam" value={settingValue('hostname')} href="/instellingen/hostname" />
-		<SettingsLink
-			label="IP-configuratie"
-			value={settingValue('ip-mode')}
-			href="/instellingen/ip-mode"
-		/>
-		{#if ipMode === 'static'}
+		{#if advanced}
 			<SettingsLink
-				label="IP-adres"
-				value={settingValue('ip-address')}
-				href="/instellingen/ip-address"
+				label="IP-configuratie"
+				value={settingValue('ip-mode')}
+				href="/instellingen/ip-mode"
 			/>
+			{#if ipMode === 'static'}
+				<SettingsLink
+					label="IP-adres"
+					value={settingValue('ip-address')}
+					href="/instellingen/ip-address"
+				/>
+			{:else}
+				<SettingsRow label="IP-adres" value={`${bridge.wifiIp || '—'} · automatisch`} />
+			{/if}
 		{:else}
-			<SettingsRow label="IP-adres" value={`${bridge.wifiIp || '—'} · automatisch`} />
+			<SettingsRow label="IP-adres" value={bridge.wifiIp || '—'} />
 		{/if}
 	</div>
 
@@ -255,23 +297,79 @@
 			value={displayValue('wifi-password')}
 			href="/instellingen/wifi-password"
 		/>
-		<SettingsToggle
-			label={apToggle.label}
-			description={apToggle.description}
-			checked={apMode}
-			onchange={(value) => bridge.update({ apMode: value })}
-		/>
-		<SettingsLink
-			label="Access point-naam"
-			value={settingValue('ap-ssid')}
-			href="/instellingen/ap-ssid"
-		/>
-		<SettingsLink
-			label="Access point-wachtwoord"
-			value={displayValue('ap-password')}
-			href="/instellingen/ap-password"
-		/>
+		{#if advanced}
+			<SettingsToggle
+				label={apToggle.label}
+				description={apToggle.description}
+				checked={apMode}
+				onchange={(value) => bridge.update({ apMode: value })}
+			/>
+			<SettingsLink
+				label="Access point-naam"
+				value={settingValue('ap-ssid')}
+				href="/instellingen/ap-ssid"
+			/>
+			<SettingsLink
+				label="Access point-wachtwoord"
+				value={displayValue('ap-password')}
+				href="/instellingen/ap-password"
+			/>
+		{/if}
 	</div>
+
+	{#if advanced}
+		<hr class="border-border" />
+
+		<!-- ESP-NOW -->
+		<div class="pt-2">
+			<h2 class="pb-1 text-sm font-semibold text-foreground">ESP-NOW</h2>
+			<SettingsRow
+				label="Status"
+				value={bridge.espnow?.pairing
+					? 'Koppelen...'
+					: bridge.espnow?.paired
+						? `${bridge.espnow.role} · kanaal ${bridge.espnow.channel}`
+						: bridge.espnow?.active
+							? 'Actief, niet gepaard'
+							: 'Niet actief'}
+			/>
+			{#if bridge.espnow?.paired}
+				<SettingsRow label="Gekoppeld" value={bridge.espnow.peer} />
+				<div class="flex flex-wrap gap-2 pt-1">
+					<button
+						type="button"
+						onclick={startPairing}
+						class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+					>
+						Opnieuw koppelen
+					</button>
+					<button
+						type="button"
+						onclick={() => (clearDialogOpen = true)}
+						class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+					>
+						Koppeling wissen
+					</button>
+				</div>
+			{:else}
+				<div class="pt-1">
+					<button
+						type="button"
+						onclick={startPairing}
+						class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+					>
+						Koppelen
+					</button>
+				</div>
+			{/if}
+			<SettingsToggle
+				label={espnowLrToggle.label}
+				description={espnowLrToggle.description}
+				checked={espnowLr}
+				onchange={(value) => bridge.update({ espnowLr: value })}
+			/>
+		</div>
+	{/if}
 
 	<hr class="border-border" />
 
@@ -279,13 +377,20 @@
 	<div class="pt-2">
 		<h2 class="pb-1 text-sm font-semibold text-foreground">P1-bron</h2>
 		<SettingsLink label="Bron" value={settingValue('p1-source')} href="/instellingen/p1-source" />
-		{#each p1SourceFields[p1Source] ?? [] as fieldId (fieldId)}
-			<SettingsLink
-				label={settings[fieldId]?.label ?? fieldId}
-				value={settingValue(fieldId)}
-				href={`/instellingen/${fieldId}`}
+		{#if advanced || !p1SourceIsAdvanced}
+			{#each (p1SourceFields[p1Source] ?? []).filter((fieldId) => advanced || !settings[fieldId]?.advanced) as fieldId (fieldId)}
+				<SettingsLink
+					label={settings[fieldId]?.label ?? fieldId}
+					value={settingValue(fieldId)}
+					href={`/instellingen/${fieldId}`}
+				/>
+			{/each}
+		{:else}
+			<SettingsRow
+				label="Geavanceerde bron"
+				value="Ontgrendel de geavanceerde instellingen om dit te wijzigen"
 			/>
-		{/each}
+		{/if}
 	</div>
 
 	<hr class="border-border" />
@@ -300,31 +405,35 @@
 			bind:checked={bridge.enabled}
 		/>
 
-		<SettingsToggle
-			label={watchdogToggle.label}
-			description={watchdogToggle.description}
-			bind:checked={bridge.failSafeEnabled}
-		/>
+		{#if advanced}
+			<SettingsToggle
+				label={watchdogToggle.label}
+				description={watchdogToggle.description}
+				bind:checked={bridge.failSafeEnabled}
+			/>
 
-		<SettingsLink
-			label="Watchdog-tijd"
-			value={settingValue('watchdog')}
-			href="/instellingen/watchdog"
-		/>
+			<SettingsLink
+				label="Watchdog-tijd"
+				value={settingValue('watchdog')}
+				href="/instellingen/watchdog"
+			/>
+		{/if}
 	</div>
 
-	<hr class="border-border" />
+	{#if advanced}
+		<hr class="border-border" />
 
-	<!-- MQTT -->
-	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">MQTT-koppeling</h2>
-		<SettingsLink
-			label="Broker"
-			value={settingValue('mqtt-broker')}
-			href="/instellingen/mqtt-broker"
-		/>
-		<SettingsRow label="Topics" value="p1bridge/activated · status · power" />
-	</div>
+		<!-- MQTT -->
+		<div class="pt-2">
+			<h2 class="pb-1 text-sm font-semibold text-foreground">MQTT-koppeling</h2>
+			<SettingsLink
+				label="Broker"
+				value={settingValue('mqtt-broker')}
+				href="/instellingen/mqtt-broker"
+			/>
+			<SettingsRow label="Topics" value="p1bridge/activated · status · power" />
+		</div>
+	{/if}
 
 	<hr class="border-border" />
 
@@ -336,30 +445,108 @@
 			value={settingValue('led-brightness')}
 			href="/instellingen/led-brightness"
 		/>
-		<SettingsLink
-			label="SunSpec ID"
-			value={settingValue('sunspec-id')}
-			href="/instellingen/sunspec-id"
-		/>
 		<div class="space-y-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
 			<p>Versie: v{bridge.version}</p>
 			<p>Uptime: {uptimeLabel}</p>
-			<p>Chip: ESP32-S3 (4 MB Flash)</p>
-			<p>Framework: ESP-IDF 6.3</p>
-			<p>Partities: ota_0 / ota_1 (2× 1,5 MB)</p>
-			<p>Bestandssysteem: LittleFS (960 KB)</p>
-			<p>P1 UART: DSMR 5.0 · {bridge.baudRate} baud</p>
-			<p>Omvormer: SolarEdge · SunSpec ID {bridge.sunspecId}</p>
-			<p>Status-LED: GPIO 48 · Helderheid {bridge.ledBrightness}/255</p>
 		</div>
 
-		<div class="pt-2">
-			<a
-				href="/instellingen/logs"
-				class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-			>
-				Logs bekijken
-			</a>
+		{#if advanced}
+			<SettingsLink
+				label="SunSpec ID"
+				value={settingValue('sunspec-id')}
+				href="/instellingen/sunspec-id"
+			/>
+			<div class="space-y-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
+				<p>Chip: ESP32-S3 (4 MB Flash)</p>
+				<p>Framework: ESP-IDF 6.3</p>
+				<p>Partities: ota_0 / ota_1 (2× 1,5 MB)</p>
+				<p>Bestandssysteem: LittleFS (960 KB)</p>
+				<p>P1 UART: DSMR 5.0 · {bridge.baudRate} baud</p>
+				<p>Omvormer: SolarEdge · SunSpec ID {bridge.sunspecId}</p>
+				<p>Status-LED: GPIO 48 · Helderheid {bridge.ledBrightness}/255</p>
+			</div>
+
+			<div class="pt-2">
+				<a
+					href="/instellingen/logs"
+					class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+				>
+					Logs bekijken
+				</a>
+			</div>
+		{/if}
+
+		<div class="pt-1">
+			{#if advanced}
+				<button
+					type="button"
+					onclick={lockAdvanced}
+					class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+				>
+					Vergrendelen
+				</button>
+			{:else}
+				<button
+					type="button"
+					onclick={() => (advancedDialogOpen = true)}
+					class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+				>
+					<LockLinearIcon size={12} />
+					Geavanceerde instellingen
+				</button>
+			{/if}
 		</div>
 	</div>
 </div>
+
+<Dialog open={advancedDialogOpen} onOpenChange={(open) => (advancedDialogOpen = open)}>
+	<DialogContent>
+		<DialogHeader>
+			<DialogTitle>Geavanceerde instellingen</DialogTitle>
+			<DialogDescription>Alleen wijzigen als je weet wat je doet.</DialogDescription>
+		</DialogHeader>
+		<div class="grid grid-cols-2 gap-2">
+			<button
+				type="button"
+				onclick={() => (advancedDialogOpen = false)}
+				class="h-10 rounded-xl border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+			>
+				Annuleren
+			</button>
+			<button
+				type="button"
+				onclick={confirmAdvanced}
+				class="h-10 rounded-xl bg-[#00bc7d] text-xs font-semibold text-white transition-colors hover:bg-[#00a86f]"
+			>
+				Doorgaan
+			</button>
+		</div>
+	</DialogContent>
+</Dialog>
+
+<Dialog open={clearDialogOpen} onOpenChange={(open) => (clearDialogOpen = open)}>
+	<DialogContent>
+		<DialogHeader>
+			<DialogTitle>Koppeling wissen</DialogTitle>
+			<DialogDescription>
+				Weet je zeker dat je de ESP-NOW-koppeling wilt verwijderen?
+			</DialogDescription>
+		</DialogHeader>
+		<div class="grid grid-cols-2 gap-2">
+			<button
+				type="button"
+				onclick={() => (clearDialogOpen = false)}
+				class="h-10 rounded-xl border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+			>
+				Annuleren
+			</button>
+			<button
+				type="button"
+				onclick={clearPairing}
+				class="h-10 rounded-xl bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
+			>
+				Verwijderen
+			</button>
+		</div>
+	</DialogContent>
+</Dialog>

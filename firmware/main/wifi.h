@@ -24,7 +24,24 @@ typedef struct {
 //   - ipMode=static     -> apply `ipAddress` (otherwise DHCP)
 //   - wifiSsid/Password -> station credentials (or the AP name/password)
 // Also sets the netif hostname. Requires NVS + settings to be initialised.
+//
+// The station interface is always created so ESP-NOW can use it, also when the
+// device runs as an access point. The AP runs in APSTA mode, which keeps the
+// dashboard reachable while ESP-NOW is active.
 void wifi_init(void);
+
+// True when Wi-Fi credentials (or apMode) are configured.
+bool wifi_is_configured(void);
+
+// True after the station netif has been created (also true for AP+STA mode).
+bool wifi_has_sta_interface(void);
+
+// Wait until the station is connected (or the soft AP is active). Returns false
+// on timeout.
+bool wifi_wait_for_connected(uint32_t timeout_ms);
+
+// Current primary Wi-Fi channel, or 0 when unavailable.
+uint8_t wifi_get_channel(void);
 
 // Snapshot of the current connection state.
 wifi_status_t wifi_get_status(void);

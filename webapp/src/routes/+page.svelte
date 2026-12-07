@@ -1,6 +1,5 @@
 <script lang="ts">
 	import EnergyFlow from '#lib/components/EnergyFlow.svelte';
-	import InfoRow from '#lib/components/InfoRow.svelte';
 	import UsageChart from '#lib/components/UsageChart.svelte';
 	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
 
@@ -20,18 +19,15 @@
 	);
 
 	const powerDirection = $derived(bridge.latestPower < 0 ? 'teruglevering' : 'verbruik');
+	// Show where the current reading actually came from. In ESP-NOW mode the
+	// configured source is the local input, but the reading may have arrived
+	// from the peer instead (dynamic meter/inverter role).
+	const p1ActualSource = $derived(
+		bridge.p1Valid && bridge.p1.source ? bridge.p1.source : bridge.p1Source
+	);
+	const p1ViaEspnow = $derived(p1ActualSource === 'espnow');
 	const p1SourceLabel = $derived(
-		bridge.p1Sources.find((s) => s.id === bridge.p1Source)?.label ?? bridge.p1Source
-	);
-	const powerInputLabel = $derived(
-		bridge.powerInput.source === 'usb_c'
-			? 'USB-C'
-			: bridge.powerInput.source === 'p1'
-				? 'Extern / P1'
-				: 'Onbekend'
-	);
-	const powerInputHealth = $derived(
-		bridge.powerInput.source === 'unknown' ? 'warn' : 'ok'
+		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? p1ActualSource
 	);
 </script>
 
@@ -42,16 +38,12 @@
 <EnergyFlow
 	title={bridge.enabled ? 'Bridge actief' : 'Bridge gepauzeerd'}
 	p1={{
-		status: bridge.p1Valid ? p1SourceLabel : 'Geen P1-data',
+		status: bridge.p1Valid ? (p1ViaEspnow ? 'ESP-NOW' : p1SourceLabel) : 'Geen P1-data',
 		health: bridge.p1Valid ? 'ok' : 'warn'
 	}}
 	device={{ status: bridge.enabled ? 'Actief' : 'Gepauzeerd', health: bridge.health }}
 	inverter={{ status: bridge.enabled ? 'Verbonden' : 'Inactief', health: bridge.health }}
 />
-
-<div class="pt-1">
-	<InfoRow label="Voeding" value={powerInputLabel} health={powerInputHealth} />
-</div>
 
 <div class="space-y-3">
 	<UsageChart

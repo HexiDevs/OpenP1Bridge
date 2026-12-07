@@ -1,6 +1,7 @@
 #include "boot_button.h"
 
 #include "app_config.h"
+#include "espnow_link.h"
 #include "led.h"
 
 #include "driver/gpio.h"
@@ -17,12 +18,10 @@
 #define POLL_MS 20
 
 #define UI_NAMESPACE "ui"
-#define KEY_CONFIG "config"
 #define KEY_PAIR "pair"
 
 static const char *TAG = APP_LOG_TAG;
 
-static bool s_config_mode = false;
 static bool s_pair_request = false;
 
 static uint8_t ui_nvs_get_u8(const char *key, uint8_t fallback) {
@@ -69,20 +68,21 @@ static void button_task(void *arg) {
     }
 
     if (!pressed && pressed_prev) {
-      // Only reboot after release: holding GPIO0 through a reset would put the
-      // chip into serial-download mode.
+      // Only perform the action after release: holding GPIO0 through a reset
+      // would put the chip into serial-download mode.
       if (long_fired) {
-        ui_nvs_set_u8(KEY_PAIR, 1);
-        ui_nvs_set_u8(KEY_CONFIG, 0);
-        ESP_LOGI(TAG, "Rebooting into ESP-NOW pairing mode");
-      } else {
-        uint8_t next = s_config_mode ? 0 : 1;
-        ui_nvs_set_u8(KEY_CONFIG, next);
-        ESP_LOGI(TAG, "Rebooting into %s mode",
-                 next ? "Wi-Fi" : "ESP-NOW link");
+        if (espnow_link_is_active()) {
+          ESP_LOGI(TAG, "Long press: starting ESP-NOW pairing");
+          espnow_link_start_pairing();
+        } else {
+          // The link has not finished starting yet. Reboot once and let
+          // app_main start pairing after ESP-NOW is ready.
+          ui_nvs_set_u8(KEY_PAIR, 1);
+          ESP_LOGI(TAG, "Rebooting to start ESP-NOW pairing");
+          vTaskDelay(pdMS_TO_TICKS(100));
+          esp_restart();
+        }
       }
-      vTaskDelay(pdMS_TO_TICKS(100));
-      esp_restart();
     }
 
     pressed_prev = pressed;
@@ -91,7 +91,6 @@ static void button_task(void *arg) {
 }
 
 void boot_button_init(void) {
-  s_config_mode = ui_nvs_get_u8(KEY_CONFIG, 0) != 0;
   s_pair_request = ui_nvs_get_u8(KEY_PAIR, 0) != 0;
   if (s_pair_request) {
     // One-shot request.
@@ -116,8 +115,6 @@ void boot_button_init(void) {
     ESP_LOGE(TAG, "Failed to start button task");
   }
 }
-
-bool boot_button_config_mode(void) { return s_config_mode; }
 
 bool boot_button_take_pair_request(void) {
   bool requested = s_pair_request;

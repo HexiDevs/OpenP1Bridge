@@ -26,6 +26,7 @@ export interface EditableSettings {
 	ledBrightness: number;
 	sunspecId: number;
 	baudRate: number;
+	espnowLr: boolean;
 	p1Source: P1Source;
 	p1Host: string;
 	p1Token: string;
@@ -97,8 +98,11 @@ class BridgeStore {
 	mqttBroker = $state('192.168.1.10:1883');
 	watchdogSec = $state(5);
 	ledBrightness = $state(30);
+	/** UI-only gate for the low-level settings. Persisted in localStorage. */
+	advancedUnlocked = $state(false);
 	sunspecId = $state(2);
 	baudRate = $state(115200);
+	espnowLr = $state(false);
 	version = $state('0.0.0');
 
 	name = $state('OpenP1Bridge');
@@ -163,6 +167,7 @@ class BridgeStore {
 		// WebSocket connections.
 		if (this.initialized) return;
 		this.initialized = true;
+		this.restoreAdvanced();
 		this.connectToBridge();
 	}
 
@@ -379,6 +384,7 @@ class BridgeStore {
 		if (typeof patch.ledBrightness === 'number') this.ledBrightness = patch.ledBrightness;
 		if (typeof patch.sunspecId === 'number') this.sunspecId = patch.sunspecId;
 		if (typeof patch.baudRate === 'number') this.baudRate = patch.baudRate;
+		if (typeof patch.espnowLr === 'boolean') this.espnowLr = patch.espnowLr;
 		if (
 			patch.p1Source === 'local' ||
 			patch.p1Source === 'esphome' ||
@@ -405,6 +411,45 @@ class BridgeStore {
 		}
 		if (typeof patch.p1EnergyExportTopic === 'string') {
 			this.p1EnergyExportTopic = patch.p1EnergyExportTopic;
+		}
+	}
+
+	/** Restore the advanced-settings state from localStorage. */
+	restoreAdvanced(): void {
+		if (typeof localStorage === 'undefined') return;
+		this.advancedUnlocked = localStorage.getItem('openp1bridge.advanced') === '1';
+	}
+
+	/** Webapp-only gate: showing the advanced sections is enough. */
+	unlockAdvanced(): void {
+		this.advancedUnlocked = true;
+		if (typeof localStorage !== 'undefined') {
+			localStorage.setItem('openp1bridge.advanced', '1');
+		}
+	}
+
+	lockAdvanced(): void {
+		this.advancedUnlocked = false;
+		if (typeof localStorage !== 'undefined') {
+			localStorage.removeItem('openp1bridge.advanced');
+		}
+	}
+
+	async startEspnowPairing(): Promise<boolean> {
+		try {
+			await bridgeClient.call('espnow_start_pairing');
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	async clearEspnowPairing(): Promise<boolean> {
+		try {
+			await bridgeClient.call('espnow_clear_pairing');
+			return true;
+		} catch {
+			return false;
 		}
 	}
 

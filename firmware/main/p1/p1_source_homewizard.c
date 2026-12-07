@@ -68,16 +68,17 @@ static void build_url(char *out, size_t len, const char *host,
   }
 }
 
-// Probe GET /api and decide which API version the meter speaks. Defaults to v1
-// when the probe fails, since v1 is the older, more widely deployed API.
+// Probe GET /api and decide which API version the meter speaks. Returns
+// HW_API_UNKNOWN when the meter is not reachable yet (for example before Wi-Fi
+// has connected); the caller retries instead of guessing an API version.
 static hw_api_t detect_api(const char *host) {
   char url[256];
   build_url(url, sizeof(url), host, "/api");
 
   cJSON *json = p1_http_get_json(url, NULL);
   if (!json) {
-    ESP_LOGW(TAG, "HomeWizard /api probe failed (%s), assuming v1", url);
-    return HW_API_V1;
+    ESP_LOGW(TAG, "HomeWizard /api probe failed (%s), will retry", url);
+    return HW_API_UNKNOWN;
   }
 
   hw_api_t api = HW_API_V1;
@@ -172,15 +173,21 @@ static void homewizard_task(void *arg) {
   (void)arg;
   const char *host = settings_get_string("p1Host", "");
 
-  hw_api_t api = detect_api(host);
-
-  char url[256];
-  build_url(url, sizeof(url), host,
-            api == HW_API_V2 ? "/api/measurement" : "/api/v1/data");
-
+  hw_api_t api = HW_API_UNKNOWN;
+  char url[256] = {0};
   char token[HW_TOKEN_MAX] = {0};
 
   while (1) {
+    if (api == HW_API_UNKNOWN) {
+      api = detect_api(host);
+      if (api == HW_API_UNKNOWN) {
+        vTaskDelay(pdMS_TO_TICKS(P1_RETRY_INTERVAL_MS));
+        continue;
+      }
+      build_url(url, sizeof(url), host,
+                api == HW_API_V2 ? "/api/measurement" : "/api/v1/data");
+    }
+
     if (api == HW_API_V2 && !token[0] &&
         !fetch_token(host, token, sizeof(token))) {
       vTaskDelay(pdMS_TO_TICKS(P1_POLL_INTERVAL_MS));
