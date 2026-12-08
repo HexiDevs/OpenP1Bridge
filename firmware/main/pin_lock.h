@@ -41,6 +41,10 @@ bool pin_lock_valid_pin(const char *pin);
 pin_lock_result_t pin_lock_verify(const char *pin, int *attempts_left,
                                   int *retry_after_s);
 
+// Seconds remaining of the current lockout, or -1 when a passcode may be tried
+// right now. Used to report the rate-limit state without attempting a verify.
+int pin_lock_retry_after_s(void);
+
 // --- Per-socket authentication ---------------------------------------------
 // Sockets are tracked by descriptor. A descriptor that has never been seen is
 // treated as locked while the passcode is enabled.

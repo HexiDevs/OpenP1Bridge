@@ -280,7 +280,7 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | `espnow_clear_pairing` | –        | `{paired:false}`                               |
 | `restart`        | –              | `{restarting:true}`                           |
 | `unlock`         | `{pin}`        | `{unlocked:true}` or `{unlocked:false, reason, …}` |
-| `locked`         | –              | `{locked}` (whether this socket needs the passcode) |
+| `locked`         | –              | `{locked, retry_s}` (`retry_s` -1 when a code may be tried, else seconds to wait) |
 | `ping`           | –              | `{pong:true}` (liveness probe)                |
 | `factory_reset`  | –              | `{reset:true}` (wipes all user data, reboots) |
 
