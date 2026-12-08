@@ -1,3 +1,19 @@
+<!--
+            ########
+           ########
+          ########
+         ########
+        ###########
+       ###########        OpenP1Bridge
+            ######
+           #####
+          ####
+         ###
+        ##
+       #
+
+  https://hexidev.nl
+-->
 <!doctype html>
 <html lang="nl">
 	<head>
@@ -12,7 +28,6 @@
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="apple-touch-icon" href="/icon-192.png" />
 		<script>
-			// Pas het kleurthema toe vóór de eerste render om een flits te voorkomen.
 			try {
 				const stored = localStorage.getItem('openp1bridge-theme');
 				const dark =
@@ -20,16 +35,11 @@
 					(stored === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
 				document.documentElement.classList.toggle('dark', dark);
 			} catch {
-				// Negeer opslagfouten.
+				// just use light
 			}
 		</script>
 		%sveltekit.head%
 		<style>
-			/*
-			 * Statische laadscherm vóór de JS-bundel is geladen. Bewust inline en
-			 * zonder externe assets, want de app draait op een trage ESP32 en de
-			 * Tailwind-CSS/fonts zijn op dit punt nog niet beschikbaar.
-			 */
 			#boot-splash {
 				position: fixed;
 				inset: 0;
@@ -192,9 +202,6 @@
 					splash.removeAttribute('aria-busy');
 				};
 
-				// Als zelfs de JS-bundel niet laadt, blijft het scherm anders
-				// eindeloos spinnen. De layout zet deze fout eerder (na het
-				// mounten), zodra alleen de WebSocket nog niet verbonden is.
 				window.setTimeout(window.__showBootSplashError, 25_000);
 			})();
 		</script>
