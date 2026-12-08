@@ -1,7 +1,7 @@
 #include "commands.h"
 
 #include "jsonrpc.h"
-#include "pin_lock.h"
+#include "settings.h"
 
 #include "esp_log.h"
 #include "esp_system.h"
@@ -14,14 +14,14 @@ static void reset_timer_cb(void *arg) {
   esp_restart();
 }
 
-// `reset_pin` — the "forgot passcode" escape hatch. Erases all user data
-// (settings and passcode) and reboots, so the device comes back without a lock.
-// Reachable while locked by design; this is intentionally destructive.
+// `factory_reset` — wipe all user data (settings, credentials and passcode) and
+// reboot, so the device comes back on its built-in defaults. Reachable while
+// locked by design; this is intentionally destructive.
 
-void cmd_reset_pin(command_ctx_t *ctx) {
+void cmd_factory_reset(command_ctx_t *ctx) {
   (void)ctx->params;
 
-  pin_lock_factory_reset();
+  settings_erase_all();
 
   cJSON *result = cJSON_CreateObject();
   cJSON_AddBoolToObject(result, "reset", true);
@@ -30,7 +30,7 @@ void cmd_reset_pin(command_ctx_t *ctx) {
   // Delay briefly so the response can be flushed to the client first.
   const esp_timer_create_args_t args = {
       .callback = reset_timer_cb,
-      .name = "reset_pin",
+      .name = "factory_reset",
   };
   esp_timer_handle_t timer = NULL;
   if (esp_timer_create(&args, &timer) == ESP_OK) {

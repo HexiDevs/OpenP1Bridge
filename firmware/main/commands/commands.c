@@ -27,9 +27,9 @@ extern void cmd_espnow_clear_pairing(command_ctx_t *ctx);
 extern void cmd_set_activated(command_ctx_t *ctx);
 extern void cmd_restart(command_ctx_t *ctx);
 extern void cmd_unlock(command_ctx_t *ctx);
-extern void cmd_get_pin_status(command_ctx_t *ctx);
-extern void cmd_set_pin(command_ctx_t *ctx);
-extern void cmd_reset_pin(command_ctx_t *ctx);
+extern void cmd_locked(command_ctx_t *ctx);
+extern void cmd_ping(command_ctx_t *ctx);
+extern void cmd_factory_reset(command_ctx_t *ctx);
 
 typedef struct {
   const char *method;
@@ -51,18 +51,21 @@ static const command_entry_t k_commands[] = {
     {"set_activated", cmd_set_activated},
     {"restart", cmd_restart},
     {"unlock", cmd_unlock},
-    {"get_pin_status", cmd_get_pin_status},
-    {"set_pin", cmd_set_pin},
-    {"reset_pin", cmd_reset_pin},
+    {"locked", cmd_locked},
+    {"ping", cmd_ping},
+    {"factory_reset", cmd_factory_reset},
 };
 
 static const size_t k_commands_count =
     sizeof(k_commands) / sizeof(k_commands[0]);
 
 // The only methods reachable while the device is passcode-locked and this
-// socket has not been unlocked yet.
+// socket has not been unlocked yet. `locked` and `ping` are the client's
+// read-only probes (state + liveness); `unlock` authenticates and
+// `factory_reset` is the deliberate escape hatch.
 static bool method_allowed_when_locked(const char *method) {
-  return strcmp(method, "unlock") == 0 || strcmp(method, "reset_pin") == 0;
+  return strcmp(method, "unlock") == 0 || strcmp(method, "locked") == 0 ||
+         strcmp(method, "ping") == 0 || strcmp(method, "factory_reset") == 0;
 }
 
 void cmd_result(command_ctx_t *ctx, cJSON *result) {

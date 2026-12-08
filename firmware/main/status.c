@@ -114,19 +114,6 @@ static void status_send_to(int fd) {
   cJSON_Delete(notification);
 }
 
-// Tell a locked client that it must enter the passcode. Sent both as the
-// greeting for a freshly connected locked socket and as a periodic heartbeat:
-// the webapp treats any frame as proof the link is alive, so this keeps the
-// connection from being torn down as "dead" while the UI sits on the lock
-// screen.
-static void lock_send_to(int fd) {
-  cJSON *params = cJSON_CreateObject();
-  cJSON_AddBoolToObject(params, "locked", true);
-  cJSON *notification = jsonrpc_notification_new("lock", params);
-  websocket_send_json(fd, notification);
-  cJSON_Delete(notification);
-}
-
 static bool fd_is_locked(int fd) {
   return pin_lock_enabled() && !pin_lock_fd_authenticated(fd);
 }
@@ -165,9 +152,6 @@ static void status_push_task(void *arg) {
       if (present[fd] && !seen[fd]) {
         pin_lock_mark_connect(fd);
         greeted[fd] = false;
-        if (fd_is_locked(fd)) {
-          lock_send_to(fd);
-        }
       } else if (!present[fd] && seen[fd]) {
         pin_lock_mark_gone(fd);
         greeted[fd] = false;
@@ -190,13 +174,6 @@ static void status_push_task(void *arg) {
     if (elapsed_ms >= STATUS_PUSH_INTERVAL_MS) {
       elapsed_ms = 0;
       websocket_broadcast_event("status", status_snapshot());
-      // Keep locked clients' links alive; the broadcast above skips them.
-      for (int i = 0; i < count; i++) {
-        int fd = fds[i];
-        if (fd >= 0 && fd < STATUS_MAX_FD && fd_is_locked(fd)) {
-          lock_send_to(fd);
-        }
-      }
     }
   }
 }

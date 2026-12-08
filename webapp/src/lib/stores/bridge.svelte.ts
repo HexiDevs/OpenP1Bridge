@@ -3,11 +3,11 @@ import type {
 	EspnowStatus,
 	HardwareInfo,
 	IpMode,
+	LockedResult,
 	NodeHealth,
 	P1Data,
 	P1Source,
 	P1SourceInfo,
-	PinStatus,
 	PowerInput,
 	SettingsState,
 	UnlockResult
@@ -18,6 +18,7 @@ export interface EditableSettings {
 	name: string;
 	hostname: string;
 	wifiSsid: string;
+	/** Write-only: the firmware only ever returns a set/not-set boolean. */
 	wifiPassword: string;
 	apMode: boolean;
 	apSsid: string;
@@ -35,6 +36,10 @@ export interface EditableSettings {
 	sunspecId: number;
 	baudRate: number;
 	espnowLr: boolean;
+	espnowKey: string;
+	/** Write-only UI passcode; enabling it requires a restart. */
+	pinEnabled: boolean;
+	pin: string;
 	p1Source: P1Source;
 	p1Host: string;
 	p1Token: string;
@@ -89,10 +94,11 @@ class BridgeStore {
 	wifiSsid = $state('');
 	/** The device's actual current IP from the `status` push (DHCP or static). */
 	wifiIp = $state('');
-	wifiPassword = $state('');
+	/** Set/not-set booleans for the redacted credentials. */
+	wifiPasswordSet = $state(false);
 	apMode = $state(false);
 	apSsid = $state('');
-	apPassword = $state('');
+	apPasswordSet = $state(false);
 	wifiRssi = $state(0);
 	/** Milliseconds since boot, kept fresh by the periodic `status` push. */
 	uptimeMs = $state(0);
@@ -105,7 +111,7 @@ class BridgeStore {
 	mqttLastError = $state('');
 	mqttBroker = $state('192.168.1.10:1883');
 	mqttUsername = $state('');
-	mqttPassword = $state('');
+	mqttPasswordSet = $state(false);
 	mqttBaseTopic = $state('p1bridge');
 	mqttHomeAssistant = $state(true);
 	watchdogSec = $state(5);
@@ -121,6 +127,9 @@ class BridgeStore {
 	locked = $state(false);
 	/** Whether a UI passcode is configured on the device. */
 	pinEnabled = $state(false);
+	/** Set/not-set flags for the redacted secrets. */
+	espnowKeySet = $state(false);
+	p1TokenSet = $state(false);
 	/** Remaining seconds of the wrong-passcode lockout, 0 when not locked out. */
 	pinLockoutSeconds = $state(0);
 	/** Error text shown on the lock screen. */
@@ -135,7 +144,6 @@ class BridgeStore {
 	hostname = $state('openp1bridge');
 	p1Source = $state<P1Source>('local');
 	p1Host = $state('');
-	p1Token = $state('');
 	p1PowerEntity = $state('sensor.p1_power');
 	p1GasEntity = $state('sensor.p1_gas');
 	p1EnergyImportEntity = $state('');
@@ -269,43 +277,23 @@ class BridgeStore {
 		void this.unlock(pin);
 	}
 
-	/** "Forgot passcode": wipe all user data and reboot. */
+	/** "Forgot passcode" / danger zone: wipe all user data and reboot. */
 	factoryReset(): void {
 		this.rememberedPin = null;
 		this.beginRestart();
-		void bridgeClient.call('reset_pin').catch(() => {});
+		void bridgeClient.call('factory_reset').catch(() => {});
 	}
 
-	/** Refresh whether a UI passcode is configured on the device. */
-	async refreshPinStatus(): Promise<void> {
-		try {
-			const pin = await bridgeClient.call<PinStatus>('get_pin_status');
-			this.pinEnabled = pin?.enabled ?? false;
-		} catch {
-			// Keep the current value on a transient failure.
-		}
-	}
-
-	/** Enable or change the passcode. */
+	/** Stage a new passcode. Enabling it takes effect after a restart. */
 	async setPin(pin: string): Promise<boolean> {
-		try {
-			const result = await bridgeClient.call<PinStatus>('set_pin', { pin });
-			this.pinEnabled = result?.enabled ?? true;
-			return true;
-		} catch {
-			return false;
-		}
+		this.update({ pin, pinEnabled: true });
+		return true;
 	}
 
-	/** Disable the passcode. */
+	/** Stage disabling the passcode. Takes effect after a restart. */
 	async disablePin(): Promise<boolean> {
-		try {
-			const result = await bridgeClient.call<PinStatus>('set_pin', { enabled: false });
-			this.pinEnabled = result?.enabled ?? false;
-			return true;
-		} catch {
-			return false;
-		}
+		this.update({ pinEnabled: false });
+		return true;
 	}
 
 	private setLockout(seconds: number): void {
@@ -398,7 +386,7 @@ class BridgeStore {
 			if (state === 'open') {
 				// Reconnected after a restart: the reboot is done.
 				this.clearRestart();
-				void this.hydrate();
+				void this.onOpen();
 			}
 		});
 		bridgeClient.on('settings', (params) => {
@@ -408,15 +396,6 @@ class BridgeStore {
 		// connect, so the UI does not have to poll get_status.
 		bridgeClient.on('status', (params) => {
 			this.applyStatus(params as BridgeStatus);
-		});
-		// The firmware tells a fresh socket that a passcode is required; it then
-		// refuses all other traffic until `unlock` succeeds.
-		bridgeClient.on('lock', (params) => {
-			const locked = (params as { locked?: boolean } | undefined)?.locked === true;
-			this.locked = locked;
-			if (locked) {
-				this.autoUnlock();
-			}
 		});
 		// Live P1 readings are pushed about once a second.
 		bridgeClient.on('p1', (params) => {
@@ -430,6 +409,26 @@ class BridgeStore {
 			this.liveLogs = [...this.liveLogs, ...lines].slice(-500);
 		});
 		bridgeClient.connect();
+	}
+
+	/**
+	 * Ask the device once per connection whether this socket still needs the
+	 * passcode. A locked socket is refused every other method, so when it is
+	 * locked we stop there and let the lock screen drive the unlock.
+	 */
+	private async onOpen(): Promise<void> {
+		try {
+			const result = await bridgeClient.call<LockedResult>('locked');
+			if (result?.locked) {
+				this.locked = true;
+				this.autoUnlock();
+				return;
+			}
+		} catch {
+			// Firmware without the `locked` probe: fall through and hydrate.
+		}
+		this.locked = false;
+		await this.hydrate();
 	}
 
 	private clearRestart(): void {
@@ -449,9 +448,6 @@ class BridgeStore {
 			const sources = await bridgeClient.call<P1SourceInfo[]>('get_p1_sources');
 			this.p1Sources = sources;
 			this.hardware = await bridgeClient.call<HardwareInfo>('get_hardware');
-			// Passcode state is served separately (it never rides along in the
-			// settings blob).
-			await this.refreshPinStatus();
 		} catch {
 			// Device not reachable yet; keep the current state.
 		}
@@ -496,24 +492,27 @@ class BridgeStore {
 
 	private applyState(state: SettingsState): void {
 		if (!state || typeof state !== 'object') return;
-		this.apply((state.active ?? {}) as Partial<EditableSettings>);
+		this.apply((state.active ?? {}) as Record<string, unknown>);
 		this.pending = (state.pending ?? {}) as Partial<EditableSettings>;
 	}
 
-	private apply(patch: Partial<EditableSettings>): void {
+	private apply(patch: Record<string, unknown>): void {
 		if (typeof patch.name === 'string') this.name = patch.name;
 		if (typeof patch.hostname === 'string') this.hostname = patch.hostname;
 		if (typeof patch.wifiSsid === 'string') this.wifiSsid = patch.wifiSsid;
-		if (typeof patch.wifiPassword === 'string') this.wifiPassword = patch.wifiPassword;
+		// Credentials come back as set/not-set booleans (never the value).
+		if (typeof patch.wifiPassword === 'boolean') this.wifiPasswordSet = patch.wifiPassword;
 		if (typeof patch.apMode === 'boolean') this.apMode = patch.apMode;
 		if (typeof patch.apSsid === 'string') this.apSsid = patch.apSsid;
-		if (typeof patch.apPassword === 'string') this.apPassword = patch.apPassword;
+		if (typeof patch.apPassword === 'boolean') this.apPasswordSet = patch.apPassword;
+		if (typeof patch.espnowKey === 'boolean') this.espnowKeySet = patch.espnowKey;
+		if (typeof patch.pinEnabled === 'boolean') this.pinEnabled = patch.pinEnabled;
 		if (patch.ipMode === 'dhcp' || patch.ipMode === 'static') this.ipMode = patch.ipMode;
 		if (typeof patch.ipAddress === 'string') this.ipAddress = patch.ipAddress;
 		if (typeof patch.mqttBroker === 'string') this.mqttBroker = patch.mqttBroker;
 		if (typeof patch.mqttEnabled === 'boolean') this.mqttEnabled = patch.mqttEnabled;
 		if (typeof patch.mqttUsername === 'string') this.mqttUsername = patch.mqttUsername;
-		if (typeof patch.mqttPassword === 'string') this.mqttPassword = patch.mqttPassword;
+		if (typeof patch.mqttPassword === 'boolean') this.mqttPasswordSet = patch.mqttPassword;
 		if (typeof patch.mqttBaseTopic === 'string') this.mqttBaseTopic = patch.mqttBaseTopic;
 		if (typeof patch.mqttHomeAssistant === 'boolean') {
 			this.mqttHomeAssistant = patch.mqttHomeAssistant;
@@ -533,7 +532,7 @@ class BridgeStore {
 			this.p1Source = patch.p1Source;
 		}
 		if (typeof patch.p1Host === 'string') this.p1Host = patch.p1Host;
-		if (typeof patch.p1Token === 'string') this.p1Token = patch.p1Token;
+		if (typeof patch.p1Token === 'boolean') this.p1TokenSet = patch.p1Token;
 		if (typeof patch.p1PowerEntity === 'string') this.p1PowerEntity = patch.p1PowerEntity;
 		if (typeof patch.p1GasEntity === 'string') this.p1GasEntity = patch.p1GasEntity;
 		if (typeof patch.p1EnergyImportEntity === 'string') {

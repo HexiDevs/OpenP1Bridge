@@ -103,9 +103,9 @@ export interface SettingsState {
 	has_pending: boolean;
 }
 
-/** Reply shape for `get_pin_status` / `set_pin`. */
-export interface PinStatus {
-	enabled: boolean;
+/** Reply shape for the `locked` command. */
+export interface LockedResult {
+	locked: boolean;
 }
 
 /** Reply shape for `unlock`. Always a result, never a JSON-RPC error. */

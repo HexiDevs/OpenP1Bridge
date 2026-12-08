@@ -20,6 +20,7 @@
 	let otaFileInput: HTMLInputElement | undefined = $state();
 	let advancedDialogOpen = $state(false);
 	let clearDialogOpen = $state(false);
+	let factoryResetOpen = $state(false);
 
 	// Remember the scroll position so returning from a setting detail page lands
 	// on the section you were editing.
@@ -44,6 +45,7 @@
 	const mqttBaseTopic = $derived(bridge.pending.mqttBaseTopic ?? bridge.mqttBaseTopic);
 	const advanced = $derived(bridge.advancedUnlocked);
 	const p1SourceIsAdvanced = $derived(isAdvancedP1Source(p1Source));
+	const pinEnabled = $derived(bridge.pending.pinEnabled ?? bridge.pinEnabled);
 
 	const otaPercent = $derived(Math.round(bridge.otaProgress * 100));
 
@@ -149,13 +151,13 @@
 
 	function displayValue(id: string): string {
 		if (id === 'wifi-password') {
-			return bridge.wifiPassword ? '••••••••' : 'Niet ingesteld';
+			return bridge.wifiPasswordSet ? '••••••••' : 'Niet ingesteld';
 		}
 		if (id === 'ap-password') {
-			return bridge.apPassword ? '••••••••' : 'Open';
+			return bridge.apPasswordSet ? '••••••••' : 'Open';
 		}
 		if (id === 'mqtt-password') {
-			return bridge.mqttPassword ? '••••••••' : 'Geen';
+			return bridge.mqttPasswordSet ? '••••••••' : 'Geen';
 		}
 		return settingValue(id);
 	}
@@ -181,6 +183,11 @@
 		if (await bridge.clearEspnowPairing()) {
 			clearDialogOpen = false;
 		}
+	}
+
+	function confirmFactoryReset() {
+		factoryResetOpen = false;
+		bridge.factoryReset();
 	}
 
 	function pickOtaFile() {
@@ -547,7 +554,7 @@
 		<h2 class="pb-1 text-sm font-semibold text-foreground">Beveiliging</h2>
 		<SettingsLink
 			label="Toegangscode"
-			value={bridge.pinEnabled ? 'Ingeschakeld' : 'Uitgeschakeld'}
+			value={pinEnabled ? 'Ingeschakeld' : 'Uitgeschakeld'}
 			href="/instellingen/toegangscode"
 		/>
 		<p class="pt-1 text-xs leading-relaxed text-muted-foreground">
@@ -616,6 +623,26 @@
 				</button>
 			{/if}
 		</div>
+
+		{#if advanced}
+			<hr class="border-border" />
+
+			<!-- Gevarenzone -->
+			<div class="pt-2">
+				<h2 class="pb-1 text-sm font-semibold text-rose-600 dark:text-rose-400">Gevarenzone</h2>
+				<button
+					type="button"
+					onclick={() => (factoryResetOpen = true)}
+					class="w-full rounded-xl border border-rose-500/30 px-4 py-2.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+				>
+					Fabrieksreset
+				</button>
+				<p class="pt-1 text-xs leading-relaxed text-muted-foreground">
+					Wist alle gebruikersgegevens (waaronder Wi-Fi- en MQTT-instellingen en de toegangscode)
+					en herstart het apparaat. Daarna moet je alles opnieuw instellen.
+				</p>
+			</div>
+		{/if}
 	</div>
 </div>
 
@@ -666,6 +693,37 @@
 				class="h-10 rounded-xl bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
 			>
 				Verwijderen
+			</button>
+		</div>
+	</DialogContent>
+</Dialog>
+
+<Dialog open={factoryResetOpen} onOpenChange={(open) => (factoryResetOpen = open)}>
+	<DialogContent>
+		<DialogHeader>
+			<DialogTitle>Fabrieksreset?</DialogTitle>
+			<DialogDescription>
+				Dit wist alle gebruikersgegevens op het apparaat, waaronder Wi-Fi-, MQTT- en
+				P1-instellingen en de toegangscode, en herstart het apparaat.
+			</DialogDescription>
+		</DialogHeader>
+		<p class="text-xs font-medium text-rose-600 dark:text-rose-400">
+			Je moet het apparaat daarna volledig opnieuw instellen (waaronder Wi-Fi).
+		</p>
+		<div class="grid grid-cols-2 gap-2">
+			<button
+				type="button"
+				onclick={() => (factoryResetOpen = false)}
+				class="h-10 rounded-xl border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+			>
+				Annuleren
+			</button>
+			<button
+				type="button"
+				onclick={confirmFactoryReset}
+				class="h-10 rounded-xl bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
+			>
+				Alles wissen en herstarten
 			</button>
 		</div>
 	</DialogContent>

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import ShieldKeyholeLinearIcon from '@solar-icons/svelte/linear/shield-keyhole';
-	import { onMount } from 'svelte';
 	import {
 		Dialog,
 		DialogContent,
@@ -12,7 +11,7 @@
 	import { InputGroup, InputGroupInput } from '#lib/components/ui/input-group/index.js';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 
-	const enabled = $derived(bridge.pinEnabled);
+	const enabled = $derived(bridge.pending.pinEnabled ?? bridge.pinEnabled);
 
 	let code = $state('');
 	let confirm = $state('');
@@ -20,11 +19,6 @@
 	let saved = $state(false);
 	let busy = $state(false);
 	let disableOpen = $state(false);
-
-	onMount(() => {
-		// Make sure the state is current even if a hydrate has not run yet.
-		void bridge.refreshPinStatus();
-	});
 
 	function reset() {
 		code = '';
@@ -80,7 +74,7 @@
 <div class="space-y-4 px-2">
 	<p class="text-xs leading-relaxed text-muted-foreground">
 		Vraag een 4–6-cijferige toegangscode voordat de bediening gegevens toont of wijzigingen
-		accepteert. De code wordt als hash op het apparaat opgeslagen en kan niet worden hersteld.
+		accepteert. De code wordt op het apparaat opgeslagen; een wijziging gaat in na een herstart.
 	</p>
 
 	<div class="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
@@ -166,7 +160,7 @@
 	{/if}
 
 	<p class="text-center text-[11px] leading-relaxed text-muted-foreground">
-		Deze wijziging geldt direct; een herstart is niet nodig.
+		Deze wijziging wordt toegepast nadat je de bridge herstart.
 	</p>
 </div>
 

@@ -7,11 +7,6 @@
 
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "nvs.h"
-
-#define PIN_LOCK_NS "pinlock"
-#define KEY_ENABLED "enabled"
-#define KEY_PIN "pin"
 
 // Longest passcode (6 digits) plus the terminating NUL.
 #define PIN_LOCK_PIN_MAX 8
@@ -46,62 +41,27 @@ static bool pin_equal(const char *a, const char *b) {
   return diff == 0;
 }
 
-static void save_state(void) {
-  nvs_handle_t handle;
-  if (nvs_open(PIN_LOCK_NS, NVS_READWRITE, &handle) != ESP_OK) {
-    ESP_LOGE(TAG, "Failed to open NVS '%s'", PIN_LOCK_NS);
-    return;
-  }
-
-  uint8_t enabled = s_enabled ? 1 : 0;
-  esp_err_t err = nvs_set_u8(handle, KEY_ENABLED, enabled);
-  if (err == ESP_OK) {
-    if (s_enabled) {
-      err = nvs_set_str(handle, KEY_PIN, s_pin);
-    } else {
-      nvs_erase_key(handle, KEY_PIN);
-    }
-  }
-
-  if (err == ESP_OK) {
-    err = nvs_commit(handle);
-  }
-  nvs_close(handle);
-
-  if (err != ESP_OK) {
-    ESP_LOGE(TAG, "Failed to save passcode state: %s", esp_err_to_name(err));
-  }
-}
-
 void pin_lock_init(void) {
   s_enabled = false;
   s_pin[0] = '\0';
   s_failed = 0;
   s_locked_until_ms = 0;
 
-  nvs_handle_t handle;
-  if (nvs_open(PIN_LOCK_NS, NVS_READONLY, &handle) != ESP_OK) {
+  if (!settings_get_bool("pinEnabled", false)) {
     return;
   }
 
-  uint8_t enabled = 0;
-  if (nvs_get_u8(handle, KEY_ENABLED, &enabled) != ESP_OK || !enabled) {
-    nvs_close(handle);
+  const char *pin = settings_get_string("pin", "");
+  if (!pin_lock_valid_pin(pin)) {
+    ESP_LOGW(TAG, "Passcode lock was enabled but the stored passcode is "
+                  "unusable; lock disabled");
     return;
   }
 
-  size_t len = sizeof(s_pin);
-  esp_err_t err = nvs_get_str(handle, KEY_PIN, s_pin, &len);
-  nvs_close(handle);
-
-  if (err == ESP_OK && pin_lock_valid_pin(s_pin)) {
-    s_enabled = true;
-    ESP_LOGI(TAG, "Passcode lock enabled");
-  } else {
-    s_pin[0] = '\0';
-    ESP_LOGW(TAG, "Passcode lock was enabled but no stored passcode is usable; "
-                  "lock disabled");
-  }
+  strncpy(s_pin, pin, sizeof(s_pin) - 1);
+  s_pin[sizeof(s_pin) - 1] = '\0';
+  s_enabled = true;
+  ESP_LOGI(TAG, "Passcode lock enabled");
 }
 
 bool pin_lock_enabled(void) { return s_enabled; }
@@ -167,46 +127,6 @@ pin_lock_result_t pin_lock_verify(const char *pin, int *attempts_left,
     *attempts_left = PIN_LOCK_MAX_ATTEMPTS - s_failed;
   }
   return PIN_LOCK_WRONG;
-}
-
-void pin_lock_set(const char *pin) {
-  if (!pin_lock_valid_pin(pin)) {
-    return;
-  }
-
-  strncpy(s_pin, pin, sizeof(s_pin) - 1);
-  s_pin[sizeof(s_pin) - 1] = '\0';
-  s_enabled = true;
-  s_failed = 0;
-  s_locked_until_ms = 0;
-  save_state();
-  ESP_LOGI(TAG, "Passcode lock enabled");
-}
-
-void pin_lock_disable(void) {
-  s_enabled = false;
-  s_failed = 0;
-  s_locked_until_ms = 0;
-  s_pin[0] = '\0';
-  save_state();
-  ESP_LOGI(TAG, "Passcode lock disabled");
-}
-
-void pin_lock_factory_reset(void) {
-  settings_erase_all();
-
-  nvs_handle_t handle;
-  if (nvs_open(PIN_LOCK_NS, NVS_READWRITE, &handle) == ESP_OK) {
-    nvs_erase_all(handle);
-    nvs_commit(handle);
-    nvs_close(handle);
-  }
-
-  s_enabled = false;
-  s_failed = 0;
-  s_locked_until_ms = 0;
-  s_pin[0] = '\0';
-  ESP_LOGW(TAG, "Factory reset: all user data erased");
 }
 
 void pin_lock_mark_connect(int fd) {
