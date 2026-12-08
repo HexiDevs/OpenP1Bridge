@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>OpenP1Bridge MQTT viewer</title>
+	<style>
+		:root {
+			--bg: #12141a;
+			--panel: #191c24;
+			--panel-2: #1f2330;
+			--line: #2a2f3d;
+			--text: #d7dae2;
+			--muted: #818899;
+			--accent: #4aa3ff;
+			--ok: #37c98b;
+			--warn: #e0b341;
+			--err: #e05c5c;
+			--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		html,
+		body {
+			margin: 0;
+			height: 100%;
+		}
+
+		body {
+			background: var(--bg);
+			color: var(--text);
+			font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+			display: flex;
+			flex-direction: column;
+		}
+
+		header {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px 14px;
+			align-items: center;
+			padding: 10px 14px;
+			background: var(--panel);
+			border-bottom: 1px solid var(--line);
+		}
+
+		header h1 {
+			font-size: 15px;
+			font-weight: 600;
+			margin: 0 6px 0 0;
+			white-space: nowrap;
+		}
+
+		header h1 span {
+			color: var(--muted);
+			font-weight: 400;
+		}
+
+		.pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 3px 10px;
+			border-radius: 999px;
+			background: var(--panel-2);
+			border: 1px solid var(--line);
+			font-size: 12px;
+			white-space: nowrap;
+		}
+
+		.pill::before {
+			content: "";
+			width: 8px;
+			height: 8px;
+			border-radius: 50%;
+			background: var(--muted);
+		}
+
+		.pill.ok::before {
+			background: var(--ok);
+			box-shadow: 0 0 0 3px rgba(55, 201, 139, .18);
+		}
+
+		.pill.warn::before {
+			background: var(--warn);
+		}
+
+		.pill.err::before {
+			background: var(--err);
+		}
+
+		.spacer {
+			flex: 1;
+		}
+
+		input[type=text] {
+			background: var(--panel-2);
+			border: 1px solid var(--line);
+			color: var(--text);
+			padding: 6px 9px;
+			border-radius: 7px;
+			font: 13px var(--mono);
+		}
+
+		input[type=text]:focus {
+			outline: none;
+			border-color: var(--accent);
+		}
+
+		label.field {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 12px;
+			color: var(--muted);
+		}
+
+		button {
+			background: var(--panel-2);
+			border: 1px solid var(--line);
+			color: var(--text);
+			padding: 6px 12px;
+			border-radius: 7px;
+			cursor: pointer;
+			font-size: 13px;
+		}
+
+		button:hover {
+			border-color: var(--accent);
+		}
+
+		button.primary {
+			background: var(--accent);
+			border-color: var(--accent);
+			color: #06121f;
+			font-weight: 600;
+		}
+
+		main {
+			flex: 1;
+			min-height: 0;
+			display: grid;
+			grid-template-columns: minmax(260px, 34%) 1fr;
+		}
+
+		section {
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			border-right: 1px solid var(--line);
+		}
+
+		section:last-child {
+			border-right: none;
+		}
+
+		section h2 {
+			margin: 0;
+			padding: 8px 14px;
+			font-size: 11px;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+			color: var(--muted);
+			border-bottom: 1px solid var(--line);
+			display: flex;
+			justify-content: space-between;
+			background: var(--panel);
+		}
+
+		.scroll {
+			overflow: auto;
+			flex: 1;
+			min-height: 0;
+		}
+
+		.topic {
+			padding: 7px 14px;
+			border-bottom: 1px solid rgba(42, 47, 61, .5);
+			cursor: pointer;
+		}
+
+		.topic:hover {
+			background: var(--panel-2);
+		}
+
+		.topic.active {
+			background: rgba(74, 163, 255, .12);
+			box-shadow: inset 2px 0 0 var(--accent);
+		}
+
+		.topic .name {
+			font: 12.5px var(--mono);
+			color: var(--accent);
+			word-break: break-all;
+		}
+
+		.topic .val {
+			font: 12px var(--mono);
+			color: var(--text);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			margin-top: 2px;
+		}
+
+		.topic .meta {
+			font-size: 11px;
+			color: var(--muted);
+			margin-top: 2px;
+			display: flex;
+			gap: 10px;
+		}
+
+		.badge {
+			color: var(--warn);
+		}
+
+		.msg {
+			padding: 6px 14px;
+			border-bottom: 1px solid rgba(42, 47, 61, .5);
+			font: 12.5px var(--mono);
+		}
+
+		.msg:hover {
+			background: var(--panel-2);
+		}
+
+		.msg .top {
+			display: flex;
+			gap: 10px;
+			align-items: baseline;
+		}
+
+		.msg .t {
+			color: var(--muted);
+			flex: none;
+		}
+
+		.msg .topic {
+			color: var(--accent);
+			word-break: break-all;
+			padding: 0;
+			border: 0;
+		}
+
+		.msg pre {
+			margin: 3px 0 0;
+			white-space: pre-wrap;
+			word-break: break-word;
+			color: var(--text);
+		}
+
+		.empty {
+			padding: 30px 16px;
+			color: var(--muted);
+			text-align: center;
+			font-size: 13px;
+		}
+
+		@media (max-width: 760px) {
+			main {
+				grid-template-columns: 1fr;
+				grid-template-rows: 40% 60%;
+			}
+
+			section {
+				border-right: none;
+				border-bottom: 1px solid var(--line);
+			}
+		}
+	</style>
+</head>
+
+<body>
+	<header>
+		<h1>OpenP1Bridge <span>MQTT viewer</span></h1>
+		<span id="status" class="pill">connecting…</span>
+		<div class="spacer"></div>
+		<label class="field">broker
+			<input id="broker" type="text" size="24" spellcheck="false" />
+		</label>
+		<label class="field">topic
+			<input id="topic" type="text" size="16" spellcheck="false" />
+		</label>
+		<button id="subscribe" class="primary">Subscribe</button>
+		<button id="pause">Pause</button>
+		<button id="clear">Clear</button>
+	</header>
+
+	<main>
+		<section>
+			<h2><span>Topics</span><span id="topic-count"></span></h2>
+			<div id="topics" class="scroll"></div>
+		</section>
+		<section>
+			<h2><span>Messages</span><span id="msg-count"></span></h2>
+			<div id="messages" class="scroll"></div>
+		</section>
+	</main>
+
+	<script src="mqtt.min.js"></script>
+	<script>
+		(function () {
+			"use strict";
+
+			var MAX_MESSAGES = 500;
+			var params = new URLSearchParams(location.search);
+
+			var defaultBroker = "ws://" + (location.hostname || "localhost") + ":8083";
+			var brokerInput = document.getElementById("broker");
+			var topicInput = document.getElementById("topic");
+			var statusEl = document.getElementById("status");
+			var topicsEl = document.getElementById("topics");
+			var messagesEl = document.getElementById("messages");
+			var topicCountEl = document.getElementById("topic-count");
+			var msgCountEl = document.getElementById("msg-count");
+			var pauseBtn = document.getElementById("pause");
+
+			brokerInput.value = params.get("broker") || defaultBroker;
+			topicInput.value = params.get("topic") || "p1bridge/#";
+
+			var topics = new Map();   // topic -> { value, ts, retained, count }
+			var messages = [];        // { topic, value, ts, retained }
+			var paused = false;
+			var activeTopic = null;
+			var dirty = false;
+			var client = null;
+
+			function setStatus(text, state) {
+				statusEl.textContent = text;
+				statusEl.className = "pill" + (state ? " " + state : "");
+			}
+
+			function time(ts) {
+				var d = new Date(ts);
+				return d.toLocaleTimeString([], { hour12: false });
+			}
+
+			function preview(value) {
+				var s = value.replace(/\s+/g, " ").trim();
+				return s.length > 120 ? s.slice(0, 120) + "…" : s;
+			}
+
+			function pretty(value) {
+				try {
+					return JSON.stringify(JSON.parse(value), null, 2);
+				} catch (e) {
+					return value;
+				}
+			}
+
+			function escapeHtml(s) {
+				return s.replace(/[&<>"]/g, function (c) {
+					return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+				});
+			}
+
+			function renderTopics() {
+				topicCountEl.textContent = topics.size ? topics.size + " topic" + (topics.size === 1 ? "" : "s") : "";
+				if (!topics.size) {
+					topicsEl.innerHTML = '<div class="empty">No topics seen yet.</div>';
+					return;
+				}
+				var names = Array.from(topics.keys()).sort();
+				var html = "";
+				for (var i = 0; i < names.length; i++) {
+					var name = names[i];
+					var t = topics.get(name);
+					html += '<div class="topic' + (name === activeTopic ? " active" : "") + '" data-topic="' + escapeHtml(name) + '">' +
+						'<div class="name">' + escapeHtml(name) + "</div>" +
+						'<div class="val">' + escapeHtml(preview(t.value)) + "</div>" +
+						'<div class="meta"><span>' + time(t.ts) + "</span><span>" + t.count + " msg" + (t.count === 1 ? "" : "s") + "</span>" +
+						(t.retained ? '<span class="badge">retained</span>' : "") + "</div>" +
+						"</div>";
+				}
+				topicsEl.innerHTML = html;
+			}
+
+			function renderMessages() {
+				msgCountEl.textContent = messages.length ? messages.length + " shown" : "";
+				if (!messages.length) {
+					messagesEl.innerHTML = '<div class="empty">Waiting for messages…</div>';
+					return;
+				}
+				var html = "";
+				for (var i = 0; i < messages.length; i++) {
+					var m = messages[i];
+					html += '<div class="msg"><div class="top"><span class="t">' + time(m.ts) + '</span>' +
+						'<span class="topic">' + escapeHtml(m.topic) + "</span>" +
+						(m.retained ? '<span class="badge">retained</span>' : "") + "</div>" +
+						"<pre>" + escapeHtml(pretty(m.value)) + "</pre></div>";
+				}
+				var stick = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
+				messagesEl.innerHTML = html;
+				if (stick) {
+					messagesEl.scrollTop = messagesEl.scrollHeight;
+				}
+			}
+
+			function scheduleRender() {
+				if (dirty) return;
+				dirty = true;
+				requestAnimationFrame(function () {
+					dirty = false;
+					renderTopics();
+					renderMessages();
+				});
+			}
+
+			function onMessage(topic, payload, retained) {
+				if (paused) return;
+				var ts = Date.now();
+				var value = payload.toString();
+				var entry = topics.get(topic);
+				if (entry) {
+					entry.value = value;
+					entry.ts = ts;
+					entry.retained = retained;
+					entry.count++;
+				} else {
+					topics.set(topic, { value: value, ts: ts, retained: retained, count: 1 });
+				}
+				messages.push({ topic: topic, value: value, ts: ts, retained: retained });
+				if (messages.length > MAX_MESSAGES) {
+					messages.splice(0, messages.length - MAX_MESSAGES);
+				}
+				scheduleRender();
+			}
+
+			function connect(url) {
+				if (client) {
+					client.end(true);
+					client = null;
+				}
+				setStatus("connecting…", "warn");
+				client = mqtt.connect(url, { clean: true, reconnectPeriod: 2000, connectTimeout: 5000 });
+
+				client.on("connect", function () {
+					setStatus("connected", "ok");
+					var filter = topicInput.value.trim() || "#";
+					client.subscribe(filter, { qos: 0 });
+				});
+				client.on("reconnect", function () { setStatus("reconnecting…", "warn"); });
+				client.on("close", function () { setStatus("offline", "err"); });
+				client.on("error", function (err) {
+					setStatus("error: " + (err && err.message ? err.message : err), "err");
+				});
+				client.on("message", function (topic, payload, packet) {
+					onMessage(topic, payload, Boolean(packet && packet.retain));
+				});
+			}
+
+			document.getElementById("subscribe").addEventListener("click", function () {
+				if (client) {
+					client.subscribe(topicInput.value.trim() || "#", { qos: 0 });
+				}
+			});
+
+			pauseBtn.addEventListener("click", function () {
+				paused = !paused;
+				pauseBtn.textContent = paused ? "Resume" : "Pause";
+				pauseBtn.classList.toggle("primary", paused);
+			});
+
+			document.getElementById("clear").addEventListener("click", function () {
+				topics.clear();
+				messages.length = 0;
+				activeTopic = null;
+				scheduleRender();
+			});
+
+			topicsEl.addEventListener("click", function (e) {
+				var row = e.target.closest(".topic");
+				if (!row) return;
+				activeTopic = activeTopic === row.dataset.topic ? null : row.dataset.topic;
+				renderTopics();
+			});
+
+			brokerInput.addEventListener("change", function () { connect(brokerInput.value.trim()); });
+
+			topicInput.addEventListener("keydown", function (e) {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					document.getElementById("subscribe").click();
+				}
+			});
+
+			connect(brokerInput.value.trim());
+		})();
+	</script>
+</body>
+
+</html>
