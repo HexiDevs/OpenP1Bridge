@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
 		} catch (error) {
 			const cached =
 				(await cache.match(event.request)) ??
-				(event.request.mode === 'navigate' ? await cache.match('/index.html') : undefined);
+				(event.request.mode === 'navigate' ? await cache.match('/200.html') : undefined);
 			if (cached) return cached;
 			throw error;
 		}
