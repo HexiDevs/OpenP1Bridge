@@ -61,11 +61,11 @@ static const size_t k_commands_count =
 
 // The only methods reachable while the device is passcode-locked and this
 // socket has not been unlocked yet. `locked` and `ping` are the client's
-// read-only probes (state + liveness); `unlock` authenticates and
-// `factory_reset` is the deliberate escape hatch.
+// read-only probes (state + liveness); `unlock` authenticates. A factory reset
+// is only available after unlocking, or through the physical BOOT button.
 static bool method_allowed_when_locked(const char *method) {
   return strcmp(method, "unlock") == 0 || strcmp(method, "locked") == 0 ||
-         strcmp(method, "ping") == 0 || strcmp(method, "factory_reset") == 0;
+         strcmp(method, "ping") == 0;
 }
 
 void cmd_result(command_ctx_t *ctx, cJSON *result) {
@@ -100,7 +100,7 @@ void commands_dispatch(int fd, const char *text) {
     return;
   }
 
-  // While passcode-locked, only the unlock/factory-reset methods are reachable
+  // While passcode-locked, only the unlock/locked/ping probes are reachable
   // and everything else is refused before it can leak any data.
   if (!pin_lock_fd_authenticated(fd) && !method_allowed_when_locked(req.method)) {
     ESP_LOGW(TAG, "Refused '%s' on locked socket (fd=%d)", req.method, fd);

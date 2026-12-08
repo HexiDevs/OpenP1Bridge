@@ -3,6 +3,7 @@
 	import PowerLinearIcon from '@solar-icons/svelte/linear/power';
 	import RestartLinearIcon from '@solar-icons/svelte/linear/restart';
 	import UploadLinearIcon from '@solar-icons/svelte/linear/upload';
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import {
 		Dialog,
@@ -125,7 +126,7 @@
 	const ledLabel = $derived.by(() => {
 		const led = bridge.hardware?.led;
 		if (!led) return '—';
-		return `GPIO ${led.gpio} · ${led.count} LED · Helderheid ${bridge.ledBrightness}/255`;
+		return `${led.count} LED · Helderheid ${bridge.ledBrightness}/255`;
 	});
 
 	const bridgeToggle = {
@@ -303,7 +304,7 @@
 	{#if bridge.hasPendingChanges}
 		<div class="sticky top-0 z-10 -mx-2 bg-slate-50 px-2 py-2 dark:bg-zinc-900">
 			<div
-				class="flex items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+				class="flex items-center justify-between gap-3 rounded-sm border border-amber-500/30 bg-amber-500/10 px-4 py-3"
 			>
 				<p class="text-xs font-medium text-amber-700 dark:text-amber-300">
 					Wijzigingen wachten op een herstart.
@@ -311,7 +312,7 @@
 				<button
 					type="button"
 					onclick={restart}
-					class="shrink-0 rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/30 dark:text-amber-300"
+					class="shrink-0 rounded-sm bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/30 dark:text-amber-300"
 				>
 					Nu herstarten
 				</button>
@@ -417,14 +418,14 @@
 					<button
 						type="button"
 						onclick={startPairing}
-						class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+						class="inline-flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
 					>
 						Opnieuw koppelen
 					</button>
 					<button
 						type="button"
 						onclick={() => (clearDialogOpen = true)}
-						class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+						class="inline-flex items-center gap-1.5 rounded-sm border border-rose-500/30 px-2.5 py-1 text-[11px] font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
 					>
 						Koppeling wissen
 					</button>
@@ -434,7 +435,7 @@
 					<button
 						type="button"
 						onclick={startPairing}
-						class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+						class="inline-flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
 					>
 						Koppelen
 					</button>
@@ -592,57 +593,41 @@
 				<p>Omvormer: SunSpec-ID {bridge.sunspecId}</p>
 				<p>Status-LED: {ledLabel}</p>
 			</div>
+		{/if}
 
-			<div class="pt-2">
+		<div class="flex flex-wrap items-center gap-2 pt-1">
+			{#if advanced}
 				<a
-					href="/instellingen/logs"
-					class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+					href={resolve('/instellingen/logs')}
+					class="inline-flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
 				>
 					Logs bekijken
 				</a>
-			</div>
-		{/if}
-
-		<div class="pt-1">
-			{#if advanced}
 				<button
 					type="button"
 					onclick={lockAdvanced}
-					class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+					class="inline-flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
 				>
 					Vergrendelen
+				</button>
+				<button
+					type="button"
+					onclick={() => (factoryResetOpen = true)}
+					class="inline-flex items-center gap-1.5 rounded-sm border border-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+				>
+					Fabrieksreset
 				</button>
 			{:else}
 				<button
 					type="button"
 					onclick={() => (advancedDialogOpen = true)}
-					class="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+					class="inline-flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
 				>
 					<LockLinearIcon size={12} />
 					Geavanceerde instellingen
 				</button>
 			{/if}
 		</div>
-
-		{#if advanced}
-			<hr class="border-border" />
-
-			<!-- Gevarenzone -->
-			<div class="pt-2">
-				<h2 class="pb-1 text-sm font-semibold text-rose-600 dark:text-rose-400">Gevarenzone</h2>
-				<button
-					type="button"
-					onclick={() => (factoryResetOpen = true)}
-					class="w-full rounded-xl border border-rose-500/30 px-4 py-2.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
-				>
-					Fabrieksreset
-				</button>
-				<p class="pt-1 text-xs leading-relaxed text-muted-foreground">
-					Wist alle gebruikersgegevens (waaronder Wi-Fi- en MQTT-instellingen en de toegangscode)
-					en herstart het apparaat. Daarna moet je alles opnieuw instellen.
-				</p>
-			</div>
-		{/if}
 	</div>
 </div>
 
@@ -656,14 +641,14 @@
 			<button
 				type="button"
 				onclick={() => (advancedDialogOpen = false)}
-				class="h-10 rounded-xl border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+				class="h-10 rounded-sm border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
 			>
 				Annuleren
 			</button>
 			<button
 				type="button"
 				onclick={confirmAdvanced}
-				class="h-10 rounded-xl bg-[#00bc7d] text-xs font-semibold text-white transition-colors hover:bg-[#00a86f]"
+				class="h-10 rounded-sm bg-[#00bc7d] text-xs font-semibold text-white transition-colors hover:bg-[#00a86f]"
 			>
 				Doorgaan
 			</button>
@@ -683,14 +668,14 @@
 			<button
 				type="button"
 				onclick={() => (clearDialogOpen = false)}
-				class="h-10 rounded-xl border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+				class="h-10 rounded-sm border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
 			>
 				Annuleren
 			</button>
 			<button
 				type="button"
 				onclick={clearPairing}
-				class="h-10 rounded-xl bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
+				class="h-10 rounded-sm bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
 			>
 				Verwijderen
 			</button>
@@ -703,8 +688,8 @@
 		<DialogHeader>
 			<DialogTitle>Fabrieksreset?</DialogTitle>
 			<DialogDescription>
-				Dit wist alle gebruikersgegevens op het apparaat, waaronder Wi-Fi-, MQTT- en
-				P1-instellingen en de toegangscode, en herstart het apparaat.
+				Dit wist alle gebruikersgegevens op het apparaat, waaronder Wi-Fi-, MQTT- en P1-instellingen
+				en de toegangscode, en herstart het apparaat.
 			</DialogDescription>
 		</DialogHeader>
 		<p class="text-xs font-medium text-rose-600 dark:text-rose-400">
@@ -714,14 +699,14 @@
 			<button
 				type="button"
 				onclick={() => (factoryResetOpen = false)}
-				class="h-10 rounded-xl border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+				class="h-10 rounded-sm border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
 			>
 				Annuleren
 			</button>
 			<button
 				type="button"
 				onclick={confirmFactoryReset}
-				class="h-10 rounded-xl bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
+				class="h-10 rounded-sm bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
 			>
 				Alles wissen en herstarten
 			</button>

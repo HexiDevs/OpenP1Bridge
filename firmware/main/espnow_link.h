@@ -10,9 +10,9 @@
 // ESP-NOW link attached to the always-on Wi-Fi/web stack.
 //
 // The meter node parses P1 locally and sends compact packets; the inverter node
-// receives them and feeds the normal P1 manager. Pairing is explicit (BOOT long
-// press or web UI): the nodes broadcast a discovery frame, the meter answers
-// with a freshly generated key, and both store the peer MAC + key in NVS.
+// receives them and feeds the normal P1 manager. Pairing is explicit (web UI):
+// the nodes broadcast a discovery frame, the meter answers with a freshly
+// generated key, and both store the peer MAC + key in NVS.
 
 typedef struct {
   bool active;

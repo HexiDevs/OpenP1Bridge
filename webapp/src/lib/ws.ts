@@ -51,7 +51,7 @@ const RECONNECT_MAX_MS = 10_000;
 // run.
 const HEARTBEAT_INTERVAL_MS = 4_000;
 const HEARTBEAT_TIMEOUT_MS = 10_000;
-// When the link goes quiet (notably while the lock screen is up, since the
+// When the link goes quiet (notably while the login page is up, since the
 // device sends no status then) nudge it with a `ping`. The reply refreshes
 // `lastActivity`, so the link stays alive without the server pushing a frame
 // every few seconds.
@@ -160,7 +160,7 @@ export class BridgeClient {
 			return;
 		}
 
-		// Quiet link (e.g. the lock screen): probe with a ping; the reply lands
+		// Quiet link (e.g. the login page): probe with a ping; the reply lands
 		// in the message handler and resets `lastActivity`.
 		if (idle > PING_AFTER_MS) {
 			void this.call('ping').catch(() => {});

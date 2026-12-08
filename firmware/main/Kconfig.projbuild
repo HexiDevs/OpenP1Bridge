@@ -45,9 +45,20 @@ menu "OpenP1Bridge Configuration"
         int "Boot/config button GPIO"
         default 0
         help
-            Active-low button used to switch between the configuration access
-            point and the detached ESP-NOW link, and (long press) to start
-            pairing. The production PCB wires the BOOT button to GPIO 0.
+            Active-low BOOT button. Holding it for
+            CONFIG_BUTTON_FACTORY_RESET_MS performs a full factory reset. The
+            production PCB wires the BOOT button to GPIO 0.
+
+    config BUTTON_FACTORY_RESET_MS
+        int "BOOT button factory-reset hold (ms)"
+        range 3000 30000
+        default 10000
+        help
+            How long the BOOT button must be held before the device erases all
+            settings (including Wi-Fi, MQTT, P1, passcode and the ESP-NOW pair)
+            and reboots. The status LED warns while the button is held, and the
+            reset runs when the button is released. Pairing is started from the
+            web UI, not with the button.
 
     config ESPNOW_TX_POWER
         int "ESP-NOW maximum TX power (0.25 dBm units)"

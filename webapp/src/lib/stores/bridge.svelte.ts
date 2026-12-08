@@ -125,6 +125,8 @@ class BridgeStore {
 
 	/** True while the device demands the passcode before serving any data. */
 	locked = $state(false);
+	/** True once the initial `locked` probe for this connection has completed. */
+	authResolved = $state(false);
 	/** Whether a UI passcode is configured on the device. */
 	pinEnabled = $state(false);
 	/** Set/not-set flags for the redacted secrets. */
@@ -132,7 +134,7 @@ class BridgeStore {
 	p1TokenSet = $state(false);
 	/** Remaining seconds of the wrong-passcode lockout, 0 when not locked out. */
 	pinLockoutSeconds = $state(0);
-	/** Error text shown on the lock screen. */
+	/** Error text shown on the login page. */
 	unlockError = $state<string | null>(null);
 	/** True while an unlock request is in flight. */
 	unlocking = $state(false);
@@ -277,7 +279,7 @@ class BridgeStore {
 		void this.unlock(pin);
 	}
 
-	/** "Forgot passcode" / danger zone: wipe all user data and reboot. */
+	/** Danger zone: wipe all user data and reboot. Requires an unlocked UI. */
 	factoryReset(): void {
 		this.rememberedPin = null;
 		this.beginRestart();
@@ -387,6 +389,8 @@ class BridgeStore {
 				// Reconnected after a restart: the reboot is done.
 				this.clearRestart();
 				void this.onOpen();
+			} else {
+				this.authResolved = false;
 			}
 		});
 		bridgeClient.on('settings', (params) => {
@@ -414,9 +418,10 @@ class BridgeStore {
 	/**
 	 * Ask the device once per connection whether this socket still needs the
 	 * passcode. A locked socket is refused every other method, so when it is
-	 * locked we stop there and let the lock screen drive the unlock.
+	 * locked we stop there and let the login page drive the unlock.
 	 */
 	private async onOpen(): Promise<void> {
+		this.authResolved = false;
 		try {
 			const result = await bridgeClient.call<LockedResult>('locked');
 			if (result?.locked) {
@@ -425,6 +430,7 @@ class BridgeStore {
 				// after a refresh, without having to fail a passcode first.
 				const retry = result.retry_s ?? -1;
 				this.setLockout(retry > 0 ? retry : 0);
+				this.authResolved = true;
 				this.autoUnlock();
 				return;
 			}
@@ -433,6 +439,7 @@ class BridgeStore {
 		}
 		this.locked = false;
 		this.setLockout(0);
+		this.authResolved = true;
 		await this.hydrate();
 	}
 

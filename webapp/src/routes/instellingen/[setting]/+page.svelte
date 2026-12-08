@@ -178,7 +178,7 @@
 		</p>
 		<a
 			href="/instellingen"
-			class="mt-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+			class="mt-1 rounded-sm border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
 		>
 			Terug naar instellingen
 		</a>
@@ -193,7 +193,7 @@
 					<button
 						type="button"
 						onclick={() => (draft = option.value)}
-						class={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition-colors ${
+						class={`flex items-center justify-between rounded-sm border px-4 py-3 text-left text-sm transition-colors ${
 							draft === option.value
 								? 'border-[#00bc7d] bg-[#00bc7d]/10 text-foreground'
 								: 'border-border bg-card text-muted-foreground'
@@ -208,7 +208,7 @@
 			</div>
 		{:else}
 			<div class="space-y-1.5">
-				<InputGroup class="h-11 rounded-xl bg-card shadow-sm dark:shadow-none">
+				<InputGroup class="h-11 rounded-sm bg-card">
 					<InputGroupInput
 						type={def.secret ? 'password' : def.type === 'number' ? 'number' : 'text'}
 						bind:value={draft}
@@ -241,7 +241,7 @@
 					<p class="text-[11px] leading-relaxed text-muted-foreground">
 						{def.isSet?.()
 							? 'Er is een waarde ingesteld. Laat leeg om die te behouden, of vul een nieuwe waarde in om die te vervangen.'
-							: 'Nog geen waarde ingesteld.'}
+							: ''}
 					</p>
 				{/if}
 			</div>
@@ -272,7 +272,7 @@
 								<button
 									type="button"
 									onclick={() => (draft = network.ssid)}
-									class={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${
+									class={`flex items-center justify-between gap-3 rounded-sm border px-4 py-3 text-left text-sm transition-colors ${
 										draft === network.ssid
 											? 'border-[#00bc7d] bg-[#00bc7d]/10 text-foreground'
 											: 'border-border bg-card text-muted-foreground'
@@ -328,7 +328,7 @@
 								<button
 									type="button"
 									onclick={() => (draft = value)}
-									class={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${
+									class={`flex items-center justify-between gap-3 rounded-sm border px-4 py-3 text-left text-sm transition-colors ${
 										draft === value
 											? 'border-[#00bc7d] bg-[#00bc7d]/10 text-foreground'
 											: 'border-border bg-card text-muted-foreground'
@@ -361,7 +361,7 @@
 			onclick={save}
 			disabled={!dirty}
 			size="lg"
-			class={`mb-2! h-11 w-full rounded-xl text-sm font-semibold ${
+			class={`mb-2! h-11 w-full rounded-sm text-sm font-semibold ${
 				dirty
 					? 'bg-[#00bc7d] text-white hover:bg-[#00a86f] active:bg-[#009663]'
 					: 'bg-muted text-muted-foreground'
@@ -374,7 +374,7 @@
 			<button
 				type="button"
 				onclick={clearSecret}
-				class="mb-2 w-full rounded-xl border border-rose-500/30 px-4 py-2.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+				class="mb-2 w-full rounded-sm border border-rose-500/30 px-4 py-2.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
 			>
 				Waarde wissen
 			</button>

@@ -1,16 +1,17 @@
 #pragma once
 
-#include <stdbool.h>
-
 // BOOT button behaviour.
 //
-// Long press : start ESP-NOW pairing (or reboot into pairing if the link is not
-//              initialized yet).
+// Hold for CONFIG_BUTTON_FACTORY_RESET_MS (10 s by default) and release to
+// perform a full factory reset: all stored settings, credentials, the passcode
+// and the ESP-NOW pairing are erased, then the device reboots.
 //
-// There is no mode switch anymore: Wi-Fi, the web UI and ESP-NOW always run.
+// The status LED intentionally stays off for the first part of the hold, then
+// blinks amber, shifts to orange and red while blinking faster, and finally
+// locks into the reset phase. The reset only runs on release, so an accidental
+// tap never wipes the device.
 //
-// Call after NVS is initialised.
+// Pairing is no longer part of the button; start it from the web UI.
+//
+// Call after NVS and settings are initialised.
 void boot_button_init(void);
-
-// Returns and clears the one-shot "start pairing after boot" request.
-bool boot_button_take_pair_request(void);

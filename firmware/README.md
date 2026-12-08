@@ -25,7 +25,7 @@ firmware/
 │   ├── led.{c,h}              # priority-based status LED service
 │   ├── led_status.{c,h}       # Wi-Fi/P1/ESP-NOW state -> LED policy
 │   ├── app_mode.{c,h}         # single bridge runtime mode
-│   ├── boot_button.{c,h}      # BOOT button pairing trigger
+│   ├── boot_button.{c,h}      # BOOT button factory-reset trigger
 │   ├── espnow_link.{c,h}      # ESP-NOW LR link, encryption + pairing
 │   ├── espnow_packet.{c,h}    # versioned P1/pairing wire format
 │   ├── espnow_forward.{c,h}   # meter-node P1 forwarder
@@ -282,7 +282,7 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | `unlock`         | `{pin}`        | `{unlocked:true}` or `{unlocked:false, reason, …}` |
 | `locked`         | –              | `{locked, retry_s}` (`retry_s` -1 when a code may be tried, else seconds to wait) |
 | `ping`           | –              | `{pong:true}` (liveness probe)                |
-| `factory_reset`  | –              | `{reset:true}` (wipes all user data, reboots) |
+| `factory_reset`  | –              | `{reset:true}` (unlocked socket only; wipes all user data, reboots) |
 
 `get_settings` redacts every secret key (`wifiPassword`, `apPassword`,
 `mqttPassword`, `p1Token`, `espnowKey`, `pin`) to a boolean: `true` when a value
@@ -293,7 +293,7 @@ is stored, `false` otherwise. The value is never sent back over the socket;
 
 An optional 4–6 digit passcode can gate the WebSocket UI. When enabled, every
 connection starts unauthenticated: it receives no status/settings data and every
-method except `unlock`, `locked`, `ping` and `factory_reset` is refused with
+method except `unlock`, `locked` and `ping` is refused with
 error code `-32001`. The passcode lives in the settings blob (`pin` +
 `pinEnabled`) and is staged like every other setting, so a change only takes
 effect after a restart; `get_settings` redacts it to a set/not-set boolean and
@@ -302,9 +302,10 @@ the UI at runtime, the other stored credentials (Wi-Fi/MQTT/HA) are already
 plain text in the same blob, and a 4–6 digit code cannot be protected by hashing
 anyway. Five wrong attempts lock further tries out for one minute. On connect the
 webapp asks `locked` once; `ping` carries the liveness heartbeat while the UI
-sits on the lock screen, so the server no longer pushes a frame every few
-seconds. `factory_reset` is the "forgot passcode" escape hatch: it erases the
-settings namespace and reboots, deliberately discarding all user data.
+sits on the login page, so the server no longer pushes a frame every few
+seconds. `factory_reset` is only accepted on an authenticated socket, so a
+locked device cannot be wiped remotely; hold the physical BOOT button for 10
+seconds to recover a forgotten passcode.
 
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
@@ -372,8 +373,7 @@ into the default "health" status.
 
 | State                     | Colour | Pattern          |
 | ------------------------- | ------ | ---------------- |
-| Boot                      | off    | –                |
-| Searching / Wi-Fi connect | blue   | blink            |
+| Boot / Wi-Fi connect      | amber  | blink            |
 | Pairing                   | purple | breathe          |
 | Pairing success           | green  | double blink, 3s |
 | Fallback / AP mode        | amber  | blink            |
@@ -444,12 +444,20 @@ needed. ESP-NOW attaches to the active Wi-Fi/AP channel.
 Pairing is explicit; the device no longer opens a pairing window automatically
 on boot.
 
-- Hold BOOT for 3 seconds, or press **Koppelen** in the web UI.
+- Press **Koppelen** in the web UI. The BOOT button is reserved for factory
+  reset and no longer starts pairing.
 - A pairing window stays open for `CONFIG_ESPNOW_PAIR_TIMEOUT_SEC` (purple
   breathe).
 - **Koppeling wissen** in the web UI removes the stored peer and key. Wi-Fi and
   the dashboard keep running.
 - Successful pairing shows a green double-blink for 3 seconds.
+
+Hold BOOT for `CONFIG_BUTTON_FACTORY_RESET_MS` (10 seconds by default) and
+release to perform a full factory reset: all settings, credentials, the passcode
+and the ESP-NOW pairing are erased, then the device reboots. The LED stays off
+for the first 20% of the hold (2 seconds with the default), then blinks amber,
+shifts to orange and then red while blinking faster, and shows a red
+confirmation when the reset runs. Releasing early cancels it.
 
 #### Pairing details
 
@@ -486,9 +494,13 @@ fallback access point.
 | Inverter: waiting for P1 | yellow | blink |
 | Inverter: P1 fresh | green | solid |
 | Inverter: P1 stale | orange | breathe |
+| BOOT hold: warning (after 2 s) | amber | blink (0.8 s) |
+| BOOT hold: getting closer | orange | blink (0.5 s) |
+| BOOT hold: almost armed | red | blink (0.25 s) |
+| BOOT hold: armed / reset running | red | double blink / solid |
 | Fatal init error | red | blink |
 
-When no peer is paired, the LED shows the normal Wi-Fi/P1 indication (blue while
+When no peer is paired, the LED shows the normal Wi-Fi/P1 indication (amber while
 connecting, amber in AP mode, yellow while waiting for P1, green when healthy).
 While paired, the ESP-NOW link indication above is used; the Wi-Fi connection
 state is shown in the web UI.

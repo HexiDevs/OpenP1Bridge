@@ -77,28 +77,12 @@
 		accepteert. De code wordt op het apparaat opgeslagen; een wijziging gaat in na een herstart.
 	</p>
 
-	<div class="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
-		<span class="flex items-center gap-2 text-sm font-medium text-foreground">
-			<ShieldKeyholeLinearIcon size={16} class="text-muted-foreground" />
-			Toegangscode
-		</span>
-		<span
-			class={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-				enabled
-					? 'bg-[#00bc7d]/15 text-[#00a86f] dark:text-[#00bc7d]'
-					: 'bg-muted text-muted-foreground'
-			}`}
-		>
-			{enabled ? 'Ingeschakeld' : 'Uitgeschakeld'}
-		</span>
-	</div>
-
 	<div class="space-y-3">
 		<div class="space-y-1.5">
 			<label class="text-sm font-medium text-foreground" for="pin-code">
 				{enabled ? 'Nieuwe code' : 'Code'}
 			</label>
-			<InputGroup class="h-12 rounded-xl bg-card shadow-sm dark:shadow-none">
+			<InputGroup class="h-12 rounded-sm bg-card">
 				<InputGroupInput
 					id="pin-code"
 					type="password"
@@ -114,7 +98,7 @@
 
 		<div class="space-y-1.5">
 			<label class="text-sm font-medium text-foreground" for="pin-confirm">Bevestig code</label>
-			<InputGroup class="h-12 rounded-xl bg-card shadow-sm dark:shadow-none">
+			<InputGroup class="h-12 rounded-sm bg-card">
 				<InputGroupInput
 					id="pin-confirm"
 					type="password"
@@ -142,21 +126,19 @@
 		onclick={save}
 		disabled={busy}
 		size="lg"
-		class="h-11 w-full rounded-xl bg-[#00bc7d] text-sm font-semibold text-white hover:bg-[#00a86f] active:bg-[#009663] disabled:opacity-60"
+		class="h-11 w-full rounded-sm bg-[#00bc7d] text-sm font-semibold text-white hover:bg-[#00a86f] active:bg-[#009663] disabled:opacity-60"
 	>
 		{saved ? 'Opgeslagen' : enabled ? 'Code wijzigen' : 'Inschakelen'}
 	</Button>
 
 	{#if enabled}
-		<div class="border-t border-border pt-3">
-			<button
-				type="button"
-				onclick={() => (disableOpen = true)}
-				class="w-full rounded-xl border border-rose-500/30 px-4 py-2.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
-			>
-				Toegangscode uitschakelen
-			</button>
-		</div>
+		<button
+			type="button"
+			onclick={() => (disableOpen = true)}
+			class="w-full rounded-sm border border-rose-500/30 px-4 py-2.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+		>
+			Toegangscode uitschakelen
+		</button>
 	{/if}
 
 	<p class="text-center text-[11px] leading-relaxed text-muted-foreground">
@@ -177,7 +159,7 @@
 			<button
 				type="button"
 				onclick={() => (disableOpen = false)}
-				class="h-10 rounded-xl border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+				class="h-10 rounded-sm border border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
 			>
 				Annuleren
 			</button>
@@ -185,7 +167,7 @@
 				type="button"
 				onclick={disable}
 				disabled={busy}
-				class="h-10 rounded-xl bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
+				class="h-10 rounded-sm bg-rose-500/15 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/25 dark:text-rose-400"
 			>
 				Uitschakelen
 			</button>
