@@ -5,15 +5,17 @@
 // Optional passcode lock for the web UI.
 // --------------------------------------
 // When enabled, every WebSocket connection starts unauthenticated: it receives
-// only a `lock` notification and every command except `unlock` / `reset_pin`
-// is refused, so no status, P1, settings or log data leaks before the correct
-// passcode is entered.
+// no status/settings data and every command except `unlock`, `locked`, `ping`
+// and `factory_reset` is refused, so nothing leaks before the correct passcode
+// is entered.
 //
-// The passcode is stored in a dedicated NVS namespace, separate from the
-// regular settings blob (so `get_settings` can never expose it). It is kept in
-// plain text on purpose: the passcode only gates the UI at runtime, the other
-// stored credentials (Wi-Fi/MQTT/HA) are already plain text in the settings
-// blob, and a 4-6 digit code cannot be protected by hashing anyway.
+// The passcode lives in the settings blob as the `pin` key (staged like every
+// other setting, so a change only takes effect after a restart) with the
+// `pinEnabled` flag next to it. `get_settings` redacts `pin`, so it is never
+// handed back over the socket. It is kept in plain text on purpose: the
+// passcode only gates the UI at runtime, the other stored credentials
+// (Wi-Fi/MQTT/HA) are already plain text in the same blob, and a 4-6 digit code
+// cannot be protected by hashing anyway.
 
 // Result of a passcode check.
 typedef enum {
@@ -22,7 +24,8 @@ typedef enum {
   PIN_LOCK_RATE_LIMITED,  // too many attempts; try again later
 } pin_lock_result_t;
 
-// Load the stored passcode state. Requires NVS to be initialised first.
+// Load the passcode state from the active settings. Requires settings_init()
+// to have run, and the settings to have been committed (i.e. after a restart).
 void pin_lock_init(void);
 
 // Whether the passcode lock is currently enabled.
@@ -37,16 +40,6 @@ bool pin_lock_valid_pin(const char *pin);
 // receives the seconds to wait.
 pin_lock_result_t pin_lock_verify(const char *pin, int *attempts_left,
                                   int *retry_after_s);
-
-// Enable the lock, replacing any existing passcode. Must pass a valid pin.
-void pin_lock_set(const char *pin);
-
-// Disable the lock and forget the stored passcode.
-void pin_lock_disable(void);
-
-// Wipe all user data (settings + passcode) from NVS. Does not reboot; the
-// caller is responsible for restarting the device afterwards.
-void pin_lock_factory_reset(void);
 
 // --- Per-socket authentication ---------------------------------------------
 // Sockets are tracked by descriptor. A descriptor that has never been seen is

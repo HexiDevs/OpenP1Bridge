@@ -280,24 +280,31 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | `espnow_clear_pairing` | –        | `{paired:false}`                               |
 | `restart`        | –              | `{restarting:true}`                           |
 | `unlock`         | `{pin}`        | `{unlocked:true}` or `{unlocked:false, reason, …}` |
-| `get_pin_status` | –              | `{enabled}`                                   |
-| `set_pin`        | `{pin}` or `{enabled:false}` | `{enabled}`                     |
-| `reset_pin`      | –              | `{reset:true}` (wipes all user data, reboots) |
+| `locked`         | –              | `{locked}` (whether this socket needs the passcode) |
+| `ping`           | –              | `{pong:true}` (liveness probe)                |
+| `factory_reset`  | –              | `{reset:true}` (wipes all user data, reboots) |
+
+`get_settings` redacts every secret key (`wifiPassword`, `apPassword`,
+`mqttPassword`, `p1Token`, `espnowKey`, `pin`) to a boolean: `true` when a value
+is stored, `false` otherwise. The value is never sent back over the socket;
+`set_settings` still accepts the real strings to write them.
 
 #### Passcode lock
 
 An optional 4–6 digit passcode can gate the WebSocket UI. When enabled, every
-connection starts unauthenticated: it is sent only a `lock` notification and
-every method except `unlock` and `reset_pin` is refused with error code
-`-32001`. The passcode is stored in the `pinlock` NVS namespace, kept out of the
-settings blob so `get_settings` cannot expose it. It is stored in plain text on
-purpose: the passcode only gates the UI at runtime, the other stored credentials
-(Wi-Fi/MQTT/HA) are already plain text in the settings blob, and a 4–6 digit code
-cannot be protected by hashing anyway. Five wrong attempts lock further tries out
-for one minute. `reset_pin` is the "forgot passcode" escape hatch: it erases the
-settings and pinlock namespaces and reboots, deliberately discarding all user
-data. The `lock` notification is also re-sent every few seconds to locked clients
-so the webapp's heartbeat does not treat the link as dead.
+connection starts unauthenticated: it receives no status/settings data and every
+method except `unlock`, `locked`, `ping` and `factory_reset` is refused with
+error code `-32001`. The passcode lives in the settings blob (`pin` +
+`pinEnabled`) and is staged like every other setting, so a change only takes
+effect after a restart; `get_settings` redacts it to a set/not-set boolean and
+never exposes it. It is stored in plain text on purpose: the passcode only gates
+the UI at runtime, the other stored credentials (Wi-Fi/MQTT/HA) are already
+plain text in the same blob, and a 4–6 digit code cannot be protected by hashing
+anyway. Five wrong attempts lock further tries out for one minute. On connect the
+webapp asks `locked` once; `ping` carries the liveness heartbeat while the UI
+sits on the lock screen, so the server no longer pushes a frame every few
+seconds. `factory_reset` is the "forgot passcode" escape hatch: it erases the
+settings namespace and reboots, deliberately discarding all user data.
 
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a

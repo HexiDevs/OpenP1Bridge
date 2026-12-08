@@ -27,6 +27,8 @@ export interface SettingDef {
 	options?: SettingOption[];
 	/** Huidige waarde als string, voor het formulier. */
 	get: () => string;
+	/** Voor geheime velden: of het apparaat al een waarde heeft opgeslagen. */
+	isSet?: () => boolean;
 	/** Optionele extra validatie; retourneert een foutmelding of null. */
 	validate?: (raw: string) => string | null;
 	/** Optionele netwerkscan voor velden zoals de Wi-Fi SSID. */
@@ -94,7 +96,10 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		secret: true,
 		placeholder: '••••••••',
-		get: () => bridge.pending.wifiPassword ?? bridge.wifiPassword,
+		// Secrets are never sent back by the device; the field starts empty and
+		// only sends a value when you type a new one.
+		get: () => '',
+		isSet: () => bridge.wifiPasswordSet,
 		save: (raw) => bridge.update({ wifiPassword: raw })
 	},
 	'ap-ssid': {
@@ -122,7 +127,8 @@ export const settings: Record<string, SettingDef> = {
 			raw.length === 0 || raw.length >= 8
 				? null
 				: 'Minimaal 8 tekens, of laat leeg voor een open netwerk',
-		get: () => bridge.pending.apPassword ?? bridge.apPassword,
+		get: () => '',
+		isSet: () => bridge.apPasswordSet,
 		save: (raw) => bridge.update({ apPassword: raw })
 	},
 	'ip-mode': {
@@ -186,7 +192,8 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		secret: true,
 		placeholder: '••••••••',
-		get: () => bridge.pending.mqttPassword ?? bridge.mqttPassword,
+		get: () => '',
+		isSet: () => bridge.mqttPasswordSet,
 		save: (raw) => bridge.update({ mqttPassword: raw })
 	},
 	'mqtt-base-topic': {
@@ -291,7 +298,8 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		secret: true,
 		placeholder: 'eyJ0eXAiOiJKV1Qi...',
-		get: () => bridge.pending.p1Token ?? bridge.p1Token,
+		get: () => '',
+		isSet: () => bridge.p1TokenSet,
 		save: (raw) => bridge.update({ p1Token: raw.trim() })
 	},
 	'p1-power-entity': {
@@ -424,6 +432,10 @@ export function formatP1Source(source: string): string {
 export function settingValue(id: string): string {
 	const def = settings[id];
 	if (!def) return '';
+
+	if (def.secret) {
+		return def.isSet?.() ? '••••••••' : 'Niet ingesteld';
+	}
 
 	const raw = def.get();
 	if (def.type === 'select') {

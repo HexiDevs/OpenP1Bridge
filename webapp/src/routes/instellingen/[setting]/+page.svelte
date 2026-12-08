@@ -144,6 +144,13 @@
 			}
 		}, 550);
 	}
+
+	/** Store an empty value so the device forgets the secret. */
+	function clearSecret() {
+		if (!def?.secret) return;
+		draft = '';
+		save();
+	}
 </script>
 
 <svelte:head>
@@ -227,6 +234,14 @@
 						{:else}
 							Maximaal {def.max}
 						{/if}
+					</p>
+				{/if}
+
+				{#if def.secret}
+					<p class="text-[11px] leading-relaxed text-muted-foreground">
+						{def.isSet?.()
+							? 'Er is een waarde ingesteld. Laat leeg om die te behouden, of vul een nieuwe waarde in om die te vervangen.'
+							: 'Nog geen waarde ingesteld.'}
 					</p>
 				{/if}
 			</div>
@@ -354,6 +369,17 @@
 		>
 			{saved ? 'Opgeslagen' : 'Opslaan'}
 		</Button>
+
+		{#if def.secret && def.isSet?.()}
+			<button
+				type="button"
+				onclick={clearSecret}
+				class="mb-2 w-full rounded-xl border border-rose-500/30 px-4 py-2.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+			>
+				Waarde wissen
+			</button>
+		{/if}
+
 		<p class="text-center text-[11px] leading-relaxed text-muted-foreground">
 			Wijzigingen worden pas toegepast nadat je de bridge herstart.
 		</p>

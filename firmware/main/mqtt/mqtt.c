@@ -23,6 +23,10 @@ static esp_mqtt_client_handle_t s_client;
 static bool s_started;
 static bool s_enabled;
 static bool s_connected;
+// TODO: this activation flag is MQTT-local, but it is really the bridge's
+// central "enabled" state (also toggled from the web UI via set_activated).
+// Promote it to a dedicated bridge-enabled module once the inverter support
+// lands and the state has more than one consumer.
 static bool s_activated = true;
 
 static char s_base_topic[64] = "p1bridge";
