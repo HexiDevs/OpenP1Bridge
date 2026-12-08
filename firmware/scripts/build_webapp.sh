@@ -11,8 +11,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WEBAPP="$ROOT/webapp"
 DEST="$ROOT/firmware/www"
-# Marker produced by prepare_www.sh; its mtime tracks the last staging.
-MARKER="$DEST/index.html.gz"
+# Marker produced by prepare_www.sh; its mtime tracks the last staging. This
+# must not depend on a specific output file (the SPA fallback is 200.html).
+MARKER="$DEST/.staged"
 
 need_build=1
 if [[ -f "$MARKER" ]]; then

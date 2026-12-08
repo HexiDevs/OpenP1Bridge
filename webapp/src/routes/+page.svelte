@@ -1,6 +1,7 @@
 <script lang="ts">
 	import EnergyFlow from '#lib/components/EnergyFlow.svelte';
 	import UsageChart from '#lib/components/UsageChart.svelte';
+	import { formatP1Source } from '#lib/settings.js';
 	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
 
 	const powerPoints = $derived.by(() =>
@@ -27,7 +28,7 @@
 	);
 	const p1ViaEspnow = $derived(p1ActualSource === 'espnow');
 	const p1SourceLabel = $derived(
-		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? p1ActualSource
+		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? formatP1Source(p1ActualSource)
 	);
 </script>
 
