@@ -106,6 +106,8 @@ export interface SettingsState {
 /** Reply shape for the `locked` command. */
 export interface LockedResult {
 	locked: boolean;
+	/** -1 when a passcode may be tried now, else the seconds still to wait. */
+	retry_s: number;
 }
 
 /** Reply shape for `unlock`. Always a result, never a JSON-RPC error. */

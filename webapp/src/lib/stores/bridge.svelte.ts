@@ -421,6 +421,10 @@ class BridgeStore {
 			const result = await bridgeClient.call<LockedResult>('locked');
 			if (result?.locked) {
 				this.locked = true;
+				// Restore an in-progress lockout so the countdown shows right
+				// after a refresh, without having to fail a passcode first.
+				const retry = result.retry_s ?? -1;
+				this.setLockout(retry > 0 ? retry : 0);
 				this.autoUnlock();
 				return;
 			}
@@ -428,6 +432,7 @@ class BridgeStore {
 			// Firmware without the `locked` probe: fall through and hydrate.
 		}
 		this.locked = false;
+		this.setLockout(0);
 		await this.hydrate();
 	}
 

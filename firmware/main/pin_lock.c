@@ -129,8 +129,15 @@ pin_lock_result_t pin_lock_verify(const char *pin, int *attempts_left,
   return PIN_LOCK_WRONG;
 }
 
-void pin_lock_mark_connect(int fd) {
-  if (fd >= 0 && fd < PIN_LOCK_FD_MAX) {
+int pin_lock_retry_after_s(void) {
+  int64_t now = esp_timer_get_time() / 1000;
+  if (s_locked_until_ms > now) {
+    return (int)((s_locked_until_ms - now + 999) / 1000);
+  }
+  return -1;
+}
+
+void pin_lock_mark_connect(int fd) {  if (fd >= 0 && fd < PIN_LOCK_FD_MAX) {
     s_fd_auth[fd] = false;
   }
 }
