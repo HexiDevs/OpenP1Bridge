@@ -171,7 +171,8 @@ export const settings: Record<string, SettingDef> = {
 		id: 'mqtt-username',
 		label: 'MQTT-gebruikersnaam',
 		advanced: true,
-		description: 'Optionele gebruikersnaam voor de MQTT-broker. Laat leeg als de broker geen aanmelding vereist.',
+		description:
+			'Optionele gebruikersnaam voor de MQTT-broker. Laat leeg als de broker geen aanmelding vereist.',
 		type: 'text',
 		placeholder: 'mqtt',
 		get: () => bridge.pending.mqttUsername ?? bridge.mqttUsername,
@@ -254,11 +255,11 @@ export const settings: Record<string, SettingDef> = {
 			'Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen.',
 		type: 'select',
 		options: [
-			{ value: 'local', label: 'Lokale P1 (DSMR UART)' },
-			{ value: 'homewizard', label: 'HomeWizard P1 (lokaal)' },
-			{ value: 'esphome', label: 'ESPHome / slimmelezer (MQTT)', advanced: true },
-			{ value: 'homeassistant', label: 'Home Assistant', advanced: true },
-			{ value: 'espnow', label: 'ESP-NOW', advanced: true }
+			{ value: 'local', label: 'Ingebouwde P1' },
+			{ value: 'homewizard', label: 'HomeWizard P1' },
+			{ value: 'esphome', label: 'ESPHome / slimmelezer (MQTT)' },
+			{ value: 'homeassistant', label: 'Home Assistant' },
+			{ value: 'espnow', label: 'ESP-NOW' }
 		],
 		get: () => bridge.pending.p1Source ?? bridge.p1Source,
 		save: (raw) => bridge.update({ p1Source: raw as P1Source })
@@ -408,6 +409,15 @@ const advancedP1Sources: P1Source[] = ['esphome', 'homeassistant', 'espnow'];
 
 export function isAdvancedP1Source(source: P1Source): boolean {
 	return advancedP1Sources.includes(source);
+}
+
+/**
+ * Weergavenaam voor een P1-bron. Gebruikt de statische optielijst, zodat de UI
+ * al klopt voordat de firmware `get_p1_sources` heeft beantwoord (voorkomt een
+ * korte flits van de ruwe id, zoals "homewizard").
+ */
+export function formatP1Source(source: string): string {
+	return settings['p1-source']?.options?.find((option) => option.value === source)?.label ?? source;
 }
 
 /** Weergavewaarde voor de instellingenlijst. */
