@@ -148,10 +148,7 @@ cJSON *p1_snapshot_json(void) {
   cJSON_AddNumberToObject(o, "energy_import_kwh", r.energy_import_kwh);
   cJSON_AddNumberToObject(o, "energy_export_kwh", r.energy_export_kwh);
   cJSON_AddNumberToObject(o, "gas_m3", r.gas_m3);
-  cJSON_AddNumberToObject(o, "voltage_v", r.voltage_v);
-  cJSON_AddNumberToObject(o, "current_a", r.current_a);
-  // Per-phase voltages/currents. `voltage_v`/`current_a` above are L1 for
-  // backward compatibility; these make all three phases explicit.
+  // Per-phase voltages/currents (L1..L3).
   cJSON_AddNumberToObject(o, "voltage_l1_v", r.voltage_v);
   cJSON_AddNumberToObject(o, "voltage_l2_v", r.voltage_l2_v);
   cJSON_AddNumberToObject(o, "voltage_l3_v", r.voltage_l3_v);

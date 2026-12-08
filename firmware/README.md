@@ -33,6 +33,7 @@ firmware/
 │   ├── rs485.{c,h}            # RS485 heartbeat service (TX 10/RX 11/CON 40)
 │   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
 │   ├── status.{c,h}           # shared status payload + periodic WS push
+│   ├── hardware.{c,h}         # static board facts for get_hardware
 │   ├── p1/                    # P1 manager, source plugins, parsers, HTTP helper
 │   │   ├── p1.{c,h}           # P1 manager: active reading + plugin registry
 │   │   ├── p1_source.h        # P1 source plugin interface (p1_reading_t, sink)
@@ -43,6 +44,21 @@ firmware/
 │   │   ├── p1_source_homewizard.c # plugin: HomeWizard local REST API (v1/v2)
 │   │   ├── p1_source_homeassistant.c # plugin: Home Assistant REST API
 │   │   └── p1_source_espnow.c # plugin: ESP-NOW receiver (inverter node)
+│   ├── mqtt/                  # bridge MQTT client (two-way: status out, control in)
+│   │   ├── mqtt.{c,h}         # core: connect, dispatch, publish, activation
+│   │   ├── mqtt_types.h       # mqtt_setter_t / mqtt_handler_t extension points
+│   │   ├── mqtt_setters.c     # setter registry (published values)
+│   │   ├── mqtt_handlers.c    # handler registry (subscribed commands)
+│   │   ├── mqtt_discovery.c   # Home Assistant discovery from setter metadata
+│   │   ├── handlers/          # one file per subscribed topic
+│   │   │   └── handler_activated.c
+│   │   └── setters/           # one file per published value
+│   │       ├── setter_status.c
+│   │       ├── setter_power.c
+│   │       ├── setter_energy_import.c
+│   │       ├── setter_energy_export.c
+│   │       ├── setter_gas.c
+│   │       └── setter_activated.c
 │   ├── http_server.{c,h}      # static/gzip SPA server + /ws registration
 │   ├── ota.{c,h}              # POST /api/ota: combined app+LittleFS upload
 │   ├── websocket.{c,h}        # /ws endpoint, send + broadcast queue
@@ -255,6 +271,7 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | Method           | Params         | Result                                        |
 | ---------------- | -------------- | --------------------------------------------- |
 | `get_status`     | –              | version, uptime, Wi-Fi, LED, power input, P1 |
+| `get_hardware`   | –              | chip, flash, framework, partitions, LittleFS, LED/P1 wiring |
 | `get_settings`   | –              | `{active, pending, has_pending}`              |
 | `set_settings`   | partial object | updated settings state + push                 |
 | `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}`             |
@@ -262,6 +279,33 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | `espnow_start_pairing` | –        | `{pairing:true}`                               |
 | `espnow_clear_pairing` | –        | `{paired:false}`                               |
 | `restart`        | –              | `{restarting:true}`                           |
+| `unlock`         | `{pin}`        | `{unlocked:true}` or `{unlocked:false, reason, …}` |
+| `locked`         | –              | `{locked, retry_s}` (`retry_s` -1 when a code may be tried, else seconds to wait) |
+| `ping`           | –              | `{pong:true}` (liveness probe)                |
+| `factory_reset`  | –              | `{reset:true}` (wipes all user data, reboots) |
+
+`get_settings` redacts every secret key (`wifiPassword`, `apPassword`,
+`mqttPassword`, `p1Token`, `espnowKey`, `pin`) to a boolean: `true` when a value
+is stored, `false` otherwise. The value is never sent back over the socket;
+`set_settings` still accepts the real strings to write them.
+
+#### Passcode lock
+
+An optional 4–6 digit passcode can gate the WebSocket UI. When enabled, every
+connection starts unauthenticated: it receives no status/settings data and every
+method except `unlock`, `locked`, `ping` and `factory_reset` is refused with
+error code `-32001`. The passcode lives in the settings blob (`pin` +
+`pinEnabled`) and is staged like every other setting, so a change only takes
+effect after a restart; `get_settings` redacts it to a set/not-set boolean and
+never exposes it. It is stored in plain text on purpose: the passcode only gates
+the UI at runtime, the other stored credentials (Wi-Fi/MQTT/HA) are already
+plain text in the same blob, and a 4–6 digit code cannot be protected by hashing
+anyway. Five wrong attempts lock further tries out for one minute. On connect the
+webapp asks `locked` once; `ping` carries the liveness heartbeat while the UI
+sits on the lock screen, so the server no longer pushes a frame every few
+seconds. `factory_reset` is the "forgot passcode" escape hatch: it erases the
+settings namespace and reboots, deliberately discarding all user data.
+
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
 `void cmd_<name>(command_ctx_t *)` and add one row to `k_commands[]` in
@@ -481,8 +525,7 @@ trend buffers as `[t_ms, value]` pairs (oldest first): `power_history` (last
 ~20 s, one sample per second) and `gas_history` (last ~10 min, one sample every
 30 s, values relative to the start of the window so the chart rises from zero).
 
-The reading itself includes per-phase values: `voltage_v`/`current_a` (phase L1,
-kept for backward compatibility) plus explicit `voltage_l1_v`, `voltage_l2_v`,
+The reading itself includes per-phase values: `voltage_l1_v`, `voltage_l2_v`,
 `voltage_l3_v`, `current_l1_a`, `current_l2_a` and `current_l3_a`. On a
 single-phase meter the L2/L3 fields are 0.
 Adding a source is one new `p1_source_*.c` file, one row in the registry in
@@ -495,6 +538,57 @@ the host:
 gcc -I main/p1 -I managed_components/espressif__cjson/cJSON \
     test/test_dsmr.c main/p1/p1_dsmr.c -o /tmp/test_dsmr && /tmp/test_dsmr
 ```
+
+### MQTT bridge (two-way)
+
+`main/mqtt/` is a small, two-way MQTT client that is independent of the P1
+source plugins (the `esphome` source keeps its own client; both may point at the
+same broker). It is opt-in: enable the **MQTT** toggle in the advanced settings
+(`mqttEnabled`) and set a broker (`mqttBroker`, optionally `mqttUsername` /
+`mqttPassword`). The topic prefix is `mqttBaseTopic` (default `p1bridge`).
+
+Topics (under the configured base topic):
+
+| Topic                       | Direction       | Payload                                          |
+| --------------------------- | --------------- | ------------------------------------------------ |
+| `<base>/status`             | out (retained)  | `running` / `disabled` / `p1Error`               |
+| `<base>/power`              | out             | signed watts                                     |
+| `<base>/energy_import`      | out             | kWh                                              |
+| `<base>/energy_export`      | out             | kWh                                              |
+| `<base>/gas`                | out             | m³                                               |
+| `<base>/activated/state`    | out (retained)  | `true` / `false`                                 |
+| `<base>/activated`          | in              | `true` / `false` (also `1`/`0`, `on`/`off`)      |
+
+The device publishes a retained last-will `offline` on `<base>/status`, so a
+broker or consumer can detect a dropped connection. `disabled` is reported while
+the bridge is deactivated, `p1Error` when no valid P1 reading has arrived within
+`watchdogSec`, and `running` otherwise. (A `transformerError` state will follow
+once the Modbus/SunSpec layer can detect missing inverter requests.)
+
+Bridge activation is runtime state (default on, not persisted). It is set by the
+`<base>/activated` MQTT topic or by the web UI's power toggle through the
+`set_activated` JSON-RPC command, and echoed on `<base>/activated/state` and in
+the `status` payload.
+
+When `mqttHomeAssistant` is on (default), the device also publishes retained
+Home Assistant MQTT discovery messages on
+`homeassistant/<component>/<node>/<object>/config`, derived entirely from the
+setter metadata, so the entities (power, status, energy, gas and an activation
+switch) appear automatically.
+
+#### Extending it
+
+The client is built from two registries, mirroring the P1 source plugins:
+
+- **Setters** (`mqtt/setters/`) publish one value each and optionally declare
+  its Home Assistant discovery metadata. A setter either polls (`read`) or is
+  pushed to with `mqtt_set_double/bool/str("id", …)`; the core owns the topic,
+  the payload format and the discovery message.
+- **Handlers** (`mqtt/handlers/`) react to one subscribed topic suffix.
+
+Adding a metric or a command is one new file plus one registry row in
+`mqtt_setters.c` / `mqtt_handlers.c`; nothing else in the firmware needs to
+change. `mqtt_get_status()` feeds the `mqtt` object in the `status` payload.
 
 ### Settings lifecycle
 

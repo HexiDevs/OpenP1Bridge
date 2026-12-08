@@ -17,12 +17,16 @@
 	});
 
 	const setting = $derived(settingId ? settings[settingId] : undefined);
+	// Detail pages that are not regular settings and need their own title.
+	const customDetailTitles: Record<string, string> = { toegangscode: 'Toegangscode' };
+	const customTitle = $derived(settingId ? customDetailTitles[settingId] : undefined);
 	// The logs page is a detail page too (it has its own back button/title).
 	const isLogs = $derived(page.url.pathname === '/instellingen/logs');
-	const isDetail = $derived(!!setting || isLogs);
+	const isDetail = $derived(!!setting || !!customTitle || isLogs);
 
 	const title = $derived.by(() => {
 		if (setting) return setting.label;
+		if (customTitle) return customTitle;
 		if (isLogs) return 'Logs';
 		const path = page.url.pathname;
 		if (path.startsWith('/apparaten')) return 'Apparaten';

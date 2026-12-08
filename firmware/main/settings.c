@@ -46,6 +46,11 @@ static cJSON *build_defaults(void) {
   cJSON_AddStringToObject(o, "ipMode", "dhcp");
   cJSON_AddStringToObject(o, "ipAddress", "192.168.1.42");
   cJSON_AddStringToObject(o, "mqttBroker", "192.168.1.10:1883");
+  cJSON_AddBoolToObject(o, "mqttEnabled", false);
+  cJSON_AddStringToObject(o, "mqttUsername", "");
+  cJSON_AddStringToObject(o, "mqttPassword", "");
+  cJSON_AddStringToObject(o, "mqttBaseTopic", "p1bridge");
+  cJSON_AddBoolToObject(o, "mqttHomeAssistant", true);
   cJSON_AddNumberToObject(o, "watchdogSec", 5);
   cJSON_AddNumberToObject(o, "ledBrightness", 30);
   cJSON_AddNumberToObject(o, "sunspecId", 2);
@@ -56,6 +61,10 @@ static cJSON *build_defaults(void) {
   cJSON_AddBoolToObject(o, "espnowLr", false);
   cJSON_AddStringToObject(o, "espnowPeer", "");
   cJSON_AddStringToObject(o, "espnowKey", "");
+  // UI passcode. Kept in the settings blob (staged like everything else) and
+  // redacted on read; the lock only takes effect after a restart.
+  cJSON_AddBoolToObject(o, "pinEnabled", false);
+  cJSON_AddStringToObject(o, "pin", "");
   cJSON_AddStringToObject(o, "p1Source", "local");
   cJSON_AddStringToObject(o, "p1Host", "");
   cJSON_AddStringToObject(o, "p1Token", "");
@@ -68,6 +77,48 @@ static cJSON *build_defaults(void) {
   cJSON_AddStringToObject(o, "p1EnergyImportTopic", "");
   cJSON_AddStringToObject(o, "p1EnergyExportTopic", "");
   return o;
+}
+
+// Keys whose values are secrets. `get_settings` redacts them to a
+// present/absent boolean, so the web UI can render "set / not set" without the
+// device ever handing a credential back over the socket. `set_settings` still
+// accepts the real (string) values, since that is how they are written.
+static const char *k_secret_keys[] = {
+    "wifiPassword", "apPassword", "mqttPassword",
+    "p1Token", "espnowKey", "pin",
+};
+
+static bool is_secret_key(const char *key) {
+  size_t count = sizeof(k_secret_keys) / sizeof(k_secret_keys[0]);
+  for (size_t i = 0; i < count; i++) {
+    if (strcmp(key, k_secret_keys[i]) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Duplicate `src`, replacing every secret value with a boolean: true when a
+// non-empty string is stored, false otherwise.
+static cJSON *redacted_duplicate(const cJSON *src) {
+  cJSON *out = cJSON_CreateObject();
+  if (!out || !cJSON_IsObject(src)) {
+    return out;
+  }
+  const cJSON *item = NULL;
+  cJSON_ArrayForEach(item, src) {
+    if (!item->string) {
+      continue;
+    }
+    if (is_secret_key(item->string)) {
+      bool set = cJSON_IsString(item) && item->valuestring &&
+                 item->valuestring[0] != '\0';
+      cJSON_AddBoolToObject(out, item->string, set);
+    } else {
+      cJSON_AddItemToObject(out, item->string, cJSON_Duplicate(item, true));
+    }
+  }
+  return out;
 }
 
 // Overlay every top-level key of `patch` onto `target` (wholesale replace).
@@ -202,10 +253,20 @@ bool settings_commit_and_save(void) {
   return true;
 }
 
+void settings_erase_all(void) {
+  nvs_handle_t handle;
+  if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) {
+    return;
+  }
+  nvs_erase_all(handle);
+  nvs_commit(handle);
+  nvs_close(handle);
+}
+
 cJSON *settings_state_json(void) {
   cJSON *o = cJSON_CreateObject();
-  cJSON_AddItemToObject(o, "active", cJSON_Duplicate(s_active, true));
-  cJSON_AddItemToObject(o, "pending", cJSON_Duplicate(s_pending, true));
+  cJSON_AddItemToObject(o, "active", redacted_duplicate(s_active));
+  cJSON_AddItemToObject(o, "pending", redacted_duplicate(s_pending));
   cJSON_AddBoolToObject(o, "has_pending", settings_has_pending());
   return o;
 }

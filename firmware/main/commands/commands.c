@@ -4,6 +4,7 @@
 
 #include "app_config.h"
 #include "jsonrpc.h"
+#include "pin_lock.h"
 #include "websocket.h"
 
 #include "esp_log.h"
@@ -13,6 +14,7 @@ static const char *TAG = APP_LOG_TAG;
 // One handler per command. Adding a command means adding a file and one row
 // below.
 extern void cmd_get_status(command_ctx_t *ctx);
+extern void cmd_get_hardware(command_ctx_t *ctx);
 extern void cmd_get_settings(command_ctx_t *ctx);
 extern void cmd_set_settings(command_ctx_t *ctx);
 extern void cmd_wifi_scan(command_ctx_t *ctx);
@@ -22,7 +24,12 @@ extern void cmd_set_logs_live(command_ctx_t *ctx);
 extern void cmd_discover_p1(command_ctx_t *ctx);
 extern void cmd_espnow_start_pairing(command_ctx_t *ctx);
 extern void cmd_espnow_clear_pairing(command_ctx_t *ctx);
+extern void cmd_set_activated(command_ctx_t *ctx);
 extern void cmd_restart(command_ctx_t *ctx);
+extern void cmd_unlock(command_ctx_t *ctx);
+extern void cmd_locked(command_ctx_t *ctx);
+extern void cmd_ping(command_ctx_t *ctx);
+extern void cmd_factory_reset(command_ctx_t *ctx);
 
 typedef struct {
   const char *method;
@@ -31,6 +38,7 @@ typedef struct {
 
 static const command_entry_t k_commands[] = {
     {"get_status", cmd_get_status},
+    {"get_hardware", cmd_get_hardware},
     {"get_settings", cmd_get_settings},
     {"set_settings", cmd_set_settings},
     {"wifi_scan", cmd_wifi_scan},
@@ -40,11 +48,25 @@ static const command_entry_t k_commands[] = {
     {"discover_p1", cmd_discover_p1},
     {"espnow_start_pairing", cmd_espnow_start_pairing},
     {"espnow_clear_pairing", cmd_espnow_clear_pairing},
+    {"set_activated", cmd_set_activated},
     {"restart", cmd_restart},
+    {"unlock", cmd_unlock},
+    {"locked", cmd_locked},
+    {"ping", cmd_ping},
+    {"factory_reset", cmd_factory_reset},
 };
 
 static const size_t k_commands_count =
     sizeof(k_commands) / sizeof(k_commands[0]);
+
+// The only methods reachable while the device is passcode-locked and this
+// socket has not been unlocked yet. `locked` and `ping` are the client's
+// read-only probes (state + liveness); `unlock` authenticates and
+// `factory_reset` is the deliberate escape hatch.
+static bool method_allowed_when_locked(const char *method) {
+  return strcmp(method, "unlock") == 0 || strcmp(method, "locked") == 0 ||
+         strcmp(method, "ping") == 0 || strcmp(method, "factory_reset") == 0;
+}
 
 void cmd_result(command_ctx_t *ctx, cJSON *result) {
   ctx->result = result;
@@ -78,6 +100,16 @@ void commands_dispatch(int fd, const char *text) {
     return;
   }
 
+  // While passcode-locked, only the unlock/factory-reset methods are reachable
+  // and everything else is refused before it can leak any data.
+  if (!pin_lock_fd_authenticated(fd) && !method_allowed_when_locked(req.method)) {
+    ESP_LOGW(TAG, "Refused '%s' on locked socket (fd=%d)", req.method, fd);
+    send_error(fd, req.has_id ? req.id : JSONRPC_NO_ID, JSONRPC_LOCKED,
+               "Device locked");
+    cJSON_Delete(root);
+    return;
+  }
+
   void (*handler)(command_ctx_t *) = NULL;
   for (size_t i = 0; i < k_commands_count; i++) {
     if (strcmp(k_commands[i].method, req.method) == 0) {
@@ -97,6 +129,7 @@ void commands_dispatch(int fd, const char *text) {
   command_ctx_t ctx = {
       .id = req.id,
       .has_id = req.has_id,
+      .fd = fd,
       .params = req.params,
   };
   handler(&ctx);

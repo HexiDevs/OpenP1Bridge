@@ -57,7 +57,7 @@
 	},
 	{
 		"label": "Webapp: Build & Flash LittleFS",
-		"command": "cd webapp && bun run build && cd .. && bash firmware/scripts/prepare_www.sh && . $IDF_PATH/export.sh && cd firmware && idf.py build && bash scripts/flash.sh storage",
+		"command": "cd webapp && bun run build && cd .. && bash firmware/scripts/prepare_www.sh && . $IDF_PATH/export.sh && cd firmware && idf.py build && bash scripts/storage_usage.sh && bash scripts/flash.sh storage",
 		"use_new_terminal": false,
 		"allow_concurrent_runs": false
 	},
@@ -102,5 +102,12 @@
 		"command": ". $IDF_PATH/export.sh && cd firmware && idf.py menuconfig",
 		"use_new_terminal": true,
 		"allow_concurrent_runs": false
+	},
+	{
+		"label": "Start MQTT server",
+		"command": "bash scripts/mqtt-server.sh --open",
+		"use_new_terminal": false,
+		"allow_concurrent_runs": false,
+		"reveal": "always"
 	}
 ]

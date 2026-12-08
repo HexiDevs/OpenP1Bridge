@@ -1,13 +1,16 @@
 import type {
 	BridgeStatus,
 	EspnowStatus,
+	HardwareInfo,
 	IpMode,
+	LockedResult,
 	NodeHealth,
 	P1Data,
 	P1Source,
 	P1SourceInfo,
 	PowerInput,
-	SettingsState
+	SettingsState,
+	UnlockResult
 } from '#lib/types.js';
 import { bridgeClient } from '#lib/ws.js';
 
@@ -15,18 +18,28 @@ export interface EditableSettings {
 	name: string;
 	hostname: string;
 	wifiSsid: string;
+	/** Write-only: the firmware only ever returns a set/not-set boolean. */
 	wifiPassword: string;
 	apMode: boolean;
 	apSsid: string;
 	apPassword: string;
 	ipMode: IpMode;
 	ipAddress: string;
+	mqttEnabled: boolean;
 	mqttBroker: string;
+	mqttUsername: string;
+	mqttPassword: string;
+	mqttBaseTopic: string;
+	mqttHomeAssistant: boolean;
 	watchdogSec: number;
 	ledBrightness: number;
 	sunspecId: number;
 	baudRate: number;
 	espnowLr: boolean;
+	espnowKey: string;
+	/** Write-only UI passcode; enabling it requires a restart. */
+	pinEnabled: boolean;
+	pin: string;
 	p1Source: P1Source;
 	p1Host: string;
 	p1Token: string;
@@ -46,10 +59,10 @@ const EMPTY_P1: P1Data = {
 	energy_import_kwh: 0,
 	energy_export_kwh: 0,
 	gas_m3: 0,
-	voltage_v: 0,
-	current_a: 0,
 	last_update_ms: 0,
-	source: ''
+	source: '',
+	power_history: [],
+	gas_history: []
 };
 
 const EMPTY_POWER_INPUT: PowerInput = {
@@ -60,11 +73,7 @@ const EMPTY_POWER_INPUT: PowerInput = {
 };
 
 // The firmware keeps the trend buffers on-device: power over the last ~20 s and
-// gas (relative to the window start) over the last ~10 min. These constants are
-// only used as a fallback for older firmware that does not send the buffers.
-const HISTORY_MAX = 20;
-const GAS_MAX = 20;
-const GAS_SAMPLE_MS = 30_000;
+// gas (relative to the window start) over the last ~10 min.
 
 /** A single trend sample: timestamp (ms) and value. */
 export interface TrendPoint {
@@ -85,17 +94,26 @@ class BridgeStore {
 	wifiSsid = $state('');
 	/** The device's actual current IP from the `status` push (DHCP or static). */
 	wifiIp = $state('');
-	wifiPassword = $state('');
+	/** Set/not-set booleans for the redacted credentials. */
+	wifiPasswordSet = $state(false);
 	apMode = $state(false);
 	apSsid = $state('');
-	apPassword = $state('');
+	apPasswordSet = $state(false);
 	wifiRssi = $state(0);
 	/** Milliseconds since boot, kept fresh by the periodic `status` push. */
 	uptimeMs = $state(0);
 	ipMode = $state<IpMode>('dhcp');
 	ipAddress = $state('192.168.1.42');
-	mqttConnected = $state(true);
+	mqttEnabled = $state(false);
+	mqttConnected = $state(false);
+	/** Effective bridge state reported by the firmware ("running"/"disabled"/"p1Error"). */
+	mqttState = $state('');
+	mqttLastError = $state('');
 	mqttBroker = $state('192.168.1.10:1883');
+	mqttUsername = $state('');
+	mqttPasswordSet = $state(false);
+	mqttBaseTopic = $state('p1bridge');
+	mqttHomeAssistant = $state(true);
 	watchdogSec = $state(5);
 	ledBrightness = $state(30);
 	/** UI-only gate for the low-level settings. Persisted in localStorage. */
@@ -105,11 +123,27 @@ class BridgeStore {
 	espnowLr = $state(false);
 	version = $state('0.0.0');
 
+	/** True while the device demands the passcode before serving any data. */
+	locked = $state(false);
+	/** Whether a UI passcode is configured on the device. */
+	pinEnabled = $state(false);
+	/** Set/not-set flags for the redacted secrets. */
+	espnowKeySet = $state(false);
+	p1TokenSet = $state(false);
+	/** Remaining seconds of the wrong-passcode lockout, 0 when not locked out. */
+	pinLockoutSeconds = $state(0);
+	/** Error text shown on the lock screen. */
+	unlockError = $state<string | null>(null);
+	/** True while an unlock request is in flight. */
+	unlocking = $state(false);
+	/** Passcode kept in memory only, to re-unlock silently after a reconnect. */
+	private rememberedPin: string | null = null;
+	private lockoutTimer: ReturnType<typeof setInterval> | null = null;
+
 	name = $state('OpenP1Bridge');
 	hostname = $state('openp1bridge');
 	p1Source = $state<P1Source>('local');
 	p1Host = $state('');
-	p1Token = $state('');
 	p1PowerEntity = $state('sensor.p1_power');
 	p1GasEntity = $state('sensor.p1_gas');
 	p1EnergyImportEntity = $state('');
@@ -121,6 +155,9 @@ class BridgeStore {
 
 	/** Source plugins advertised by the firmware (`get_p1_sources`). */
 	p1Sources = $state<P1SourceInfo[]>([]);
+
+	/** Static board facts from the firmware (`get_hardware`), fetched on connect. */
+	hardware = $state<HardwareInfo | null>(null);
 
 	/** Current power input reported by the firmware (USB-C vs P1/external). */
 	powerInput = $state<PowerInput>({ ...EMPTY_POWER_INPUT });
@@ -136,7 +173,6 @@ class BridgeStore {
 	/** Rolling gas trend (m³, relative to the window start) for the chart. */
 	gasHistory = $state<TrendPoint[]>([]);
 
-	private lastGasSampleMs = 0;
 	private initialized = false;
 
 	/** Nog niet toegepaste wijzigingen; worden pas actief na een herstart. */
@@ -181,6 +217,15 @@ class BridgeStore {
 	restart(): void {
 		if (this.restarting) return;
 
+		this.beginRestart();
+
+		// The device commits settings to NVS, replies, then reboots. The reply
+		// may be lost when it drops the socket, so failures are expected here.
+		void bridgeClient.call('restart').catch(() => {});
+	}
+
+	/** Show the restart overlay and arm the safety timer. */
+	private beginRestart(): void {
 		this.restarting = true;
 		if (this.restartTimer) clearTimeout(this.restartTimer);
 		// Safety net: never leave the overlay up forever.
@@ -188,16 +233,88 @@ class BridgeStore {
 			this.restarting = false;
 			this.restartTimer = null;
 		}, 90_000);
+	}
 
-		// The device commits settings to NVS, replies, then reboots. The reply
-		// may be lost when it drops the socket, so failures are expected here.
-		void bridgeClient.call('restart').catch(() => {});
+	/**
+	 * Unlock the UI with a passcode. On success the session is remembered so a
+	 * later reconnect (device reboot, Wi-Fi blip) re-unlocks without prompting.
+	 */
+	async unlock(pin: string): Promise<boolean> {
+		if (this.unlocking) return false;
+		this.unlocking = true;
+		this.unlockError = null;
+		try {
+			const result = await bridgeClient.call<UnlockResult>('unlock', { pin });
+			if (result?.unlocked) {
+				this.locked = false;
+				this.rememberedPin = pin;
+				this.setLockout(0);
+				await this.hydrate();
+				return true;
+			}
+			this.rememberedPin = null;
+			if (result?.reason === 'locked_out') {
+				this.setLockout(result.retry_after_s ?? 60);
+			} else {
+				this.unlockError =
+					result?.attempts_left != null
+						? `Onjuiste code. Nog ${result.attempts_left} pogingen.`
+						: 'Onjuiste code.';
+			}
+			return false;
+		} catch {
+			this.unlockError = 'Geen verbinding met de bridge.';
+			return false;
+		} finally {
+			this.unlocking = false;
+		}
+	}
+
+	/** Try the remembered passcode after a reconnect, without prompting. */
+	private autoUnlock(): void {
+		const pin = this.rememberedPin;
+		if (!pin || this.unlocking || this.pinLockoutSeconds > 0) return;
+		void this.unlock(pin);
+	}
+
+	/** "Forgot passcode" / danger zone: wipe all user data and reboot. */
+	factoryReset(): void {
+		this.rememberedPin = null;
+		this.beginRestart();
+		void bridgeClient.call('factory_reset').catch(() => {});
+	}
+
+	/** Stage a new passcode. Enabling it takes effect after a restart. */
+	async setPin(pin: string): Promise<boolean> {
+		this.update({ pin, pinEnabled: true });
+		return true;
+	}
+
+	/** Stage disabling the passcode. Takes effect after a restart. */
+	async disablePin(): Promise<boolean> {
+		this.update({ pinEnabled: false });
+		return true;
+	}
+
+	private setLockout(seconds: number): void {
+		this.pinLockoutSeconds = Math.max(0, Math.ceil(seconds));
+		if (this.lockoutTimer) {
+			clearInterval(this.lockoutTimer);
+			this.lockoutTimer = null;
+		}
+		if (this.pinLockoutSeconds <= 0) return;
+		this.lockoutTimer = setInterval(() => {
+			this.pinLockoutSeconds = Math.max(0, this.pinLockoutSeconds - 1);
+			if (this.pinLockoutSeconds <= 0 && this.lockoutTimer) {
+				clearInterval(this.lockoutTimer);
+				this.lockoutTimer = null;
+			}
+		}, 1000);
 	}
 
 	/** Fetch the recent firmware log lines (oldest first). */
 	async getLogs(): Promise<string[]> {
-		const logs = await bridgeClient.call<string[] | { logs: string[] }>('get_logs');
-		return Array.isArray(logs) ? logs : (logs.logs ?? []);
+		return bridgeClient.call<string[]>('get_logs');
 	}
 
 	/** Enable or disable live log streaming on the device (global switch). */
@@ -269,7 +386,7 @@ class BridgeStore {
 			if (state === 'open') {
 				// Reconnected after a restart: the reboot is done.
 				this.clearRestart();
-				void this.hydrate();
+				void this.onOpen();
 			}
 		});
 		bridgeClient.on('settings', (params) => {
@@ -294,6 +411,31 @@ class BridgeStore {
 		bridgeClient.connect();
 	}
 
+	/**
+	 * Ask the device once per connection whether this socket still needs the
+	 * passcode. A locked socket is refused every other method, so when it is
+	 * locked we stop there and let the lock screen drive the unlock.
+	 */
+	private async onOpen(): Promise<void> {
+		try {
+			const result = await bridgeClient.call<LockedResult>('locked');
+			if (result?.locked) {
+				this.locked = true;
+				// Restore an in-progress lockout so the countdown shows right
+				// after a refresh, without having to fail a passcode first.
+				const retry = result.retry_s ?? -1;
+				this.setLockout(retry > 0 ? retry : 0);
+				this.autoUnlock();
+				return;
+			}
+		} catch {
+			// Firmware without the `locked` probe: fall through and hydrate.
+		}
+		this.locked = false;
+		this.setLockout(0);
+		await this.hydrate();
+	}
+
 	private clearRestart(): void {
 		if (this.restartTimer) {
 			clearTimeout(this.restartTimer);
@@ -308,10 +450,9 @@ class BridgeStore {
 			this.applyState(settings);
 			const status = await bridgeClient.call<BridgeStatus>('get_status');
 			this.applyStatus(status);
-			const sources = await bridgeClient.call<{ sources: P1SourceInfo[] } | P1SourceInfo[]>(
-				'get_p1_sources'
-			);
-			this.p1Sources = Array.isArray(sources) ? sources : (sources.sources ?? []);
+			const sources = await bridgeClient.call<P1SourceInfo[]>('get_p1_sources');
+			this.p1Sources = sources;
+			this.hardware = await bridgeClient.call<HardwareInfo>('get_hardware');
 		} catch {
 			// Device not reachable yet; keep the current state.
 		}
@@ -331,6 +472,12 @@ class BridgeStore {
 		this.wifiRssi = status.wifi.rssi;
 		this.ledBrightness = status.led.brightness;
 		this.espnow = status.espnow ?? null;
+		if (status.mqtt) {
+			this.mqttConnected = status.mqtt.connected;
+			this.mqttState = status.mqtt.state;
+			this.mqttLastError = status.mqtt.last_error;
+		}
+		if (typeof status.activated === 'boolean') this.enabled = status.activated;
 		if (status.power_input) {
 			this.powerInput = { ...EMPTY_POWER_INPUT, ...status.power_input };
 		}
@@ -343,43 +490,38 @@ class BridgeStore {
 		this.p1 = p1;
 		if (!p1.valid) return;
 
-		// Prefer the device-side buffers; fall back to accumulating locally for
-		// firmware that predates them.
-		if (Array.isArray(p1.power_history)) {
-			this.history = p1.power_history.map(([t, v]) => ({ t, v }));
-		} else {
-			const now = Date.now();
-			this.history = [...this.history.slice(-(HISTORY_MAX - 1)), { t: now, v: p1.power_w }];
-		}
-
-		if (Array.isArray(p1.gas_history)) {
-			this.gasHistory = p1.gas_history.map(([t, v]) => ({ t, v }));
-		} else {
-			const now = Date.now();
-			if (this.lastGasSampleMs === 0 || now - this.lastGasSampleMs >= GAS_SAMPLE_MS) {
-				this.lastGasSampleMs = now;
-				this.gasHistory = [...this.gasHistory.slice(-(GAS_MAX - 1)), { t: now, v: p1.gas_m3 }];
-			}
-		}
+		// The device keeps the trend buffers; just mirror them.
+		this.history = p1.power_history.map(([t, v]) => ({ t, v }));
+		this.gasHistory = p1.gas_history.map(([t, v]) => ({ t, v }));
 	}
 
 	private applyState(state: SettingsState): void {
 		if (!state || typeof state !== 'object') return;
-		this.apply((state.active ?? {}) as Partial<EditableSettings>);
+		this.apply((state.active ?? {}) as Record<string, unknown>);
 		this.pending = (state.pending ?? {}) as Partial<EditableSettings>;
 	}
 
-	private apply(patch: Partial<EditableSettings>): void {
+	private apply(patch: Record<string, unknown>): void {
 		if (typeof patch.name === 'string') this.name = patch.name;
 		if (typeof patch.hostname === 'string') this.hostname = patch.hostname;
 		if (typeof patch.wifiSsid === 'string') this.wifiSsid = patch.wifiSsid;
-		if (typeof patch.wifiPassword === 'string') this.wifiPassword = patch.wifiPassword;
+		// Credentials come back as set/not-set booleans (never the value).
+		if (typeof patch.wifiPassword === 'boolean') this.wifiPasswordSet = patch.wifiPassword;
 		if (typeof patch.apMode === 'boolean') this.apMode = patch.apMode;
 		if (typeof patch.apSsid === 'string') this.apSsid = patch.apSsid;
-		if (typeof patch.apPassword === 'string') this.apPassword = patch.apPassword;
+		if (typeof patch.apPassword === 'boolean') this.apPasswordSet = patch.apPassword;
+		if (typeof patch.espnowKey === 'boolean') this.espnowKeySet = patch.espnowKey;
+		if (typeof patch.pinEnabled === 'boolean') this.pinEnabled = patch.pinEnabled;
 		if (patch.ipMode === 'dhcp' || patch.ipMode === 'static') this.ipMode = patch.ipMode;
 		if (typeof patch.ipAddress === 'string') this.ipAddress = patch.ipAddress;
 		if (typeof patch.mqttBroker === 'string') this.mqttBroker = patch.mqttBroker;
+		if (typeof patch.mqttEnabled === 'boolean') this.mqttEnabled = patch.mqttEnabled;
+		if (typeof patch.mqttUsername === 'string') this.mqttUsername = patch.mqttUsername;
+		if (typeof patch.mqttPassword === 'boolean') this.mqttPasswordSet = patch.mqttPassword;
+		if (typeof patch.mqttBaseTopic === 'string') this.mqttBaseTopic = patch.mqttBaseTopic;
+		if (typeof patch.mqttHomeAssistant === 'boolean') {
+			this.mqttHomeAssistant = patch.mqttHomeAssistant;
+		}
 		if (typeof patch.watchdogSec === 'number') this.watchdogSec = patch.watchdogSec;
 		if (typeof patch.ledBrightness === 'number') this.ledBrightness = patch.ledBrightness;
 		if (typeof patch.sunspecId === 'number') this.sunspecId = patch.sunspecId;
@@ -395,7 +537,7 @@ class BridgeStore {
 			this.p1Source = patch.p1Source;
 		}
 		if (typeof patch.p1Host === 'string') this.p1Host = patch.p1Host;
-		if (typeof patch.p1Token === 'string') this.p1Token = patch.p1Token;
+		if (typeof patch.p1Token === 'boolean') this.p1TokenSet = patch.p1Token;
 		if (typeof patch.p1PowerEntity === 'string') this.p1PowerEntity = patch.p1PowerEntity;
 		if (typeof patch.p1GasEntity === 'string') this.p1GasEntity = patch.p1GasEntity;
 		if (typeof patch.p1EnergyImportEntity === 'string') {
@@ -453,8 +595,14 @@ class BridgeStore {
 		}
 	}
 
+	/** Enable or disable the bridge on the device (mirrored over MQTT). */
+	setActivated(activated: boolean): void {
+		this.enabled = activated;
+		void bridgeClient.call('set_activated', { activated }).catch(() => {});
+	}
+
 	toggle() {
-		this.enabled = !this.enabled;
+		this.setActivated(!this.enabled);
 	}
 }
 

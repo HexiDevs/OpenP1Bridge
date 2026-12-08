@@ -27,6 +27,10 @@ void settings_set_pending(const cJSON *patch);
 // Returns false when the NVS write fails.
 bool settings_commit_and_save(void);
 
+// Erase the persisted settings namespace (used by the factory reset). The
+// in-RAM copies are left untouched; the caller is expected to reboot.
+void settings_erase_all(void);
+
 // Canonical `{active, pending, has_pending}` object. Caller owns the result.
 cJSON *settings_state_json(void);
 

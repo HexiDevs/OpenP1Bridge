@@ -8,7 +8,9 @@
 #include "led_status.h"
 #include "log_buffer.h"
 #include "mdns_service.h"
+#include "mqtt.h"
 #include "p1.h"
+#include "pin_lock.h"
 #include "power_input.h"
 #include "rs485.h"
 #include "settings.h"
@@ -31,6 +33,7 @@ static void start_web_stack(void) {
   http_server_start();
   status_push_start();
   p1_push_start();
+  mqtt_start();
   log_push_start();
 }
 
@@ -44,6 +47,7 @@ void app_main(void) {
   storage_init();
   nvs_init();
   settings_init();
+  pin_lock_init();
   led_init();
   boot_button_init();
 

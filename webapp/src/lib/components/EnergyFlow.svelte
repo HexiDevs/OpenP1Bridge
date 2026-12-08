@@ -9,6 +9,7 @@
 		DialogHeader,
 		DialogTitle
 	} from '#lib/components/ui/dialog/index.js';
+	import { formatP1Source } from '#lib/settings.js';
 	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
 	import type { NodeHealth } from '#lib/types.js';
 
@@ -87,7 +88,7 @@
 		bridge.p1Valid && bridge.p1.source ? bridge.p1.source : bridge.p1Source
 	);
 	const p1SourceLabel = $derived(
-		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? p1ActualSource
+		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? formatP1Source(p1ActualSource)
 	);
 	const powerInputLabel = $derived(
 		bridge.powerInput.source === 'usb_c'
@@ -126,15 +127,10 @@
 			{ label: 'Gas', value: `${fmt(p.gas_m3, 3)} m³` }
 		];
 
-		// Per-phase voltage/current. L1 falls back to the legacy fields. A phase
-		// that the meter does not report stays undefined and is shown as "—"; a
-		// genuine 0 is shown as 0.
+		// Per-phase voltage/current. A phase that the meter does not report stays
+		// undefined and is shown as "—"; a genuine 0 is shown as 0.
 		const phases = [
-			{
-				name: 'L1',
-				v: p.voltage_l1_v ?? p.voltage_v,
-				a: p.current_l1_a ?? p.current_a
-			},
+			{ name: 'L1', v: p.voltage_l1_v, a: p.current_l1_a },
 			{ name: 'L2', v: p.voltage_l2_v, a: p.current_l2_a },
 			{ name: 'L3', v: p.voltage_l3_v, a: p.current_l3_a }
 		];

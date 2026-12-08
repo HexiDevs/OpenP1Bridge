@@ -26,3 +26,7 @@ find . -type f ! -name '*.gz' ! -name '*.br' | while IFS= read -r file; do
 		cp "$file" "$DEST/$file"
 	fi
 done
+
+# Freshness marker used by build_webapp.sh to avoid rebuilding a webapp that
+# was just staged by a manual task. It lives inside www, which is git-ignored.
+touch "$DEST/.staged"

@@ -242,7 +242,7 @@ static void homewizard_stop(void) {
 
 static const p1_source_t k_homewizard = {
     .id = "homewizard",
-    .label = "HomeWizard P1 (lokaal)",
+    .label = "HomeWizard P1",
     .start = homewizard_start,
     .stop = homewizard_stop,
 };

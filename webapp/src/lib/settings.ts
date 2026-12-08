@@ -27,6 +27,8 @@ export interface SettingDef {
 	options?: SettingOption[];
 	/** Huidige waarde als string, voor het formulier. */
 	get: () => string;
+	/** Voor geheime velden: of het apparaat al een waarde heeft opgeslagen. */
+	isSet?: () => boolean;
 	/** Optionele extra validatie; retourneert een foutmelding of null. */
 	validate?: (raw: string) => string | null;
 	/** Optionele netwerkscan voor velden zoals de Wi-Fi SSID. */
@@ -94,7 +96,10 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		secret: true,
 		placeholder: '••••••••',
-		get: () => bridge.pending.wifiPassword ?? bridge.wifiPassword,
+		// Secrets are never sent back by the device; the field starts empty and
+		// only sends a value when you type a new one.
+		get: () => '',
+		isSet: () => bridge.wifiPasswordSet,
 		save: (raw) => bridge.update({ wifiPassword: raw })
 	},
 	'ap-ssid': {
@@ -122,7 +127,8 @@ export const settings: Record<string, SettingDef> = {
 			raw.length === 0 || raw.length >= 8
 				? null
 				: 'Minimaal 8 tekens, of laat leeg voor een open netwerk',
-		get: () => bridge.pending.apPassword ?? bridge.apPassword,
+		get: () => '',
+		isSet: () => bridge.apPasswordSet,
 		save: (raw) => bridge.update({ apPassword: raw })
 	},
 	'ip-mode': {
@@ -166,6 +172,41 @@ export const settings: Record<string, SettingDef> = {
 		placeholder: '192.168.1.10:1883',
 		get: () => bridge.pending.mqttBroker ?? bridge.mqttBroker,
 		save: (raw) => bridge.update({ mqttBroker: raw.trim() })
+	},
+	'mqtt-username': {
+		id: 'mqtt-username',
+		label: 'MQTT-gebruikersnaam',
+		advanced: true,
+		description:
+			'Optionele gebruikersnaam voor de MQTT-broker. Laat leeg als de broker geen aanmelding vereist.',
+		type: 'text',
+		placeholder: 'mqtt',
+		get: () => bridge.pending.mqttUsername ?? bridge.mqttUsername,
+		save: (raw) => bridge.update({ mqttUsername: raw.trim() })
+	},
+	'mqtt-password': {
+		id: 'mqtt-password',
+		label: 'MQTT-wachtwoord',
+		advanced: true,
+		description: 'Optioneel wachtwoord voor de MQTT-broker.',
+		type: 'text',
+		secret: true,
+		placeholder: '••••••••',
+		get: () => '',
+		isSet: () => bridge.mqttPasswordSet,
+		save: (raw) => bridge.update({ mqttPassword: raw })
+	},
+	'mqtt-base-topic': {
+		id: 'mqtt-base-topic',
+		label: 'MQTT-basis-topic',
+		advanced: true,
+		description:
+			'Basis-topic waaronder de bridge publiceert en luistert, bijvoorbeeld p1bridge. De topics zijn <basis>/power, <basis>/status en <basis>/activated.',
+		type: 'text',
+		required: true,
+		placeholder: 'p1bridge',
+		get: () => bridge.pending.mqttBaseTopic ?? bridge.mqttBaseTopic,
+		save: (raw) => bridge.update({ mqttBaseTopic: raw.trim() })
 	},
 	watchdog: {
 		id: 'watchdog',
@@ -221,11 +262,11 @@ export const settings: Record<string, SettingDef> = {
 			'Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen.',
 		type: 'select',
 		options: [
-			{ value: 'local', label: 'Lokale P1 (DSMR UART)' },
-			{ value: 'homewizard', label: 'HomeWizard P1 (lokaal)' },
-			{ value: 'esphome', label: 'ESPHome / slimmelezer (MQTT)', advanced: true },
-			{ value: 'homeassistant', label: 'Home Assistant', advanced: true },
-			{ value: 'espnow', label: 'ESP-NOW', advanced: true }
+			{ value: 'local', label: 'Ingebouwde P1' },
+			{ value: 'homewizard', label: 'HomeWizard P1' },
+			{ value: 'esphome', label: 'ESPHome / slimmelezer (MQTT)' },
+			{ value: 'homeassistant', label: 'Home Assistant' },
+			{ value: 'espnow', label: 'ESP-NOW' }
 		],
 		get: () => bridge.pending.p1Source ?? bridge.p1Source,
 		save: (raw) => bridge.update({ p1Source: raw as P1Source })
@@ -257,7 +298,8 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		secret: true,
 		placeholder: 'eyJ0eXAiOiJKV1Qi...',
-		get: () => bridge.pending.p1Token ?? bridge.p1Token,
+		get: () => '',
+		isSet: () => bridge.p1TokenSet,
 		save: (raw) => bridge.update({ p1Token: raw.trim() })
 	},
 	'p1-power-entity': {
@@ -377,10 +419,23 @@ export function isAdvancedP1Source(source: P1Source): boolean {
 	return advancedP1Sources.includes(source);
 }
 
+/**
+ * Weergavenaam voor een P1-bron. Gebruikt de statische optielijst, zodat de UI
+ * al klopt voordat de firmware `get_p1_sources` heeft beantwoord (voorkomt een
+ * korte flits van de ruwe id, zoals "homewizard").
+ */
+export function formatP1Source(source: string): string {
+	return settings['p1-source']?.options?.find((option) => option.value === source)?.label ?? source;
+}
+
 /** Weergavewaarde voor de instellingenlijst. */
 export function settingValue(id: string): string {
 	const def = settings[id];
 	if (!def) return '';
+
+	if (def.secret) {
+		return def.isSet?.() ? '••••••••' : 'Niet ingesteld';
+	}
 
 	const raw = def.get();
 	if (def.type === 'select') {

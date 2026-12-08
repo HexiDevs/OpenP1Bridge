@@ -4,6 +4,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Header from '#lib/components/Header.svelte';
 	import BottomNav from '#lib/components/BottomNav.svelte';
+	import LockScreen from '#lib/components/LockScreen.svelte';
 	import RestartOverlay from '#lib/components/RestartOverlay.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
@@ -29,9 +30,53 @@
 		return /^\/instellingen\/[^/]+/.test(pathname);
 	}
 
+	// Het statische laadscherm staat in app.html en verbergt de lege pagina
+	// terwijl de (grote) JS-bundel nog laadt. Daarna blijft het staan tot de
+	// WebSocket daadwerkelijk open is; bij een onbereikbaar apparaat toont het
+	// na een time-out een foutmelding met een herlaadknop.
+	const SPLASH_TIMEOUT_MS = 12_000;
+	let splashTimer: ReturnType<typeof setTimeout> | null = null;
+
+	type SplashHelpers = Window & {
+		__dismissBootSplash?: () => void;
+		__showBootSplashError?: () => void;
+	};
+
+	function dismissBootSplash(): void {
+		if (typeof window === 'undefined') return;
+		(window as SplashHelpers).__dismissBootSplash?.();
+	}
+
+	function showBootSplashError(): void {
+		if (typeof window === 'undefined') return;
+		(window as SplashHelpers).__showBootSplashError?.();
+	}
+
+	// Zodra de verbinding (voor het eerst) opent, verdwijnt het laadscherm.
+	// Een latere herverbinding zet het niet terug; de RestartOverlay dekt dat af.
+	$effect(() => {
+		if (bridge.connected) dismissBootSplash();
+	});
+
 	onMount(() => {
 		bridge.init();
 		theme.init();
+
+		if (bridge.connected) {
+			dismissBootSplash();
+		} else {
+			splashTimer = setTimeout(() => {
+				splashTimer = null;
+				if (!bridge.connected) showBootSplashError();
+			}, SPLASH_TIMEOUT_MS);
+		}
+
+		return () => {
+			if (splashTimer) {
+				clearTimeout(splashTimer);
+				splashTimer = null;
+			}
+		};
 	});
 
 	// Slide tussen pagina's via de View Transitions API (valt terug op instant navigatie).
@@ -100,5 +145,9 @@
 		{/if}
 	</div>
 </div>
+
+{#if bridge.locked}
+	<LockScreen />
+{/if}
 
 <RestartOverlay />

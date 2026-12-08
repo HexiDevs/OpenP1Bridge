@@ -2,6 +2,7 @@
 
 #include "jsonrpc.h"
 #include "led.h"
+#include "pin_lock.h"
 #include "settings.h"
 #include "websocket.h"
 
@@ -19,6 +20,14 @@ void cmd_get_settings(command_ctx_t *ctx) {
 void cmd_set_settings(command_ctx_t *ctx) {
   if (!cJSON_IsObject(ctx->params)) {
     cmd_error(ctx, JSONRPC_INVALID_PARAMS, "params must be an object");
+    return;
+  }
+
+  // The passcode rides in the settings patch; reject a malformed one here so a
+  // bad value cannot be staged and silently discarded at boot.
+  const cJSON *pin = cJSON_GetObjectItemCaseSensitive(ctx->params, "pin");
+  if (pin && !(cJSON_IsString(pin) && pin_lock_valid_pin(pin->valuestring))) {
+    cmd_error(ctx, JSONRPC_INVALID_PARAMS, "pin must be 4-6 digits");
     return;
   }
 

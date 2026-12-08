@@ -6,6 +6,7 @@
 #include "app_config.h"
 #include "commands.h"
 #include "jsonrpc.h"
+#include "pin_lock.h"
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -26,7 +27,39 @@ typedef struct {
   char *text;
 } ws_tx_msg_t;
 
+// A broadcast message shared by every client it is fanned out to. `refs`
+// counts the outstanding async sends; the buffer is freed once they all
+// complete.
+typedef struct {
+  char *text;
+  int refs;
+} ws_bcast_t;
+
+// Completion callback for a single-client send: release the serialized text.
+static void ws_send_done(esp_err_t err, int fd, void *arg) {
+  (void)err;
+  (void)fd;
+  free(arg);
+}
+
+// Completion callback for a fan-out send: release the shared buffer once the
+// last client's frame has been written.
+static void ws_bcast_done(esp_err_t err, int fd, void *arg) {
+  (void)err;
+  (void)fd;
+  ws_bcast_t *bcast = (ws_bcast_t *)arg;
+  if (--bcast->refs == 0) {
+    free(bcast->text);
+    free(bcast);
+  }
+}
+
 // Drain the broadcast queue and fan a message out to every WebSocket client.
+//
+// Every send goes through httpd_ws_send_data_async() so it is serialized on
+// the HTTP server's work queue. Calling httpd_ws_send_frame_async() directly
+// from this (or any other) task would let frames interleave on the shared
+// socket with sends from the server/status tasks, corrupting frame boundaries.
 static void ws_tx_task(void *arg) {
   ws_tx_msg_t msg;
   while (1) {
@@ -38,17 +71,47 @@ static void ws_tx_task(void *arg) {
       size_t count = WS_MAX_CLIENTS;
       int client_fds[WS_MAX_CLIENTS];
       if (httpd_get_client_list(s_server, &count, client_fds) == ESP_OK) {
-        httpd_ws_frame_t frame = {
-            .type = HTTPD_WS_TYPE_TEXT,
-            .payload = (uint8_t *)msg.text,
-            .len = strlen(msg.text),
-        };
+        // Collect the eligible clients first so the refcount is known before
+        // any frame is queued.
+        int targets[WS_MAX_CLIENTS];
+        int n = 0;
         for (size_t i = 0; i < count; i++) {
           if (httpd_ws_get_fd_info(s_server, client_fds[i]) ==
-              HTTPD_WS_CLIENT_WEBSOCKET) {
-            httpd_ws_send_frame_async(s_server, client_fds[i], &frame);
+                  HTTPD_WS_CLIENT_WEBSOCKET &&
+              pin_lock_fd_authenticated(client_fds[i])) {
+            targets[n++] = client_fds[i];
           }
         }
+
+        if (n == 0) {
+          free(msg.text);
+          continue;
+        }
+
+        ws_bcast_t *bcast = malloc(sizeof(ws_bcast_t));
+        if (!bcast) {
+          free(msg.text);
+          continue;
+        }
+        bcast->text = msg.text;
+        bcast->refs = n;
+
+        httpd_ws_frame_t frame = {
+            .type = HTTPD_WS_TYPE_TEXT,
+            .payload = (uint8_t *)bcast->text,
+            .len = strlen(bcast->text),
+        };
+        for (int i = 0; i < n; i++) {
+          if (httpd_ws_send_data_async(s_server, targets[i], &frame,
+                                       ws_bcast_done, bcast) != ESP_OK) {
+            // The callback will not run for a send that failed to queue.
+            if (--bcast->refs == 0) {
+              free(bcast->text);
+              free(bcast);
+            }
+          }
+        }
+        continue;
       }
     }
 
@@ -155,8 +218,14 @@ esp_err_t websocket_send_json(int fd, const cJSON *msg) {
       .payload = (uint8_t *)text,
       .len = strlen(text),
   };
-  esp_err_t ret = httpd_ws_send_frame_async(s_server, fd, &frame);
-  free(text);
+  // Queue on the HTTP server's work queue so this send cannot interleave with
+  // frames from other tasks on the same socket. The buffer is released in the
+  // completion callback.
+  esp_err_t ret =
+      httpd_ws_send_data_async(s_server, fd, &frame, ws_send_done, text);
+  if (ret != ESP_OK) {
+    free(text);
+  }
   return ret;
 }
 

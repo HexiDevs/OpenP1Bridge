@@ -51,6 +51,11 @@ const RECONNECT_MAX_MS = 10_000;
 // run.
 const HEARTBEAT_INTERVAL_MS = 4_000;
 const HEARTBEAT_TIMEOUT_MS = 10_000;
+// When the link goes quiet (notably while the lock screen is up, since the
+// device sends no status then) nudge it with a `ping`. The reply refreshes
+// `lastActivity`, so the link stays alive without the server pushing a frame
+// every few seconds.
+const PING_AFTER_MS = 7_000;
 
 function resolveUrl(): string {
 	const env = (import.meta as { env?: Record<string, string | undefined> }).env;
@@ -143,14 +148,22 @@ export class BridgeClient {
 
 	private checkLiveness(): void {
 		const ws = this.ws;
-		if (!ws) return;
+		if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
 		// No traffic (status push, command reply) for too long: treat the link
 		// as dead even if the browser still believes it is open. The periodic
 		// `status` push refreshes `lastActivity`, so a half-open socket that
 		// silently swallows frames times out here.
-		if (Date.now() - this.lastActivity > HEARTBEAT_TIMEOUT_MS) {
+		const idle = Date.now() - this.lastActivity;
+		if (idle > HEARTBEAT_TIMEOUT_MS) {
 			this.dropConnection();
+			return;
+		}
+
+		// Quiet link (e.g. the lock screen): probe with a ping; the reply lands
+		// in the message handler and resets `lastActivity`.
+		if (idle > PING_AFTER_MS) {
+			void this.call('ping').catch(() => {});
 		}
 	}
 
