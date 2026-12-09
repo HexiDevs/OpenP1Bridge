@@ -32,9 +32,9 @@ static int s_sta_attempts = 0;
 static esp_netif_t *s_sta_netif = NULL;
 static bool s_espnow_lr = false;
 
-// A network is "unset" when it is empty or still the Kconfig placeholder.
+// A network is "unset" when the SSID is empty; the setup/fallback AP then runs.
 static bool ssid_is_unset(const char *ssid) {
-  return !ssid || ssid[0] == '\0' || strcmp(ssid, "your_ssid") == 0;
+  return !ssid || ssid[0] == '\0';
 }
 
 // Apply the station protocol. Standard ESP-NOW uses normal 802.11b/g/n; long

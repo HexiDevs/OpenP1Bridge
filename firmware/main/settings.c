@@ -44,8 +44,8 @@ static cJSON *build_defaults(void) {
   cJSON_AddStringToObject(o, "apSsid", ap_ssid);
   cJSON_AddStringToObject(o, "apPassword", "");
   cJSON_AddStringToObject(o, "ipMode", "dhcp");
-  cJSON_AddStringToObject(o, "ipAddress", "192.168.1.42");
-  cJSON_AddStringToObject(o, "mqttBroker", "192.168.1.10:1883");
+  cJSON_AddStringToObject(o, "ipAddress", "");
+  cJSON_AddStringToObject(o, "mqttBroker", "");
   cJSON_AddBoolToObject(o, "mqttEnabled", false);
   cJSON_AddStringToObject(o, "mqttUsername", "");
   cJSON_AddStringToObject(o, "mqttPassword", "");

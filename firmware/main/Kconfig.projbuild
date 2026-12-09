@@ -2,13 +2,14 @@ menu "OpenP1Bridge Configuration"
 
     config WIFI_SSID
         string "Wi-Fi SSID"
-        default "your_ssid"
+        default ""
         help
-            SSID (network name) to connect to.
+            SSID (network name) to connect to. Leave empty and configure it
+            from the web UI / fallback access point.
 
     config WIFI_PASSWORD
         string "Wi-Fi Password"
-        default "your_password"
+        default ""
         help
             Wi-Fi password. Leave empty for open networks.
 

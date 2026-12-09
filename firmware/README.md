@@ -609,7 +609,7 @@ change. `restart` merges pending into the active set, writes it to NVS and then
 reboots. On boot the active settings are applied: `name`/`hostname` (mDNS +
 netif), `wifiSsid`/`wifiPassword`, `apMode` (soft-AP instead of station),
 `ipMode`/`ipAddress` (static IP vs DHCP) and `ledBrightness`. If no Wi-Fi
-network is configured (empty or still the `your_ssid` placeholder), or the
+network is configured (empty SSID), or the
 station fails to connect **5** times, the firmware automatically starts a
 fallback access point (SSID from `apSsid`, default `OpenP1Bridge-XXXX` where the
 suffix is derived from the device MAC) so the device stays reachable. The AP

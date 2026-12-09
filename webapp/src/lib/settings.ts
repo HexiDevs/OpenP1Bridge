@@ -152,7 +152,7 @@ export const settings: Record<string, SettingDef> = {
 		description: 'Het vaste IP-adres van de bridge in het lokale netwerk.',
 		type: 'text',
 		required: true,
-		placeholder: '192.168.1.42',
+		placeholder: 'bijv. 192.168.1.50',
 		get: () => bridge.pending.ipAddress ?? bridge.ipAddress,
 		validate: (raw) => {
 			const parts = raw.trim().split('.');
@@ -166,10 +166,10 @@ export const settings: Record<string, SettingDef> = {
 		id: 'mqtt-broker',
 		label: 'MQTT-broker',
 		advanced: true,
-		description: 'Adres en poort van de MQTT-broker, bijvoorbeeld 192.168.1.10:1883.',
+		description: 'Adres en poort van de MQTT-broker, bijvoorbeeld mijndomein.local:1883.',
 		type: 'text',
 		required: true,
-		placeholder: '192.168.1.10:1883',
+		placeholder: 'bijv. mijndomein.local:1883',
 		get: () => bridge.pending.mqttBroker ?? bridge.mqttBroker,
 		save: (raw) => bridge.update({ mqttBroker: raw.trim() })
 	},
@@ -278,7 +278,7 @@ export const settings: Record<string, SettingDef> = {
 			'Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123.',
 		type: 'text',
 		required: true,
-		placeholder: '192.168.1.50',
+		placeholder: 'bijv. 192.168.1.50',
 		get: () => bridge.pending.p1Host ?? bridge.p1Host,
 		save: (raw) => bridge.update({ p1Host: raw.trim() }),
 		discover: async () => {

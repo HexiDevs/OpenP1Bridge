@@ -103,13 +103,13 @@ class BridgeStore {
 	/** Milliseconds since boot, kept fresh by the periodic `status` push. */
 	uptimeMs = $state(0);
 	ipMode = $state<IpMode>('dhcp');
-	ipAddress = $state('192.168.1.42');
+	ipAddress = $state('');
 	mqttEnabled = $state(false);
 	mqttConnected = $state(false);
 	/** Effective bridge state reported by the firmware ("running"/"disabled"/"p1Error"). */
 	mqttState = $state('');
 	mqttLastError = $state('');
-	mqttBroker = $state('192.168.1.10:1883');
+	mqttBroker = $state('');
 	mqttUsername = $state('');
 	mqttPasswordSet = $state(false);
 	mqttBaseTopic = $state('p1bridge');
