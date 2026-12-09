@@ -526,8 +526,6 @@
 				<p class="pt-1 text-xs leading-relaxed text-muted-foreground">
 					De bridge bootst op de RS485-bus een meter na die de omvormer uitleest.
 				</p>
-			{:else}
-				<SettingsRow label="Emulatie" value="Uitgeschakeld" />
 			{/if}
 		{:else}
 			<SettingsRow
