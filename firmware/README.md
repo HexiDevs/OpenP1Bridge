@@ -276,6 +276,8 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | `set_settings`   | partial object | updated settings state + push                 |
 | `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}`             |
 | `get_p1_sources` | –              | `[{id,label}]` (source plugins)               |
+| `discover_p1`    | –              | `[{name,host,ip,port,url,type}]` (mDNS: HomeWizard `_hwenergy._tcp`, Home Assistant `_home-assistant._tcp`; `url` is HA's advertised base URL) |
+| `list_ha_entities` | –            | `{using_pending, entities:[{entity_id,name,unit,device_class}]}` (HA `sensor.*`; `using_pending` is true when the staged host/token were used) |
 | `espnow_start_pairing` | –        | `{pairing:true}`                               |
 | `espnow_clear_pairing` | –        | `{paired:false}`                               |
 | `restart`        | –              | `{restarting:true}`                           |

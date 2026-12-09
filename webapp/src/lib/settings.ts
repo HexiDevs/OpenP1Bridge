@@ -1,6 +1,15 @@
 import { bridge } from '#lib/stores/bridge.svelte.js';
 import { bridgeClient } from '#lib/ws.js';
-import type { DiscoveredHost, IpMode, P1Source, WifiNetwork } from '#lib/types.js';
+import type {
+	DiscoveredHost,
+	DiscoveredOption,
+	DiscoveryResult,
+	HassEntity,
+	HassEntityResult,
+	IpMode,
+	P1Source,
+	WifiNetwork
+} from '#lib/types.js';
 
 export type SettingType = 'text' | 'number' | 'select';
 
@@ -33,8 +42,14 @@ export interface SettingDef {
 	validate?: (raw: string) => string | null;
 	/** Optionele netwerkscan voor velden zoals de Wi-Fi SSID. */
 	scan?: () => Promise<WifiNetwork[]>;
-	/** Optionele mDNS-discovery voor velden zoals de P1-host. */
-	discover?: () => Promise<DiscoveredHost[]>;
+	/**
+	 * Optionele discovery voor velden zoals de P1-host (mDNS) of de
+	 * Home Assistant-entiteiten. Levert selecteerbare opties en een optionele
+	 * waarschuwing (bijv. dat nog niet toegepaste instellingen worden gebruikt).
+	 */
+	discover?: () => Promise<DiscoveryResult>;
+	/** Kop boven de discovery-lijst (standaard "Gevonden apparaten"). */
+	discoverTitle?: string;
 	/** Sla de (gevalideerde) ruwe waarde op. */
 	save: (raw: string) => void;
 }
@@ -282,12 +297,8 @@ export const settings: Record<string, SettingDef> = {
 		get: () => bridge.pending.p1Host ?? bridge.p1Host,
 		save: (raw) => bridge.update({ p1Host: raw.trim() }),
 		discover: async () => {
-			try {
-				const result = await bridgeClient.call<DiscoveredHost[]>('discover_p1');
-				return Array.isArray(result) ? result : [];
-			} catch {
-				return [];
-			}
+			const options = await discoverP1Hosts();
+			return { options };
 		}
 	},
 	'p1-token': {
@@ -310,7 +321,9 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		placeholder: 'sensor.p1_power',
 		get: () => bridge.pending.p1PowerEntity ?? bridge.p1PowerEntity,
-		save: (raw) => bridge.update({ p1PowerEntity: raw.trim() })
+		save: (raw) => bridge.update({ p1PowerEntity: raw.trim() }),
+		discover: () => discoverEntities('power'),
+		discoverTitle: 'Beschikbare sensoren'
 	},
 	'p1-gas-entity': {
 		id: 'p1-gas-entity',
@@ -320,7 +333,9 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		placeholder: 'sensor.p1_gas',
 		get: () => bridge.pending.p1GasEntity ?? bridge.p1GasEntity,
-		save: (raw) => bridge.update({ p1GasEntity: raw.trim() })
+		save: (raw) => bridge.update({ p1GasEntity: raw.trim() }),
+		discover: () => discoverEntities('gas'),
+		discoverTitle: 'Beschikbare sensoren'
 	},
 	'p1-energy-import-entity': {
 		id: 'p1-energy-import-entity',
@@ -330,7 +345,9 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		placeholder: 'sensor.p1_energy_import',
 		get: () => bridge.pending.p1EnergyImportEntity ?? bridge.p1EnergyImportEntity,
-		save: (raw) => bridge.update({ p1EnergyImportEntity: raw.trim() })
+		save: (raw) => bridge.update({ p1EnergyImportEntity: raw.trim() }),
+		discover: () => discoverEntities('energy'),
+		discoverTitle: 'Beschikbare sensoren'
 	},
 	'p1-energy-export-entity': {
 		id: 'p1-energy-export-entity',
@@ -340,7 +357,9 @@ export const settings: Record<string, SettingDef> = {
 		type: 'text',
 		placeholder: 'sensor.p1_energy_export',
 		get: () => bridge.pending.p1EnergyExportEntity ?? bridge.p1EnergyExportEntity,
-		save: (raw) => bridge.update({ p1EnergyExportEntity: raw.trim() })
+		save: (raw) => bridge.update({ p1EnergyExportEntity: raw.trim() }),
+		discover: () => discoverEntities('energy'),
+		discoverTitle: 'Beschikbare sensoren'
 	},
 	'p1-power-topic': {
 		id: 'p1-power-topic',
@@ -383,6 +402,109 @@ export const settings: Record<string, SettingDef> = {
 		save: (raw) => bridge.update({ p1EnergyExportTopic: raw.trim() })
 	}
 };
+
+/**
+ * De waarde die bij een gevonden mDNS-apparaat hoort. Home Assistant heeft een
+ * volledige basis-URL nodig (schema + poort); HomeWizard luistert gewoon op een
+ * IP of hostnaam.
+ */
+export function discoveredHostValue(device: DiscoveredHost): string {
+	if (device.type === 'homeassistant') {
+		if (device.url) return device.url;
+		const host = device.ip || device.host;
+		if (!host) return '';
+		return `http://${host}:${device.port || 8123}`;
+	}
+	if (device.ip) return device.ip;
+	return device.host.includes('.') ? device.host : `${device.host}.local`;
+}
+
+/** mDNS-hosts voor de P1-host, gefilterd op de actieve P1-bron. */
+async function discoverP1Hosts(): Promise<DiscoveredOption[]> {
+	let hosts: DiscoveredHost[];
+	try {
+		const result = await bridgeClient.call<DiscoveredHost[]>('discover_p1');
+		hosts = Array.isArray(result) ? result : [];
+	} catch {
+		return [];
+	}
+
+	// Alleen de apparaten tonen die bij de gekozen bron horen, zodat je geen
+	// Home Assistant-host kiest terwijl de bron HomeWizard is.
+	const source = bridge.pending.p1Source ?? bridge.p1Source;
+	const wanted = source === 'homeassistant' ? 'homeassistant' : 'homewizard';
+	return hosts
+		.filter((host) => host.type === wanted)
+		.map((host) => ({
+			value: discoveredHostValue(host),
+			label: host.name || discoveredHostValue(host),
+			hint: `${host.type === 'homeassistant' ? 'Home Assistant' : 'HomeWizard'}${
+				host.ip ? ` · ${host.ip}` : ''
+			}`
+		}));
+}
+
+const PENDING_WARNING =
+	'Let op: deze lijst gebruikt nog niet toegepaste Home Assistant-instellingen (host/token). Herstart de bridge om de actieve waarden te gebruiken.';
+
+function entityErrorText(error?: string): string | null {
+	switch (error) {
+		case 'no_host':
+			return 'Stel eerst de P1-host in (de basis-URL van Home Assistant).';
+		case 'no_token':
+			return 'Stel eerst een Home Assistant-toegangstoken in.';
+		case 'oom':
+		case 'unreachable':
+			return 'Kon Home Assistant niet bereiken. Controleer de host en het token.';
+		default:
+			return null;
+	}
+}
+
+type EntityKind = 'power' | 'energy' | 'gas' | 'any';
+
+function entityMatches(entity: HassEntity, kind: EntityKind): boolean {
+	if (kind === 'any') return true;
+	const unit = (entity.unit || '').toLowerCase();
+	const deviceClass = (entity.device_class || '').toLowerCase();
+	switch (kind) {
+		case 'power':
+			return deviceClass === 'power' || unit === 'w' || unit === 'kw';
+		case 'energy':
+			return deviceClass === 'energy' || unit === 'kwh' || unit === 'wh' || unit === 'mwh';
+		case 'gas':
+			return deviceClass === 'gas' || unit === 'm³' || unit === 'm3';
+	}
+}
+
+/** Discovery voor een Home Assistant-entiteitveld (vermogen, gas of energie). */
+async function discoverEntities(kind: EntityKind): Promise<DiscoveryResult> {
+	let result: HassEntityResult;
+	try {
+		result = (await bridgeClient.call<HassEntityResult>('list_ha_entities')) ?? {
+			using_pending: false,
+			entities: []
+		};
+	} catch {
+		result = { using_pending: false, entities: [], error: 'unreachable' };
+	}
+
+	const warning = result.using_pending ? PENDING_WARNING : null;
+	const errorText = entityErrorText(result.error);
+	if (errorText) {
+		// Geen lijst mogelijk: toon de reden in plaats van "geen sensoren".
+		return { options: [], warning: errorText };
+	}
+
+	const options = result.entities
+		.filter((entity) => entityMatches(entity, kind))
+		.map((entity) => ({
+			value: entity.entity_id,
+			label: entity.name || entity.entity_id,
+			hint: [entity.entity_id, entity.unit].filter(Boolean).join(' · ')
+		}));
+	return { options, warning };
+}
 
 export const settingIds = Object.keys(settings);
 

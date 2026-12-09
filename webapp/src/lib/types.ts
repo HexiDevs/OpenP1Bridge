@@ -88,7 +88,45 @@ export interface DiscoveredHost {
 	name: string;
 	host: string;
 	ip: string;
+	/** SRV record port (Home Assistant: usually 8123). */
+	port?: number;
+	/** Home Assistant's advertised base URL (from mDNS TXT), when present. */
+	url?: string;
 	type: 'homewizard' | 'homeassistant';
+}
+
+/** One selectable row in a discovery list (mDNS host or HA entity). */
+export interface DiscoveredOption {
+	/** Value written to the setting on selection. */
+	value: string;
+	/** Primary, human-readable label. */
+	label: string;
+	/** Secondary line (type, address, unit, …). */
+	hint?: string;
+}
+
+/** The outcome of a discovery fetch, plus an optional notice to show. */
+export interface DiscoveryResult {
+	options: DiscoveredOption[];
+	/** Amber notice shown above the list (e.g. "using pending settings"). */
+	warning?: string | null;
+}
+
+/** A Home Assistant sensor offered by the `list_ha_entities` command. */
+export interface HassEntity {
+	entity_id: string;
+	name: string;
+	unit: string;
+	device_class: string;
+}
+
+/** Reply shape for the firmware `list_ha_entities` command. */
+export interface HassEntityResult {
+	/** True when the pending (not yet applied) host/token were used. */
+	using_pending: boolean;
+	entities: HassEntity[];
+	/** Set when the list could not be built. */
+	error?: string;
 }
 
 export interface StatusNode {

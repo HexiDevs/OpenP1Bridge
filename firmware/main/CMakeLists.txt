@@ -52,6 +52,7 @@ idf_component_register(
         "commands/cmd_p1_sources.c"
         "commands/cmd_logs.c"
         "commands/cmd_discover_p1.c"
+        "commands/cmd_list_ha_entities.c"
         "commands/cmd_espnow.c"
         "commands/cmd_restart.c"
         "commands/cmd_activated.c"
