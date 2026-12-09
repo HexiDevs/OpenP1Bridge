@@ -68,10 +68,13 @@ static cJSON *build_defaults(void) {
   cJSON_AddStringToObject(o, "p1Source", "local");
   cJSON_AddStringToObject(o, "p1Host", "");
   cJSON_AddStringToObject(o, "p1Token", "");
-  cJSON_AddStringToObject(o, "p1PowerEntity", "sensor.p1_power");
-  cJSON_AddStringToObject(o, "p1GasEntity", "sensor.p1_gas");
-  cJSON_AddStringToObject(o, "p1EnergyImportEntity", "");
-  cJSON_AddStringToObject(o, "p1EnergyExportEntity", "");
+  // HA entity fields are arrays; the source sums the values per field.
+  cJSON *power_entities = cJSON_AddArrayToObject(o, "p1PowerEntity");
+  cJSON_AddItemToArray(power_entities, cJSON_CreateString("sensor.p1_power"));
+  cJSON *gas_entities = cJSON_AddArrayToObject(o, "p1GasEntity");
+  cJSON_AddItemToArray(gas_entities, cJSON_CreateString("sensor.p1_gas"));
+  cJSON_AddArrayToObject(o, "p1EnergyImportEntity");
+  cJSON_AddArrayToObject(o, "p1EnergyExportEntity");
   cJSON_AddStringToObject(o, "p1PowerTopic", "esphome/p1/sensor/power/state");
   cJSON_AddStringToObject(o, "p1GasTopic", "");
   cJSON_AddStringToObject(o, "p1EnergyImportTopic", "");

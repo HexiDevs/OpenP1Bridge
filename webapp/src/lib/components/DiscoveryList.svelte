@@ -7,6 +7,7 @@
 	interface Props {
 		title: string;
 		options: DiscoveredOption[];
+		/** Current value: one id, or a comma-separated list when `multiple`. */
 		value: string;
 		onselect: (value: string) => void;
 		loading: boolean;
@@ -15,6 +16,8 @@
 		loadingText?: string;
 		/** Amber notice shown above the list (e.g. pending settings in use). */
 		warning?: string | null;
+		/** Allow selecting several rows (value becomes a comma-separated list). */
+		multiple?: boolean;
 	}
 
 	let {
@@ -26,8 +29,29 @@
 		onRefresh,
 		emptyText,
 		loadingText = 'Zoeken...',
-		warning = null
+		warning = null,
+		multiple = false
 	}: Props = $props();
+
+	// The selected ids, parsed from the comma-separated value.
+	const selected = $derived(
+		value
+			.split(',')
+			.map((part) => part.trim())
+			.filter(Boolean)
+	);
+
+	function choose(optionValue: string) {
+		if (!multiple) {
+			onselect(optionValue);
+			return;
+		}
+		const current = selected;
+		const next = current.includes(optionValue)
+			? current.filter((value) => value !== optionValue)
+			: [...current, optionValue];
+		onselect(next.join(', '));
+	}
 
 	// A search box only makes sense once the list is long enough to scan.
 	const SEARCH_THRESHOLD = 8;
@@ -88,11 +112,12 @@
 	{:else}
 		<div class="grid gap-2">
 			{#each filtered as option (option.value)}
+				{@const isSelected = selected.includes(option.value)}
 				<button
 					type="button"
-					onclick={() => onselect(option.value)}
+					onclick={() => choose(option.value)}
 					class={`flex items-center justify-between gap-3 rounded-sm border px-4 py-3 text-left text-sm transition-colors ${
-						value === option.value
+						isSelected
 							? 'border-[#00bc7d] bg-[#00bc7d]/10 text-foreground'
 							: 'border-border bg-card text-muted-foreground'
 					}`}
@@ -103,7 +128,7 @@
 							<span class="truncate text-[11px] text-muted-foreground">{option.hint}</span>
 						{/if}
 					</span>
-					{#if value === option.value}
+					{#if isSelected}
 						<CheckCircleLinearIcon size={18} class="shrink-0 text-[#00bc7d]" />
 					{/if}
 				</button>

@@ -43,10 +43,11 @@ export interface EditableSettings {
 	p1Source: P1Source;
 	p1Host: string;
 	p1Token: string;
-	p1PowerEntity: string;
-	p1GasEntity: string;
-	p1EnergyImportEntity: string;
-	p1EnergyExportEntity: string;
+	/** HA entity lists; each field's values are summed by the firmware. */
+	p1PowerEntity: string[];
+	p1GasEntity: string[];
+	p1EnergyImportEntity: string[];
+	p1EnergyExportEntity: string[];
 	p1PowerTopic: string;
 	p1GasTopic: string;
 	p1EnergyImportTopic: string;
@@ -146,10 +147,10 @@ class BridgeStore {
 	hostname = $state('openp1bridge');
 	p1Source = $state<P1Source>('local');
 	p1Host = $state('');
-	p1PowerEntity = $state('sensor.p1_power');
-	p1GasEntity = $state('sensor.p1_gas');
-	p1EnergyImportEntity = $state('');
-	p1EnergyExportEntity = $state('');
+	p1PowerEntity = $state<string[]>(['sensor.p1_power']);
+	p1GasEntity = $state<string[]>(['sensor.p1_gas']);
+	p1EnergyImportEntity = $state<string[]>([]);
+	p1EnergyExportEntity = $state<string[]>([]);
 	p1PowerTopic = $state('esphome/p1/sensor/power/state');
 	p1GasTopic = $state('');
 	p1EnergyImportTopic = $state('');
@@ -560,14 +561,19 @@ class BridgeStore {
 		}
 		if (typeof patch.p1Host === 'string') this.p1Host = patch.p1Host;
 		if (typeof patch.p1Token === 'boolean') this.p1TokenSet = patch.p1Token;
-		if (typeof patch.p1PowerEntity === 'string') this.p1PowerEntity = patch.p1PowerEntity;
-		if (typeof patch.p1GasEntity === 'string') this.p1GasEntity = patch.p1GasEntity;
-		if (typeof patch.p1EnergyImportEntity === 'string') {
-			this.p1EnergyImportEntity = patch.p1EnergyImportEntity;
-		}
-		if (typeof patch.p1EnergyExportEntity === 'string') {
-			this.p1EnergyExportEntity = patch.p1EnergyExportEntity;
-		}
+		// HA entity fields are string arrays from the device.
+		const entityList = (value: unknown): string[] | null =>
+			Array.isArray(value)
+				? value.filter((item): item is string => typeof item === 'string')
+				: null;
+		const powerEntity = entityList(patch.p1PowerEntity);
+		if (powerEntity) this.p1PowerEntity = powerEntity;
+		const gasEntity = entityList(patch.p1GasEntity);
+		if (gasEntity) this.p1GasEntity = gasEntity;
+		const importEntity = entityList(patch.p1EnergyImportEntity);
+		if (importEntity) this.p1EnergyImportEntity = importEntity;
+		const exportEntity = entityList(patch.p1EnergyExportEntity);
+		if (exportEntity) this.p1EnergyExportEntity = exportEntity;
 		if (typeof patch.p1PowerTopic === 'string') this.p1PowerTopic = patch.p1PowerTopic;
 		if (typeof patch.p1GasTopic === 'string') this.p1GasTopic = patch.p1GasTopic;
 		if (typeof patch.p1EnergyImportTopic === 'string') {

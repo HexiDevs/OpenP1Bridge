@@ -50,6 +50,8 @@ export interface SettingDef {
 	discover?: () => Promise<DiscoveryResult>;
 	/** Kop boven de discovery-lijst (standaard "Gevonden apparaten"). */
 	discoverTitle?: string;
+	/** Meerdere waarden toestaan (komma-gescheiden; opgeslagen als array). */
+	multiple?: boolean;
 	/** Sla de (gevalideerde) ruwe waarde op. */
 	save: (raw: string) => void;
 }
@@ -317,11 +319,13 @@ export const settings: Record<string, SettingDef> = {
 		id: 'p1-power-entity',
 		label: 'Vermogen-entiteit',
 		advanced: true,
-		description: 'Home Assistant-entiteit met het actuele vermogen in watt.',
+		description:
+			'Home Assistant-entiteit(en) met het actuele vermogen in watt. Meerdere scheiden met een komma; de waarden worden opgeteld.',
 		type: 'text',
 		placeholder: 'sensor.p1_power',
-		get: () => bridge.pending.p1PowerEntity ?? bridge.p1PowerEntity,
-		save: (raw) => bridge.update({ p1PowerEntity: raw.trim() }),
+		multiple: true,
+		get: () => formatEntityList(bridge.pending.p1PowerEntity ?? bridge.p1PowerEntity),
+		save: (raw) => bridge.update({ p1PowerEntity: parseEntityList(raw) }),
 		discover: () => discoverEntities('power'),
 		discoverTitle: 'Beschikbare sensoren'
 	},
@@ -329,11 +333,13 @@ export const settings: Record<string, SettingDef> = {
 		id: 'p1-gas-entity',
 		label: 'Gas-entiteit',
 		advanced: true,
-		description: 'Home Assistant-entiteit met de gasstand in m³.',
+		description:
+			'Home Assistant-entiteit(en) met de gasstand in m³. Meerdere scheiden met een komma; de waarden worden opgeteld.',
 		type: 'text',
 		placeholder: 'sensor.p1_gas',
-		get: () => bridge.pending.p1GasEntity ?? bridge.p1GasEntity,
-		save: (raw) => bridge.update({ p1GasEntity: raw.trim() }),
+		multiple: true,
+		get: () => formatEntityList(bridge.pending.p1GasEntity ?? bridge.p1GasEntity),
+		save: (raw) => bridge.update({ p1GasEntity: parseEntityList(raw) }),
 		discover: () => discoverEntities('gas'),
 		discoverTitle: 'Beschikbare sensoren'
 	},
@@ -341,11 +347,13 @@ export const settings: Record<string, SettingDef> = {
 		id: 'p1-energy-import-entity',
 		label: 'Import-entiteit',
 		advanced: true,
-		description: 'Home Assistant-entiteit met de totale import in kWh.',
+		description:
+			'Home Assistant-entiteit(en) met de totale import in kWh. Meerdere scheiden met een komma (bijv. normaal + daluren); de waarden worden opgeteld.',
 		type: 'text',
 		placeholder: 'sensor.p1_energy_import',
-		get: () => bridge.pending.p1EnergyImportEntity ?? bridge.p1EnergyImportEntity,
-		save: (raw) => bridge.update({ p1EnergyImportEntity: raw.trim() }),
+		multiple: true,
+		get: () => formatEntityList(bridge.pending.p1EnergyImportEntity ?? bridge.p1EnergyImportEntity),
+		save: (raw) => bridge.update({ p1EnergyImportEntity: parseEntityList(raw) }),
 		discover: () => discoverEntities('energy'),
 		discoverTitle: 'Beschikbare sensoren'
 	},
@@ -353,11 +361,13 @@ export const settings: Record<string, SettingDef> = {
 		id: 'p1-energy-export-entity',
 		label: 'Export-entiteit',
 		advanced: true,
-		description: 'Home Assistant-entiteit met de totale export in kWh.',
+		description:
+			'Home Assistant-entiteit(en) met de totale export in kWh. Meerdere scheiden met een komma (bijv. normaal + daluren); de waarden worden opgeteld.',
 		type: 'text',
 		placeholder: 'sensor.p1_energy_export',
-		get: () => bridge.pending.p1EnergyExportEntity ?? bridge.p1EnergyExportEntity,
-		save: (raw) => bridge.update({ p1EnergyExportEntity: raw.trim() }),
+		multiple: true,
+		get: () => formatEntityList(bridge.pending.p1EnergyExportEntity ?? bridge.p1EnergyExportEntity),
+		save: (raw) => bridge.update({ p1EnergyExportEntity: parseEntityList(raw) }),
 		discover: () => discoverEntities('energy'),
 		discoverTitle: 'Beschikbare sensoren'
 	},
@@ -402,6 +412,19 @@ export const settings: Record<string, SettingDef> = {
 		save: (raw) => bridge.update({ p1EnergyExportTopic: raw.trim() })
 	}
 };
+
+/** Split een komma-gescheiden invoer in een lijst entiteiten. */
+function parseEntityList(raw: string): string[] {
+	return raw
+		.split(',')
+		.map((value) => value.trim())
+		.filter(Boolean);
+}
+
+/** Formatteer een lijst entiteiten voor het tekstveld. */
+function formatEntityList(list: string[]): string {
+	return (list ?? []).join(', ');
+}
 
 /**
  * De waarde die bij een gevonden mDNS-apparaat hoort. Home Assistant heeft een
@@ -481,7 +504,9 @@ function entityMatches(entity: HassEntity, kind: EntityKind): boolean {
 async function discoverEntities(kind: EntityKind): Promise<DiscoveryResult> {
 	let result: HassEntityResult;
 	try {
-		result = (await bridgeClient.call<HassEntityResult>('list_ha_entities')) ?? {
+		// Ask the device to filter server-side so the reply stays small even on
+		// a large Home Assistant install.
+		result = (await bridgeClient.call<HassEntityResult>('list_ha_entities', { kind })) ?? {
 			using_pending: false,
 			entities: []
 		};

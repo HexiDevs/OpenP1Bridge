@@ -531,7 +531,7 @@ source is the `p1Source` setting:
 | `local`         | DSMR UART | RX GPIO 12, 115200 8N1 (no inversion), `baudRate`                                                              |
 | `esphome`       | MQTT      | `mqttBroker`, `p1PowerTopic`, `p1GasTopic`, … (covers slimmelezer)                                             |
 | `homewizard`    | HTTP      | `p1Host` → auto-detects via `GET /api`: v1 `GET /api/v1/data`, or v2 `POST /api/user` + `GET /api/measurement` |
-| `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, …                                                         |
+| `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, … (each entity field is an array of entity IDs; its values are summed) |
 
 The manager broadcasts a `p1` notification about once a second and includes the
 latest reading in `get_status`. Each `p1` payload also carries two device-side

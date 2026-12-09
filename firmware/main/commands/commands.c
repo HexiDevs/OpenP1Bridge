@@ -136,6 +136,14 @@ void commands_dispatch(int fd, const char *text) {
   };
   handler(&ctx);
 
+  // A deferred handler (e.g. one that needs a long network call) replies from
+  // its own worker task so it does not block the HTTP/WebSocket server.
+  if (ctx.deferred) {
+    cJSON_Delete(ctx.result);
+    cJSON_Delete(root);
+    return;
+  }
+
   if (ctx.has_id) {
     cJSON *resp;
     if (ctx.failed) {

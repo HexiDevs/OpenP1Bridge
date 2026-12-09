@@ -294,6 +294,7 @@
 					options={discovery.options}
 					value={draft}
 					onselect={(value: string) => (draft = value)}
+					multiple={def.multiple ?? false}
 					loading={discovering}
 					onRefresh={discover}
 					loadingText={def.discoverTitle ? 'Sensoren zoeken...' : 'Apparaten zoeken...'}

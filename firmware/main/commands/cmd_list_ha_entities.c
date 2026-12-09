@@ -3,14 +3,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "app_config.h"
 #include "cJSON.h"
 #include "jsonrpc.h"
 #include "p1_http.h"
 #include "settings.h"
+#include "websocket.h"
 
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *TAG = APP_LOG_TAG;
 
@@ -43,8 +47,42 @@ static const char *effective_string(const char *key, bool *pending_used) {
   return settings_get_string(key, "");
 }
 
-// Append one parsed HA state object to `arr` if it is a sensor.
-static void add_sensor(cJSON *arr, const char *json) {
+// Upper bound on how many sensors we return, so a huge HA install cannot
+// exhaust memory or produce an unusably large WebSocket frame.
+#define HA_MAX_ENTITIES 400
+
+// True when a sensor belongs to the requested field. `kind` is one of
+// "power"/"energy"/"gas"; empty/"any" matches everything. Mirrors the web UI's
+// client-side filter so each picker only gets its plausible sensors.
+static bool sensor_matches(const char *kind, const char *unit,
+                           const char *device_class) {
+  if (!kind || !kind[0] || strcmp(kind, "any") == 0) {
+    return true;
+  }
+  const char *u = unit ? unit : "";
+  const char *d = device_class ? device_class : "";
+
+  if (strcmp(kind, "power") == 0) {
+    return strcasecmp(d, "power") == 0 || strcasecmp(u, "W") == 0 ||
+           strcasecmp(u, "kW") == 0;
+  }
+  if (strcmp(kind, "energy") == 0) {
+    return strcasecmp(d, "energy") == 0 || strcasecmp(u, "kWh") == 0 ||
+           strcasecmp(u, "Wh") == 0 || strcasecmp(u, "MWh") == 0;
+  }
+  if (strcmp(kind, "gas") == 0) {
+    return strcasecmp(d, "gas") == 0 || strcmp(u, "m³") == 0 ||
+           strcasecmp(u, "m3") == 0;
+  }
+  return true;
+}
+
+// Append one parsed HA state object to `arr` when it is a matching sensor.
+static void add_sensor(cJSON *arr, const char *json, const char *kind) {
+  if (cJSON_GetArraySize(arr) >= HA_MAX_ENTITIES) {
+    return;
+  }
+
   cJSON *obj = cJSON_Parse(json);
   if (!obj) {
     return;
@@ -77,7 +115,16 @@ static void add_sensor(cJSON *arr, const char *json) {
     }
   }
 
+  if (!sensor_matches(kind, unit, device_class)) {
+    cJSON_Delete(obj);
+    return;
+  }
+
   cJSON *entry = cJSON_CreateObject();
+  if (!entry) {
+    cJSON_Delete(obj);
+    return;
+  }
   cJSON_AddStringToObject(entry, "entity_id", eid->valuestring);
   cJSON_AddStringToObject(entry, "name", name ? name : eid->valuestring);
   cJSON_AddStringToObject(entry, "unit", unit ? unit : "");
@@ -92,6 +139,7 @@ static void add_sensor(cJSON *arr, const char *json) {
 
 typedef struct {
   cJSON *entities;
+  const char *kind; // borrowed filter, e.g. "power"/"energy"/"gas"
   int depth;
   bool in_string;
   bool escape;
@@ -156,7 +204,7 @@ static bool scan_chunk(const char *data, int len, void *user) {
     if (c == '}' && s->depth == 0 && s->capturing) {
       if (!s->overflow) {
         s->buf[s->len] = '\0';
-        add_sensor(s->entities, s->buf);
+        add_sensor(s->entities, s->buf, s->kind);
       }
       s->capturing = false;
       s->len = 0;
@@ -166,50 +214,137 @@ static bool scan_chunk(const char *data, int len, void *user) {
   return true;
 }
 
-void cmd_list_ha_entities(command_ctx_t *ctx) {
-  (void)ctx->params;
+// Everything the worker task needs to send the reply once the (potentially
+// slow) Home Assistant fetch is done.
+typedef struct {
+  int fd;
+  int id;
+  bool has_id;
+  char kind[16]; // optional filter: "power"/"energy"/"gas" ("" = all)
+} ha_job_t;
 
+// Build and send the JSON-RPC reply from the worker task, then clean up.
+static void job_reply(const ha_job_t *job, cJSON *result) {
+  if (job->has_id) {
+    cJSON *resp = jsonrpc_result_new(job->id, result);
+    esp_err_t err = websocket_send_json(job->fd, resp);
+    if (err != ESP_OK) {
+      ESP_LOGW(TAG, "Failed to send HA entity reply: %s", esp_err_to_name(err));
+    }
+    cJSON_Delete(resp);
+  } else {
+    cJSON_Delete(result);
+  }
+}
+
+// Worker task: fetch HA's states and reply. Runs off the HTTP/WebSocket server
+// task so a slow or unreachable HA cannot block the web UI (which would make
+// the request appear to never get a reply).
+static void ha_job_task(void *arg) {
+  ha_job_t *job = (ha_job_t *)arg;
+
+  // Copy the settings so a concurrent set_settings cannot invalidate the
+  // pointers while this task is running.
   bool using_pending = false;
-  const char *host = effective_string("p1Host", &using_pending);
-  const char *token = effective_string("p1Token", &using_pending);
+  char host[320];
+  char token[512];
+  snprintf(host, sizeof(host), "%s", effective_string("p1Host", &using_pending));
+  snprintf(token, sizeof(token), "%s",
+           effective_string("p1Token", &using_pending));
 
   cJSON *result = cJSON_CreateObject();
+  cJSON *entities = result ? cJSON_AddArrayToObject(result, "entities") : NULL;
+  if (!result || !entities) {
+    cJSON_Delete(result);
+    if (job->has_id) {
+      cJSON *resp =
+          jsonrpc_error_new(job->id, JSONRPC_INTERNAL_ERROR, "out of memory");
+      websocket_send_json(job->fd, resp);
+      cJSON_Delete(resp);
+    }
+    free(job);
+    vTaskDelete(NULL);
+    return;
+  }
   cJSON_AddBoolToObject(result, "using_pending", using_pending);
-  cJSON *entities = cJSON_AddArrayToObject(result, "entities");
 
   if (!host[0]) {
     cJSON_AddStringToObject(result, "error", "no_host");
-    cmd_result(ctx, result);
+    job_reply(job, result);
+    free(job);
+    vTaskDelete(NULL);
     return;
   }
   if (!token[0]) {
     cJSON_AddStringToObject(result, "error", "no_token");
-    cmd_result(ctx, result);
+    job_reply(job, result);
+    free(job);
+    vTaskDelete(NULL);
     return;
   }
 
   // Same scheme fallback as the Home Assistant P1 source.
-  char url[320];
+  char url[352];
   if (strncmp(host, "http://", 7) == 0 || strncmp(host, "https://", 8) == 0) {
     snprintf(url, sizeof(url), "%s/api/states", host);
   } else {
     snprintf(url, sizeof(url), "http://%s/api/states", host);
   }
 
+  ESP_LOGI(TAG, "Fetching HA entity list from %s", url);
+
   ha_scan_t *scan = calloc(1, sizeof(ha_scan_t));
   if (!scan) {
     cJSON_AddStringToObject(result, "error", "oom");
-    cmd_result(ctx, result);
+    job_reply(job, result);
+    free(job);
+    vTaskDelete(NULL);
     return;
   }
   scan->entities = entities;
+  scan->kind = job->kind;
 
   bool ok = p1_http_get_stream(url, token, scan_chunk, scan);
   free(scan);
   if (!ok) {
     ESP_LOGW(TAG, "HA entity list fetch failed for %s", url);
     cJSON_AddStringToObject(result, "error", "unreachable");
+  } else {
+    ESP_LOGI(TAG, "HA entity list: %d sensor(s) (kind=%s)",
+             cJSON_GetArraySize(entities), job->kind[0] ? job->kind : "all");
   }
 
-  cmd_result(ctx, result);
+  job_reply(job, result);
+  free(job);
+  vTaskDelete(NULL);
+}
+
+void cmd_list_ha_entities(command_ctx_t *ctx) {
+  ha_job_t *job = malloc(sizeof(*job));
+  if (!job) {
+    cmd_error(ctx, JSONRPC_INTERNAL_ERROR, "out of memory");
+    return;
+  }
+  job->fd = ctx->fd;
+  job->id = ctx->has_id ? ctx->id : JSONRPC_NO_ID;
+  job->has_id = ctx->has_id;
+  job->kind[0] = '\0';
+
+  // Optional filter so each entity picker gets only its plausible sensors.
+  const cJSON *kind =
+      cJSON_IsObject(ctx->params)
+          ? cJSON_GetObjectItemCaseSensitive(ctx->params, "kind")
+          : NULL;
+  if (cJSON_IsString(kind) && kind->valuestring) {
+    snprintf(job->kind, sizeof(job->kind), "%s", kind->valuestring);
+  }
+
+  if (xTaskCreate(ha_job_task, "ha_entities", 6144, job, 4, NULL) != pdPASS) {
+    free(job);
+    cmd_error(ctx, JSONRPC_INTERNAL_ERROR, "failed to start worker");
+    return;
+  }
+
+  // The worker sends the reply; the dispatcher must not send one.
+  ctx->deferred = true;
 }
