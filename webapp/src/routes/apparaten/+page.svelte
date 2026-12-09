@@ -5,8 +5,9 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import InfoRow from '#lib/components/InfoRow.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
-	import { formatP1Source } from '#lib/settings.js';
+	import { formatP1Source, formatSunSpecType } from '#lib/settings.js';
 	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
+	import type { NodeHealth } from '#lib/types.js';
 
 	const p1ActualSource = $derived(
 		bridge.p1Valid && bridge.p1.source ? bridge.p1.source : bridge.p1Source
@@ -33,6 +34,27 @@
 				: 'Onbekend'
 	);
 	const powerInputHealth = $derived(bridge.powerInput.source === 'unknown' ? 'warn' : 'ok');
+
+	const sunspecType = $derived(bridge.pending.sunspecType ?? bridge.sunspecType);
+	const sunspecActive = $derived(sunspecType !== 'none');
+	const sunspecLabel = $derived(
+		bridge.sunspec?.label || formatSunSpecType(sunspecType) || 'Omvormer'
+	);
+	const sunspecState = $derived.by((): { label: string; health: NodeHealth } => {
+		if (!sunspecActive) return { label: 'Uitgeschakeld', health: 'off' };
+		switch (bridge.sunspec?.state) {
+			case 'running':
+				return { label: 'Verbonden', health: 'ok' };
+			case 'waiting':
+				return { label: 'Wacht op omvormer', health: 'warn' };
+			case 'p1Error':
+				return { label: 'P1-fout', health: 'error' };
+			case 'disabled':
+				return { label: 'Gepauzeerd', health: 'off' };
+			default:
+				return { label: 'Onbekend', health: 'warn' };
+		}
+	});
 </script>
 
 <svelte:head>
@@ -121,24 +143,25 @@
 		</Card.Content>
 	</Card.Root>
 
-	<!-- SolarEdge omvormer -->
+	<!-- Omvormer-uitgang (SunSpec / Modbus) -->
 	<Card.Root class="relative overflow-visible pt-0">
 		<div class="flex items-center justify-between bg-muted/60 py-2.5 pr-4 pl-16">
 			<span
 				class={`text-sm font-semibold ${
-					bridge.enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
+					sunspecActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
 				}`}
 			>
-				SolarEdge omvormer
+				{sunspecLabel}
 			</span>
 			<StatusBadge
-				label={bridge.enabled ? 'Verbonden' : 'Stand-by'}
-				health={bridge.enabled ? 'ok' : 'off'}
+				label={sunspecState.label}
+				health={sunspecState.health}
+				pulse={sunspecState.health === 'ok'}
 			/>
 		</div>
 		<div
 			class={`absolute -top-3 left-3 flex size-10 items-center justify-center rounded-full bg-background shadow-xs ring-1 ${
-				bridge.enabled
+				sunspecActive
 					? 'text-emerald-600 ring-emerald-500/40 dark:text-emerald-400'
 					: 'text-muted-foreground ring-border'
 			}`}
@@ -148,12 +171,27 @@
 
 		<Card.Content class="space-y-2 pt-3">
 			<InfoRow label="Interface" value="Modbus RTU (RS485)" />
-			<InfoRow label="Emulatie" value="SunSpec Meter (Model 201/203)" />
+			<InfoRow
+				label="Emulatie"
+				value={sunspecActive ? bridge.sunspec?.protocol || 'Modbus' : 'Uitgeschakeld'}
+			/>
 			<InfoRow label="Modbus-adres" value={`ID ${bridge.sunspecId}`} />
 			<InfoRow
+				label="Omvormer-poll"
+				value={sunspecActive
+					? bridge.sunspec && bridge.sunspec.requests > 0
+						? `${bridge.sunspec.requests} verzoeken`
+						: 'Nog geen verzoeken'
+					: '—'}
+			/>
+			<InfoRow
 				label="Status"
-				value={bridge.enabled ? 'Exportsturing actief' : 'Inactief (stand-by)'}
-				health={bridge.enabled ? 'ok' : 'off'}
+				value={sunspecActive
+					? bridge.enabled
+						? 'Exportsturing actief'
+						: 'Gepauzeerd'
+					: 'Inactief'}
+				health={sunspecState.health}
 			/>
 		</Card.Content>
 	</Card.Root>

@@ -514,9 +514,9 @@ always fits in one ESP-NOW frame. `main/espnow_packet.c` defines a versioned,
 CRC-protected 44-byte packet plus the pairing frames; the codec is host-testable
 (`test/test_espnow_packet.c`).
 
-The inverter-side Modbus/SunSpec output is intentionally not part of this
-change yet. The ESP-NOW receiver publishes a normal `p1_reading_t`, so the
-existing status, web UI, LED and future Modbus layer can consume it unchanged.
+The ESP-NOW receiver publishes a normal `p1_reading_t`, so the status, web UI,
+LED, MQTT bridge and the SunSpec/Modbus output consume it unchanged, without
+knowing whether the reading came from a wired meter or a remote node.
 
 ### P1 sources (plugins)
 
@@ -553,6 +553,45 @@ gcc -I main/p1 -I managed_components/espressif__cjson/cJSON \
     test/test_dsmr.c main/p1/p1_dsmr.c -o /tmp/test_dsmr && /tmp/test_dsmr
 ```
 
+### SunSpec / Modbus meter output
+
+On the RS485 port the bridge emulates a Modbus meter that an inverter polls.
+Each supported inverter/brand is a *profile* under `main/sunspec/` (one file per
+type) selected with the `sunspecType` setting; adding a profile is one new
+`profile_*.c` file, one registry row in `sunspec.c` and one entry in the
+webapp's `sunspecTypeFields` map.
+
+| `sunspecType` | Emulation | Register map |
+| ------------- | --------- | ------------ |
+| `solaredge`   | SunSpec AC meter (Model 1 + 201/203) | `sunspec_model.c` |
+| `growatt`     | Eastron SDM630 meter | `profile_growatt.c` (float32) |
+| `generic`     | SunSpec AC meter (Model 1 + 201/203) | `sunspec_model.c` |
+| `none`        | disabled (RS485 "Hello World" heartbeat only) | — |
+
+The generic `modbus_slave.c` handles Modbus RTU framing (CRC16, FC3/FC4 reads,
+FC6/FC16 writes accepted and ignored, standard exceptions) and serves whichever
+register file the active profile exposes, so it is independent of the emulated
+device. The SunSpec profiles build the chain `"SunS"` + Model 1 + Model 201/203
++ end marker from the latest `p1_reading_t`; the phase model follows
+`sunspecPhases` (`auto` picks 201 for a single-phase meter and 203 when L2/L3
+are present). Serial-line settings are `sunspecBaud` (default 9600),
+`sunspecParity` (default `none`) and the Modbus address `sunspecId` (default 2).
+
+Every 250 ms the manager rebuilds the registers from the latest reading. If the
+bridge is deactivated (`activated`) or the reading is older than `watchdogSec`,
+it reports 0 W so the inverter cannot export (fail-safe). The `status` payload
+carries a `sunspec` object (`state` = `running`/`waiting`/`disabled`/`p1Error`,
+plus a request counter and the age of the last inverter request).
+
+The Modbus CRC and the SunSpec register layout are unit-tested on the host:
+
+```bash
+gcc -I main -I main/p1 -I main/sunspec \
+    -I managed_components/espressif__cjson/cJSON \
+    test/test_modbus.c main/sunspec/modbus_crc.c \
+    main/sunspec/sunspec_model.c -o /tmp/test_modbus && /tmp/test_modbus
+```
+
 ### MQTT bridge (two-way)
 
 `main/mqtt/` is a small, two-way MQTT client that is independent of the P1
@@ -576,8 +615,8 @@ Topics (under the configured base topic):
 The device publishes a retained last-will `offline` on `<base>/status`, so a
 broker or consumer can detect a dropped connection. `disabled` is reported while
 the bridge is deactivated, `p1Error` when no valid P1 reading has arrived within
-`watchdogSec`, and `running` otherwise. (A `transformerError` state will follow
-once the Modbus/SunSpec layer can detect missing inverter requests.)
+`watchdogSec`, and `running` otherwise. The separate SunSpec output reports its
+own `waiting`/`running`/`p1Error` state in the `status.sunspec` object.
 
 Bridge activation is runtime state (default on, not persisted). It is set by the
 `<base>/activated` MQTT topic or by the web UI's power toggle through the

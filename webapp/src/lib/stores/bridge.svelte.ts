@@ -10,6 +10,9 @@ import type {
 	P1SourceInfo,
 	PowerInput,
 	SettingsState,
+	SunSpecStatus,
+	SunSpecType,
+	SunSpecTypeInfo,
 	UnlockResult
 } from '#lib/types.js';
 import { bridgeClient } from '#lib/ws.js';
@@ -34,6 +37,11 @@ export interface EditableSettings {
 	watchdogSec: number;
 	ledBrightness: number;
 	sunspecId: number;
+	sunspecType: SunSpecType;
+	/** "auto", "single" or "three" — selects SunSpec meter model 201 vs 203. */
+	sunspecPhases: 'auto' | 'single' | 'three';
+	sunspecBaud: number;
+	sunspecParity: 'none' | 'even';
 	baudRate: number;
 	espnowLr: boolean;
 	espnowKey: string;
@@ -120,6 +128,10 @@ class BridgeStore {
 	/** UI-only gate for the low-level settings. Persisted in localStorage. */
 	advancedUnlocked = $state(false);
 	sunspecId = $state(2);
+	sunspecType = $state<SunSpecType>('solaredge');
+	sunspecPhases = $state<'auto' | 'single' | 'three'>('auto');
+	sunspecBaud = $state(9600);
+	sunspecParity = $state<'none' | 'even'>('none');
 	baudRate = $state(115200);
 	espnowLr = $state(false);
 	version = $state('0.0.0');
@@ -158,6 +170,12 @@ class BridgeStore {
 
 	/** Source plugins advertised by the firmware (`get_p1_sources`). */
 	p1Sources = $state<P1SourceInfo[]>([]);
+
+	/** SunSpec/meter profiles advertised by the firmware (`get_sunspec_types`). */
+	sunspecTypes = $state<SunSpecTypeInfo[]>([]);
+
+	/** Live SunSpec/meter emulation status from the `status` push. */
+	sunspec = $state<SunSpecStatus | null>(null);
 
 	/** Static board facts from the firmware (`get_hardware`), fetched on connect. */
 	hardware = $state<HardwareInfo | null>(null);
@@ -476,6 +494,8 @@ class BridgeStore {
 			const sources = await bridgeClient.call<P1SourceInfo[]>('get_p1_sources');
 			this.p1Sources = sources;
 			this.hardware = await bridgeClient.call<HardwareInfo>('get_hardware');
+			const sunspecTypes = await bridgeClient.call<SunSpecTypeInfo[]>('get_sunspec_types');
+			this.sunspecTypes = sunspecTypes;
 		} catch {
 			// Device not reachable yet; keep the current state.
 		}
@@ -500,6 +520,7 @@ class BridgeStore {
 			this.mqttState = status.mqtt.state;
 			this.mqttLastError = status.mqtt.last_error;
 		}
+		this.sunspec = status.sunspec ?? null;
 		if (typeof status.activated === 'boolean') this.enabled = status.activated;
 		if (status.power_input) {
 			this.powerInput = { ...EMPTY_POWER_INPUT, ...status.power_input };
@@ -548,6 +569,25 @@ class BridgeStore {
 		if (typeof patch.watchdogSec === 'number') this.watchdogSec = patch.watchdogSec;
 		if (typeof patch.ledBrightness === 'number') this.ledBrightness = patch.ledBrightness;
 		if (typeof patch.sunspecId === 'number') this.sunspecId = patch.sunspecId;
+		if (
+			patch.sunspecType === 'none' ||
+			patch.sunspecType === 'solaredge' ||
+			patch.sunspecType === 'growatt' ||
+			patch.sunspecType === 'generic'
+		) {
+			this.sunspecType = patch.sunspecType;
+		}
+		if (
+			patch.sunspecPhases === 'auto' ||
+			patch.sunspecPhases === 'single' ||
+			patch.sunspecPhases === 'three'
+		) {
+			this.sunspecPhases = patch.sunspecPhases;
+		}
+		if (typeof patch.sunspecBaud === 'number') this.sunspecBaud = patch.sunspecBaud;
+		if (patch.sunspecParity === 'none' || patch.sunspecParity === 'even') {
+			this.sunspecParity = patch.sunspecParity;
+		}
 		if (typeof patch.baudRate === 'number') this.baudRate = patch.baudRate;
 		if (typeof patch.espnowLr === 'boolean') this.espnowLr = patch.espnowLr;
 		if (

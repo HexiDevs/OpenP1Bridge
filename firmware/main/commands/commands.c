@@ -19,6 +19,7 @@ extern void cmd_get_settings(command_ctx_t *ctx);
 extern void cmd_set_settings(command_ctx_t *ctx);
 extern void cmd_wifi_scan(command_ctx_t *ctx);
 extern void cmd_get_p1_sources(command_ctx_t *ctx);
+extern void cmd_get_sunspec_types(command_ctx_t *ctx);
 extern void cmd_get_logs(command_ctx_t *ctx);
 extern void cmd_set_logs_live(command_ctx_t *ctx);
 extern void cmd_discover_p1(command_ctx_t *ctx);
@@ -44,6 +45,7 @@ static const command_entry_t k_commands[] = {
     {"set_settings", cmd_set_settings},
     {"wifi_scan", cmd_wifi_scan},
     {"get_p1_sources", cmd_get_p1_sources},
+    {"get_sunspec_types", cmd_get_sunspec_types},
     {"get_logs", cmd_get_logs},
     {"set_logs_live", cmd_set_logs_live},
     {"discover_p1", cmd_discover_p1},

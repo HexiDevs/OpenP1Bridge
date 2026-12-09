@@ -8,6 +8,7 @@ import type {
 	HassEntityResult,
 	IpMode,
 	P1Source,
+	SunSpecType,
 	WifiNetwork
 } from '#lib/types.js';
 
@@ -258,6 +259,65 @@ export const settings: Record<string, SettingDef> = {
 		max: 247,
 		get: () => String(bridge.pending.sunspecId ?? bridge.sunspecId),
 		save: (raw) => bridge.update({ sunspecId: Number(raw) })
+	},
+	'sunspec-type': {
+		id: 'sunspec-type',
+		label: 'Omvormer-type',
+		advanced: true,
+		description:
+			'Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen.',
+		type: 'select',
+		options: [
+			{ value: 'none', label: 'Uit (geen omvormer)' },
+			{ value: 'solaredge', label: 'SolarEdge (SunSpec-meter)' },
+			{ value: 'growatt', label: 'Growatt (SDM630-meter)' },
+			{ value: 'generic', label: 'Generiek SunSpec (201/203)' }
+		],
+		get: () => bridge.pending.sunspecType ?? bridge.sunspecType,
+		save: (raw) => bridge.update({ sunspecType: raw as SunSpecType })
+	},
+	'sunspec-phases': {
+		id: 'sunspec-phases',
+		label: 'Fasen (SunSpec-model)',
+		advanced: true,
+		description:
+			'Welk SunSpec-metermodel wordt gebruikt: 201 (eenfasig) of 203 (driefasig). Automatisch kiest op basis van de P1-meting.',
+		type: 'select',
+		options: [
+			{ value: 'auto', label: 'Automatisch' },
+			{ value: 'single', label: 'Eenfasig (201)' },
+			{ value: 'three', label: 'Driefasig (203)' }
+		],
+		get: () => bridge.pending.sunspecPhases ?? bridge.sunspecPhases,
+		save: (raw) => bridge.update({ sunspecPhases: raw as 'auto' | 'single' | 'three' })
+	},
+	'sunspec-baud': {
+		id: 'sunspec-baud',
+		label: 'RS485-snelheid',
+		advanced: true,
+		description: 'Baudrate van de Modbus-verbinding met de omvormer.',
+		type: 'select',
+		options: [
+			{ value: '9600', label: '9600 baud' },
+			{ value: '19200', label: '19200 baud' },
+			{ value: '38400', label: '38400 baud' },
+			{ value: '115200', label: '115200 baud' }
+		],
+		get: () => String(bridge.pending.sunspecBaud ?? bridge.sunspecBaud),
+		save: (raw) => bridge.update({ sunspecBaud: Number(raw) })
+	},
+	'sunspec-parity': {
+		id: 'sunspec-parity',
+		label: 'Pariteit',
+		advanced: true,
+		description: 'Pariteit van de Modbus-verbinding (meestal geen).',
+		type: 'select',
+		options: [
+			{ value: 'none', label: 'Geen' },
+			{ value: 'even', label: 'Even' }
+		],
+		get: () => bridge.pending.sunspecParity ?? bridge.sunspecParity,
+		save: (raw) => bridge.update({ sunspecParity: raw as 'none' | 'even' })
 	},
 	baudrate: {
 		id: 'baudrate',
@@ -573,6 +633,23 @@ export function isAdvancedP1Source(source: P1Source): boolean {
  */
 export function formatP1Source(source: string): string {
 	return settings['p1-source']?.options?.find((option) => option.value === source)?.label ?? source;
+}
+
+/**
+ * Welke instellingen bij een SunSpec/omvormer-profiel horen. De
+ * instellingenpagina rendert deze dynamisch, zodat een nieuw profiel alleen hier
+ * en in `settings` toegevoegd hoeft te worden.
+ */
+export const sunspecTypeFields: Record<SunSpecType, string[]> = {
+	none: [],
+	solaredge: ['sunspec-id', 'sunspec-phases', 'sunspec-baud', 'sunspec-parity'],
+	growatt: ['sunspec-id', 'sunspec-baud', 'sunspec-parity'],
+	generic: ['sunspec-id', 'sunspec-phases', 'sunspec-baud', 'sunspec-parity']
+};
+
+/** Weergavenaam voor een omvormer-profiel, met fallback naar de ruwe id. */
+export function formatSunSpecType(type: string): string {
+	return settings['sunspec-type']?.options?.find((option) => option.value === type)?.label ?? type;
 }
 
 /** Weergavewaarde voor de instellingenlijst. */

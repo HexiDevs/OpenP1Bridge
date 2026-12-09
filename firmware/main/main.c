@@ -12,7 +12,7 @@
 #include "p1.h"
 #include "pin_lock.h"
 #include "power_input.h"
-#include "rs485.h"
+#include "sunspec.h"
 #include "settings.h"
 #include "status.h"
 #include "storage.h"
@@ -27,7 +27,7 @@ static const char *TAG = APP_LOG_TAG;
 static void start_web_stack(void) {
   mdns_service_start();
   power_input_start();
-  rs485_start();
+  sunspec_start();
   websocket_init();
   http_server_start();
   status_push_start();

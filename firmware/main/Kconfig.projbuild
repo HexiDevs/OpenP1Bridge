@@ -100,8 +100,10 @@ menu "OpenP1Bridge Configuration"
         bool "Enable RS485 service"
         default y if IDF_TARGET_ESP32S3
         help
-            Enable the RS485 heartbeat service. It configures UART2 for the
-            TD301D485H-E transceiver and sends "Hello World" every 5 seconds.
+            Enable the RS485 service. It configures UART2 for the
+            TD301D485H-E transceiver and drives the SunSpec/Modbus meter
+            emulation that the inverter polls. When the `sunspecType` setting
+            is "none" it only sends a "Hello World" heartbeat for bring-up.
             The production board wires TX to GPIO 10, RX to GPIO 11 and the
             module's CON direction pin to GPIO 40.
 
@@ -137,6 +139,9 @@ menu "OpenP1Bridge Configuration"
         depends on RS485_ENABLED
         range 1200 500000
         default 9600
+        help
+            Compile-time default for the Modbus RTU line speed. Overridden at
+            runtime by the `sunspecBaud` setting (default 9600).
 
     config POWER_INPUT_ADC_GPIO
         int "Power-input ADC GPIO"

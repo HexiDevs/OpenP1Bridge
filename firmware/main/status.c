@@ -11,6 +11,7 @@
 #include "p1.h"
 #include "pin_lock.h"
 #include "power_input.h"
+#include "sunspec.h"
 #include "websocket.h"
 #include "wifi.h"
 
@@ -102,6 +103,7 @@ cJSON *status_snapshot(void) {
   cJSON_AddStringToObject(mqtt_obj, "base_topic", mqtt.base_topic);
   cJSON_AddStringToObject(mqtt_obj, "state", mqtt.state);
   cJSON_AddStringToObject(mqtt_obj, "last_error", mqtt.last_error);
+  cJSON_AddItemToObject(result, "sunspec", sunspec_snapshot_json());
   cJSON_AddBoolToObject(result, "activated", mqtt.activated);
 
   return result;

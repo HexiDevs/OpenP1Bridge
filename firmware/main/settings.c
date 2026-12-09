@@ -54,6 +54,14 @@ static cJSON *build_defaults(void) {
   cJSON_AddNumberToObject(o, "watchdogSec", 5);
   cJSON_AddNumberToObject(o, "ledBrightness", 30);
   cJSON_AddNumberToObject(o, "sunspecId", 2);
+  cJSON_AddStringToObject(o, "sunspecType", "solaredge");
+  cJSON_AddStringToObject(o, "sunspecPhases", "auto");
+#ifdef CONFIG_RS485_BAUD
+  cJSON_AddNumberToObject(o, "sunspecBaud", CONFIG_RS485_BAUD);
+#else
+  cJSON_AddNumberToObject(o, "sunspecBaud", 9600);
+#endif
+  cJSON_AddStringToObject(o, "sunspecParity", "none");
   cJSON_AddNumberToObject(o, "baudRate", 115200);
   // Detached ESP-NOW link. The role is auto-detected and the channel is an
   // internal default; the peer/key are filled in by the pairing handshake.
