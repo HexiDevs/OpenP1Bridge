@@ -7,28 +7,23 @@ Both are exported automatically by the release workflow.
 
 - `pcbdesign/OpenP1Bridge/` — KiCad 10 project, schematic, PCB, local symbols,
   footprints and 3D models.
-- `design/OpenP1Bridge.sc` — SolidCraft enclosure/assembly design.
-- `design/OpenP1Bridge_Enclosure.3mf` — printable enclosure model.
+- `design/OpenP1Bridge.sc` — SolidCraft enclosure design (base + cap).
 
 ## Release exports
 
-Each tagged release publishes:
+Each tagged release publishes only the essential hardware files:
 
 | Asset | Contents |
 | --- | --- |
-| `*-pcb-manufacturing.zip` | Gerbers, PTH/NPTH drill files, drill maps, BOM, component positions and schematic PDF |
-| `*-pcb-board.step` | PCB outline with no component models |
-| `*-pcb-assembly.step` | PCB with component 3D models |
-| `*-pcb-schematic.pdf` | Schematic PDF |
-| `*-pcb-bom.csv` | Bill of materials |
-| `*-pcb-positions.csv` | Component placement positions |
-| `*-assembly.step` | SolidCraft full assembly STEP export |
-| `*-enclosure.3mf` | Printable enclosure 3MF |
-| `*-hardware-source.zip` | KiCad and SolidCraft source files |
+| `*-pcb-jlcpcb.zip` | Gerbers, PTH/NPTH drill files and drill maps, ready for the JLCPCB PCB order |
+| `*-pcb.step` | KiCad board with component 3D models |
+| `*-enclosure.step` | SolidCraft enclosure assembly (base + cap) |
+| `*-enclosure-base.3mf` | Printable enclosure base |
+| `*-enclosure-cap.3mf` | Printable enclosure cap |
 
-The manufacturing zip is also validated with `unzip -t` before publishing.
-DRC/ERC reports are generated as non-blocking CI artifacts until the board is
-clean; they are not part of the public release.
+The JLCPCB zip is validated with `unzip -t` before publishing. DRC/ERC reports
+are generated as non-blocking CI artifacts until the board is clean; they are
+not part of the public release.
 
 ## Local export
 
@@ -54,18 +49,17 @@ docker run --rm \
       --generate-map --map-format gerberx2 \
       --generate-report --report-path /out/gerbers/drill-report.txt \
       OpenP1Bridge.kicad_pcb
-    kicad-cli pcb export step --board-only \
-      -o /out/OpenP1Bridge-board.step OpenP1Bridge.kicad_pcb
     kicad-cli pcb export step --subst-models \
-      -o /out/OpenP1Bridge-assembly.step OpenP1Bridge.kicad_pcb
-    kicad-cli pcb export pos --format csv --units mm --side both \
-      -o /out/OpenP1Bridge-positions.csv OpenP1Bridge.kicad_pcb
-    kicad-cli sch export bom -o /out/OpenP1Bridge-bom.csv OpenP1Bridge.kicad_sch
-    kicad-cli sch export pdf -o /out/OpenP1Bridge-schematic.pdf OpenP1Bridge.kicad_sch
+      -o /out/OpenP1Bridge-pcb.step OpenP1Bridge.kicad_pcb
   '
+
+cd /tmp/openp1bridge-hardware
+( cd gerbers && zip -r ../OpenP1Bridge-jlcpcb.zip . )
 ```
 
-The SolidCraft CLI is distributed with the SolidCraft releases. For example:
+The SolidCraft CLI is distributed with the SolidCraft releases. The release
+workflow runs a small command script so the enclosure STEP and the two print
+files are exported from the same `.sc` design:
 
 ```sh
 curl -fL -o /tmp/solidcraft-cli.tar.gz \
@@ -74,10 +68,16 @@ mkdir -p /tmp/solidcraft-cli
 tar -xzf /tmp/solidcraft-cli.tar.gz -C /tmp/solidcraft-cli --strip-components=1
 chmod +x /tmp/solidcraft-cli/solidcraft-cli
 
-/tmp/solidcraft-cli/solidcraft-cli run design/OpenP1Bridge.sc \
-  --out /tmp/openp1bridge-hardware/OpenP1Bridge-assembly.step
-cp design/OpenP1Bridge_Enclosure.3mf \
-  /tmp/openp1bridge-hardware/OpenP1Bridge-enclosure.3mf
+cat > /tmp/solidcraft-export.json <<'EOF'
+{"commands":[
+  {"command":"file.export_step","params":{"path":"/tmp/openp1bridge-hardware/OpenP1Bridge-enclosure.step","bodies":["Body1","Cap"]}},
+  {"command":"file.export_3mf","params":{"path":"/tmp/openp1bridge-hardware/OpenP1Bridge-enclosure-base.3mf","bodies":["Body1"],"quality":"fine"}},
+  {"command":"file.export_3mf","params":{"path":"/tmp/openp1bridge-hardware/OpenP1Bridge-enclosure-cap.3mf","bodies":["Cap"],"quality":"fine"}}
+]}
+EOF
+
+/tmp/solidcraft-cli/solidcraft-cli run /tmp/solidcraft-export.json \
+  --in design/OpenP1Bridge.sc
 ```
 
 ## Known limitation

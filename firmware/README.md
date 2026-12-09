@@ -151,9 +151,9 @@ GitHub Actions runs three workflows:
   ESP32-S3 and ESP32, builds the merged factory image, and runs the DSMR host
   test.
 - `.github/workflows/hardware.yml` — on PCB/enclosure changes and manual
-  dispatches: exports the KiCad Gerbers, drill files, STEP models, BOM,
-  positions and schematic PDF, then exports the SolidCraft assembly STEP and
-  packages the hardware source.
+  dispatches: exports the KiCad Gerbers, drill files and PCB STEP, then exports
+  the SolidCraft enclosure STEP and separate base/cap 3MF print files. The
+  Gerbers and drill files are packaged as a JLCPCB-ready zip.
 - `.github/workflows/release.yml` — on tags matching `v*.*.*`: reuses both
   build workflows and publishes a GitHub release with the firmware and
   hardware assets.
@@ -183,15 +183,13 @@ OpenP1Bridge-v0.2.0-esp32s3-ota.bin         # upload via web UI / POST /api/ota
 OpenP1Bridge-v0.2.0-esp32s3-factory.bin     # merged image, flash at 0x0
 OpenP1Bridge-v0.2.0-esp32s3-firmware.bin    # app image only
 OpenP1Bridge-v0.2.0-esp32s3-storage.bin     # LittleFS web-UI image only
-OpenP1Bridge-v0.2.0-pcb-manufacturing.zip   # Gerbers, drill, BOM, positions, PDF
-OpenP1Bridge-v0.2.0-pcb-board.step          # board outline
-OpenP1Bridge-v0.2.0-pcb-assembly.step       # board with component models
-OpenP1Bridge-v0.2.0-assembly.step            # SolidCraft assembly
-OpenP1Bridge-v0.2.0-enclosure.3mf            # printable enclosure
-OpenP1Bridge-v0.2.0-hardware-source.zip      # KiCad + SolidCraft sources
+OpenP1Bridge-v0.2.0-pcb-jlcpcb.zip          # Gerbers + drill for JLCPCB
+OpenP1Bridge-v0.2.0-pcb.step                # KiCad board with components
+OpenP1Bridge-v0.2.0-enclosure.step          # SolidCraft base + cap assembly
+OpenP1Bridge-v0.2.0-enclosure-base.3mf      # printable base
+OpenP1Bridge-v0.2.0-enclosure-cap.3mf       # printable cap
 SHA256SUMS.txt
 BUILD_INFO.txt
-HARDWARE_BUILD_INFO.txt
 ```
 
 The tag version (without the leading `v`) is passed to the build as

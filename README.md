@@ -54,7 +54,7 @@ OpenP1Bridge can also share meter readings with:
 
 ## Releases
 
-Tagged releases include the firmware images, PCB manufacturing files (Gerbers,
-drill files, BOM and positions), KiCad and SolidCraft STEP models, printable
-enclosure models, and the hardware source archive. See
+Tagged releases include the firmware images, a JLCPCB-ready PCB Gerber zip
+(Gerbers and drill files), KiCad and SolidCraft STEP models, and separate
+printable base/cap 3MF files. See
 [pcbdesign/README.md](pcbdesign/README.md) for the asset list.
