@@ -30,7 +30,7 @@ firmware/
 │   ├── espnow_packet.{c,h}    # versioned P1/pairing wire format
 │   ├── espnow_forward.{c,h}   # meter-node P1 forwarder
 │   ├── power_input.{c,h}      # USB-C vs P1 power-source detection (ADC GPIO 16)
-│   ├── rs485.{c,h}            # RS485 heartbeat service (TX 10/RX 11/CON 40)
+│   ├── rs485.{c,h}            # RS485 service + per-packet hex logging
 │   ├── settings.{c,h}         # NVS-backed settings + RAM pending patch
 │   ├── status.{c,h}           # shared status payload + periodic WS push
 │   ├── hardware.{c,h}         # static board facts for get_hardware
@@ -339,13 +339,16 @@ default and can be configured in `idf.py menuconfig` under
 | `RS485_TX_GPIO`  | 10      | Module TXD input                             |
 | `RS485_RX_GPIO`  | 11      | Module RXD output                            |
 | `RS485_CON_GPIO` | 40      | Direction control (CON), active-low transmit |
-| `RS485_BAUD`     | 9600    | Bus baud rate, 8N1                           |
+| `RS485_BAUD`     | 9600    | Fallback speed while auto-baud waits         |
+| `SUNSPEC_AUTOBAUD_TIMEOUT_MS` | 10000 | Wait per auto-baud attempt        |
+| `SUNSPEC_REQUEST_TIMEOUT_MS` | 15000 | Inverter considered connected within this |
 
 The module transmits when CON is low. The service idles in receive mode, drives
 CON low around each write, waits for the UART to finish, and releases the bus
-after a short delay. A heartbeat task sends `Hello World\r\n` every 5 seconds
-and logs each transmission. `rs485_send()` is also available for future
-protocols and is serialised with a mutex.
+after a short delay. The SunSpec service measures the inverter's baud rate with
+the UART auto-baud hardware, then starts the Modbus slave. Parity remains a
+manual setting because the peripheral cannot detect it. With no SunSpec profile
+active the line is left idle; nothing is transmitted.
 
 > **Hardware note:** the checked-in PCB uses the `TD301D485H-A` symbol/footprint,
 > which has no CON pin, and IO40 is unconnected in that netlist. The `-E`
@@ -387,11 +390,11 @@ into the default "health" status.
 
 | State                     | Colour | Pattern          |
 | ------------------------- | ------ | ---------------- |
-| Boot / Wi-Fi connect      | amber  | blink            |
+| Boot / Wi-Fi connect      | blue   | blink            |
 | Pairing                   | purple | breathe          |
 | Pairing success           | green  | double blink, 3s |
 | Fallback / AP mode        | amber  | blink            |
-| P1 waiting for data       | yellow | blink            |
+| P1 waiting for data       | amber  | blink            |
 | P1 healthy                | green  | solid            |
 | P1 stale                  | orange | breathe          |
 | OTA upload                | cyan   | fast blink       |
@@ -501,11 +504,11 @@ fallback access point.
 | ----- | ------ | ------- |
 | Pairing window | purple | breathe |
 | Pairing success | green | double blink, 3s |
-| Meter: waiting for P1 | yellow | blink |
+| Meter: waiting for P1 | amber | blink |
 | Meter: P1 stale | orange | breathe |
 | Meter: last send OK | green | solid |
 | Meter: send failing | orange | breathe |
-| Inverter: waiting for P1 | yellow | blink |
+| Inverter: waiting for P1 | amber | blink |
 | Inverter: P1 fresh | green | solid |
 | Inverter: P1 stale | orange | breathe |
 | BOOT hold: warning (after 2 s) | amber | blink (0.8 s) |
@@ -515,7 +518,7 @@ fallback access point.
 | Fatal init error | red | blink |
 
 When no peer is paired, the LED shows the normal Wi-Fi/P1 indication (amber while
-connecting, amber in AP mode, yellow while waiting for P1, green when healthy).
+connecting, amber in AP mode or while waiting for P1, green when healthy).
 While paired, the ESP-NOW link indication above is used; the Wi-Fi connection
 state is shown in the web UI.
 
@@ -578,7 +581,7 @@ webapp's `sunspecTypeFields` map.
 | `solaredge`   | SunSpec AC meter (Model 1 + 201/203) | `sunspec_model.c` |
 | `growatt`     | Eastron SDM630 meter | `profile_growatt.c` (float32) |
 | `generic`     | SunSpec AC meter (Model 1 + 201/203) | `sunspec_model.c` |
-| `none`        | disabled (RS485 "Hello World" heartbeat only) | — |
+| `none`        | disabled (RS485 idle) | — |
 
 The generic `modbus_slave.c` handles Modbus RTU framing (CRC16, FC3/FC4 reads,
 FC6/FC16 writes accepted and ignored, standard exceptions) and serves whichever
@@ -586,14 +589,20 @@ register file the active profile exposes, so it is independent of the emulated
 device. The SunSpec profiles build the chain `"SunS"` + Model 1 + Model 201/203
 + end marker from the latest `p1_reading_t`; the phase model follows
 `sunspecPhases` (`auto` picks 201 for a single-phase meter and 203 when L2/L3
-are present). Serial-line settings are `sunspecBaud` (default 9600),
-`sunspecParity` (default `none`) and the Modbus address `sunspecId` (default 2).
+are present). The baud rate is measured with the UART auto-baud hardware when
+`sunspecBaud` is `0` (automatic). The measured rate is only accepted after a
+real Modbus frame with a valid CRC arrives; otherwise the firmware scans the
+standard rates (9600, 19200, 38400, 57600, 115200, …). A non-zero
+`sunspecBaud` selects a fixed rate. `sunspecParity` remains manual (default
+`none`). The Modbus address is auto-detected when `sunspecId` is `0`; a value
+from 1 to 247 selects a fixed address.
 
 Every 250 ms the manager rebuilds the registers from the latest reading. If the
 bridge is deactivated (`activated`) or the reading is older than `watchdogSec`,
 it reports 0 W so the inverter cannot export (fail-safe). The `status` payload
 carries a `sunspec` object (`state` = `running`/`waiting`/`disabled`/`p1Error`,
-plus a request counter and the age of the last inverter request).
+the detected baud/address and the age of the last inverter request). `running`
+requires a recent request within `CONFIG_SUNSPEC_REQUEST_TIMEOUT_MS`.
 
 The Modbus CRC and the SunSpec register layout are unit-tested on the host:
 

@@ -6,6 +6,7 @@
 #include "app_config.h"
 #include "p1.h"
 #include "settings.h"
+#include "sunspec.h"
 
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -25,8 +26,7 @@ static bool s_enabled;
 static bool s_connected;
 // TODO: this activation flag is MQTT-local, but it is really the bridge's
 // central "enabled" state (also toggled from the web UI via set_activated).
-// Promote it to a dedicated bridge-enabled module once the inverter support
-// lands and the state has more than one consumer.
+// It now gates P1 polling, SunSpec/Modbus and MQTT data publishing.
 static bool s_activated = true;
 
 static char s_base_topic[64] = "p1bridge";
@@ -110,6 +110,12 @@ static void publish_setter(const mqtt_setter_t *setter) {
   if (!setter || !setter->read) {
     return;
   }
+  // While the bridge is disabled, only the state itself is published. This
+  // stops the MQTT data polling loop without hiding the enabled/disabled state.
+  if (!s_activated && strcmp(setter->id, "status") != 0 &&
+      strcmp(setter->id, "activated") != 0) {
+    return;
+  }
   mqtt_value_t value = {0};
   if (setter->read(&value)) {
     publish_value(setter, &value);
@@ -159,6 +165,9 @@ void mqtt_set_activated(bool activated) {
   }
   s_activated = activated;
   ESP_LOGI(TAG, "Bridge %s", activated ? "activated" : "disabled");
+
+  p1_set_enabled(activated);
+  sunspec_set_enabled(activated);
 
   // Reflect the change right away; the periodic poll keeps it fresh after.
   publish_setter(mqtt_setter_by_id("status"));
@@ -263,7 +272,7 @@ static void mqtt_poll_task(void *arg) {
   (void)arg;
   while (1) {
     vTaskDelay(pdMS_TO_TICKS(MQTT_PUBLISH_INTERVAL_MS));
-    if (!s_connected) {
+    if (!s_connected || !s_activated) {
       continue;
     }
     for (int i = 0; i < mqtt_setter_count(); i++) {

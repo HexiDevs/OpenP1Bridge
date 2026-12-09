@@ -39,6 +39,7 @@ static const int k_plugin_count = sizeof(k_plugins) / sizeof(k_plugins[0]);
 static p1_reading_t s_reading;
 static SemaphoreHandle_t s_lock;
 static const p1_source_t *s_active;
+static bool s_enabled = true;
 
 // Rolling history kept on the device so the dashboard can render trends without
 // the webapp having to accumulate them. Power covers the last 20 s (one sample
@@ -188,6 +189,11 @@ void p1_stop_source(void) {
 
   if (s_lock && xSemaphoreTake(s_lock, portMAX_DELAY) == pdTRUE) {
     memset(&s_reading, 0, sizeof(s_reading));
+    s_power_count = 0;
+    s_power_head = 0;
+    s_gas_count = 0;
+    s_gas_head = 0;
+    s_last_gas_sample_ms = 0;
     xSemaphoreGive(s_lock);
   }
 }
@@ -242,6 +248,7 @@ void p1_init_source(const char *id) {
   if (!s_lock) {
     s_lock = xSemaphoreCreateMutex();
   }
+  s_enabled = true;
   memset(&s_reading, 0, sizeof(s_reading));
   s_power_count = 0;
   s_power_head = 0;
@@ -250,6 +257,21 @@ void p1_init_source(const char *id) {
   s_last_gas_sample_ms = 0;
 
   p1_start_source(id);
+}
+
+bool p1_is_enabled(void) { return s_enabled; }
+
+void p1_set_enabled(bool enabled) {
+  if (!s_lock || s_enabled == enabled) {
+    return;
+  }
+  s_enabled = enabled;
+  if (enabled) {
+    p1_start_source("auto");
+  } else {
+    p1_stop_source();
+    ESP_LOGI(TAG, "P1 polling stopped (bridge disabled)");
+  }
 }
 
 void p1_init(void) {
@@ -261,6 +283,9 @@ static void p1_push_task(void *arg) {
   int tick = 0;
   while (1) {
     vTaskDelay(pdMS_TO_TICKS(1000));
+    if (!s_enabled) {
+      continue;
+    }
     p1_reading_t r = p1_get_reading();
     if (r.valid) {
       int64_t now_ms = esp_timer_get_time() / 1000;

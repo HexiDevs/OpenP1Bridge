@@ -3,6 +3,7 @@
 	import UsageChart from '#lib/components/UsageChart.svelte';
 	import { formatP1Source } from '#lib/settings.js';
 	import { bridge, formatWatts } from '#lib/stores/bridge.svelte.js';
+	import type { NodeHealth } from '#lib/types.js';
 
 	const powerPoints = $derived.by(() =>
 		bridge.history.map((p) => ({
@@ -30,6 +31,33 @@
 	const p1SourceLabel = $derived(
 		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? formatP1Source(p1ActualSource)
 	);
+
+	const sunspecType = $derived(bridge.pending.sunspecType ?? bridge.sunspecType);
+	const sunspecActive = $derived(sunspecType !== 'none');
+	const inverterStatus = $derived.by(() => {
+		if (!bridge.enabled || !sunspecActive) return 'Uitgeschakeld';
+		switch (bridge.sunspec?.state) {
+			case 'running':
+				return 'Verbonden';
+			case 'p1Error':
+				return 'P1-fout';
+			case 'disabled':
+				return 'Gepauzeerd';
+			default:
+				return 'Wacht op omvormer';
+		}
+	});
+	const inverterHealth = $derived.by((): NodeHealth => {
+		if (!bridge.enabled || !sunspecActive) return 'off';
+		switch (bridge.sunspec?.state) {
+			case 'running':
+				return 'ok';
+			case 'p1Error':
+				return 'error';
+			default:
+				return 'off';
+		}
+	});
 </script>
 
 <svelte:head>
@@ -39,11 +67,11 @@
 <EnergyFlow
 	title={bridge.enabled ? 'Bridge actief' : 'Bridge gepauzeerd'}
 	p1={{
-		status: bridge.p1Valid ? (p1ViaEspnow ? 'ESP-NOW' : p1SourceLabel) : 'Geen P1-data',
-		health: bridge.p1Valid ? 'ok' : 'warn'
+		status: bridge.enabled ? (bridge.p1Valid ? (p1ViaEspnow ? 'ESP-NOW' : p1SourceLabel) : 'Geen P1-data') : 'Gepauzeerd',
+		health: bridge.enabled ? (bridge.p1Valid ? 'ok' : 'warn') : 'off'
 	}}
 	device={{ status: bridge.enabled ? 'Actief' : 'Gepauzeerd', health: bridge.health }}
-	inverter={{ status: bridge.enabled ? 'Verbonden' : 'Inactief', health: bridge.health }}
+	inverter={{ status: inverterStatus, health: inverterHealth }}
 />
 
 <div class="space-y-3">

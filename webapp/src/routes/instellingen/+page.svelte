@@ -17,6 +17,7 @@
 	import SettingsToggle from '#lib/components/SettingsToggle.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import {
+		formatP1Source,
 		formatSunSpecType,
 		isAdvancedP1Source,
 		p1SourceFields,
@@ -55,6 +56,11 @@
 	const advanced = $derived(bridge.advancedUnlocked);
 	const p1SourceIsAdvanced = $derived(isAdvancedP1Source(p1Source));
 	const pinEnabled = $derived(bridge.pending.pinEnabled ?? bridge.pinEnabled);
+
+	const p1StateLabel = $derived.by(() => {
+		if (!bridge.enabled) return 'Gepauzeerd';
+		return bridge.p1Valid ? `Actief · ${formatP1Source(p1Source)}` : 'Wacht op P1-data';
+	});
 
 	const sunspecStateLabel = $derived.by(() => {
 		if (sunspecType === 'none') return 'Uitgeschakeld';
@@ -479,10 +485,14 @@
 
 	<hr class="border-border" />
 
-	<!-- P1-bron -->
+	<!-- P1-meter -->
 	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">P1-bron</h2>
-		<SettingsLink label="Bron" value={settingValue('p1-source')} href="/instellingen/p1-source" />
+		<h2 class="pb-1 text-sm font-semibold text-foreground">P1-meter</h2>
+		<SettingsLink
+			label="P1-meter"
+			value={settingValue('p1-source')}
+			href="/instellingen/p1-source"
+		/>
 		{#if advanced || !p1SourceIsAdvanced}
 			{#each (p1SourceFields[p1Source] ?? []).filter((fieldId) => advanced || !settings[fieldId]?.advanced) as fieldId (fieldId)}
 				<SettingsLink
@@ -501,37 +511,22 @@
 
 	<hr class="border-border" />
 
-	<!-- SunSpec / omvormer-uitgang -->
+	<!-- Omvormer -->
 	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">SunSpec / omvormer</h2>
-		{#if advanced}
-			<SettingsLink
-				label="Omvormer-type"
-				value={settingValue('sunspec-type')}
-				href="/instellingen/sunspec-type"
-			/>
-			{#if sunspecType !== 'none'}
-				{#each sunspecTypeFields[sunspecType] ?? [] as fieldId (fieldId)}
-					<SettingsLink
-						label={settings[fieldId]?.label ?? fieldId}
-						value={settingValue(fieldId)}
-						href={`/instellingen/${fieldId}`}
-					/>
-				{/each}
-				<SettingsRow label="Status" value={sunspecStateLabel} />
-				<SettingsRow
-					label="Verzoeken"
-					value={bridge.sunspec ? String(bridge.sunspec.requests) : '—'}
+		<h2 class="pb-1 text-sm font-semibold text-foreground">Omvormer</h2>
+		<SettingsLink
+			label="Omvormer-type"
+			value={settingValue('sunspec-type')}
+			href="/instellingen/sunspec-type"
+		/>
+		{#if sunspecType !== 'none' && advanced}
+			{#each sunspecTypeFields[sunspecType] ?? [] as fieldId (fieldId)}
+				<SettingsLink
+					label={settings[fieldId]?.label ?? fieldId}
+					value={settingValue(fieldId)}
+					href={`/instellingen/${fieldId}`}
 				/>
-				<p class="pt-1 text-xs leading-relaxed text-muted-foreground">
-					De bridge bootst op de RS485-bus een meter na die de omvormer uitleest.
-				</p>
-			{/if}
-		{:else}
-			<SettingsRow
-				label="Omvormer-uitgang"
-				value="Ontgrendel de geavanceerde instellingen om dit te wijzigen"
-			/>
+			{/each}
 		{/if}
 	</div>
 
@@ -639,6 +634,8 @@
 		<div class="space-y-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
 			<p>Versie: v{bridge.version}</p>
 			<p>Uptime: {uptimeLabel}</p>
+			<p>P1-status: {p1StateLabel}</p>
+			<p>Omvormer-status: {sunspecStateLabel}</p>
 		</div>
 
 		{#if advanced}
@@ -648,7 +645,11 @@
 				<p>Partities: {partitionsLabel}</p>
 				<p>Bestandssysteem: {storageLabel}</p>
 				<p>P1 UART: {p1UartLabel}</p>
-				<p>Omvormer: {formatSunSpecType(sunspecType)} · Modbus-ID {bridge.sunspecId}</p>
+				<p>
+					Omvormer: {formatSunSpecType(sunspecType)} · Modbus-ID {bridge.sunspec?.auto_id
+						? bridge.sunspec?.slave_id || 'auto'
+						: bridge.sunspecId}
+				</p>
 				<p>Status-LED: {ledLabel}</p>
 			</div>
 		{/if}

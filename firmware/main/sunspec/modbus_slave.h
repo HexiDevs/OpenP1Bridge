@@ -16,7 +16,10 @@
 typedef bool (*modbus_read_fn)(uint16_t addr, uint16_t qty, uint16_t *out);
 
 // Start the slave task. `slave_id` is this device's Modbus address (1..247).
-void modbus_slave_start(uint8_t slave_id, modbus_read_fn read);
+// When `auto_address` is true, the first valid FC3/FC4 request address is
+// adopted as the slave address; `slave_id` is then ignored.
+void modbus_slave_start(uint8_t slave_id, bool auto_address,
+                        modbus_read_fn read);
 
 // Stop the slave task. Safe to call when not started.
 void modbus_slave_stop(void);
@@ -24,5 +27,6 @@ void modbus_slave_stop(void);
 // Timestamp (ms since boot) of the last frame addressed to us, or 0 if none.
 int64_t modbus_slave_last_request_ms(void);
 
-// Number of frames addressed to us since start.
-uint32_t modbus_slave_request_count(void);
+// Current/locked slave address (0 while automatic detection is still waiting).
+uint8_t modbus_slave_address(void);
+bool modbus_slave_address_is_auto(void);

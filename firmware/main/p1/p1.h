@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 #include "cJSON.h"
 #include "p1_source.h"
 
@@ -22,6 +24,11 @@ void p1_init_source(const char *id);
 // (keeps that source) or the inverter (switches to "espnow").
 void p1_start_source(const char *id);
 void p1_stop_source(void);
+
+// Bridge activation: stop/clear polling and UI pushes when disabled, restart
+// the automatic source when enabled again.
+bool p1_is_enabled(void);
+void p1_set_enabled(bool enabled);
 
 // Snapshot of the latest reading (thread-safe copy).
 p1_reading_t p1_get_reading(void);

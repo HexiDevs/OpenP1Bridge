@@ -28,6 +28,8 @@ export interface SettingDef {
 	type: SettingType;
 	unit?: string;
 	placeholder?: string;
+	/** Label shown in the overview when the stored value is empty. */
+	emptyLabel?: string;
 	required?: boolean;
 	secret?: boolean;
 	/** Only shown/editable when the advanced settings are unlocked. */
@@ -253,17 +255,28 @@ export const settings: Record<string, SettingDef> = {
 		id: 'sunspec-id',
 		label: 'SunSpec ID',
 		advanced: true,
-		description: 'Modbus-adres waarop de omvormer de nagebootste meter verwacht.',
-		type: 'number',
-		min: 1,
-		max: 247,
-		get: () => String(bridge.pending.sunspecId ?? bridge.sunspecId),
-		save: (raw) => bridge.update({ sunspecId: Number(raw) })
+		description:
+			'Modbus-adres van de nagebootste meter. Laat leeg voor automatisch: het adres wordt dan van de eerste geldige omvormer-aanvraag geleerd.',
+		type: 'text',
+		placeholder: 'Automatisch',
+		emptyLabel: 'Automatisch',
+		get: () =>
+			(bridge.pending.sunspecId ?? bridge.sunspecId) > 0
+				? String(bridge.pending.sunspecId ?? bridge.sunspecId)
+				: '',
+		validate: (raw) => {
+			const value = raw.trim();
+			if (value === '') return null;
+			if (!/^\d+$/.test(value)) return 'Voer een adres van 1 tot 247 in, of laat leeg.';
+			const id = Number(value);
+			return id >= 1 && id <= 247 ? null : 'Voer een adres van 1 tot 247 in, of laat leeg.';
+		},
+		save: (raw) => bridge.update({ sunspecId: raw.trim() === '' ? 0 : Number(raw) })
 	},
 	'sunspec-type': {
 		id: 'sunspec-type',
 		label: 'Omvormer-type',
-		advanced: true,
+		advanced: false,
 		description:
 			'Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen.',
 		type: 'select',
@@ -291,26 +304,12 @@ export const settings: Record<string, SettingDef> = {
 		get: () => bridge.pending.sunspecPhases ?? bridge.sunspecPhases,
 		save: (raw) => bridge.update({ sunspecPhases: raw as 'auto' | 'single' | 'three' })
 	},
-	'sunspec-baud': {
-		id: 'sunspec-baud',
-		label: 'RS485-snelheid',
-		advanced: true,
-		description: 'Baudrate van de Modbus-verbinding met de omvormer.',
-		type: 'select',
-		options: [
-			{ value: '9600', label: '9600 baud' },
-			{ value: '19200', label: '19200 baud' },
-			{ value: '38400', label: '38400 baud' },
-			{ value: '115200', label: '115200 baud' }
-		],
-		get: () => String(bridge.pending.sunspecBaud ?? bridge.sunspecBaud),
-		save: (raw) => bridge.update({ sunspecBaud: Number(raw) })
-	},
 	'sunspec-parity': {
 		id: 'sunspec-parity',
 		label: 'Pariteit',
 		advanced: true,
-		description: 'Pariteit van de Modbus-verbinding (meestal geen).',
+		description:
+			'Pariteit van de Modbus-verbinding. Kies dezelfde waarde als de omvormer gebruikt.',
 		type: 'select',
 		options: [
 			{ value: 'none', label: 'Geen' },
@@ -318,6 +317,24 @@ export const settings: Record<string, SettingDef> = {
 		],
 		get: () => bridge.pending.sunspecParity ?? bridge.sunspecParity,
 		save: (raw) => bridge.update({ sunspecParity: raw as 'none' | 'even' })
+	},
+	'sunspec-baud': {
+		id: 'sunspec-baud',
+		label: 'RS485-snelheid',
+		advanced: true,
+		description:
+			'Automatisch meet de snelheid met de UART-auto-baud. Kies een vaste waarde als de omvormer dat nodig heeft.',
+		type: 'select',
+		options: [
+			{ value: '0', label: 'Automatisch' },
+			{ value: '9600', label: '9600 baud' },
+			{ value: '19200', label: '19200 baud' },
+			{ value: '38400', label: '38400 baud' },
+			{ value: '57600', label: '57600 baud' },
+			{ value: '115200', label: '115200 baud' }
+		],
+		get: () => String(bridge.pending.sunspecBaud ?? bridge.sunspecBaud),
+		save: (raw) => bridge.update({ sunspecBaud: Number(raw) })
 	},
 	baudrate: {
 		id: 'baudrate',
@@ -334,7 +351,7 @@ export const settings: Record<string, SettingDef> = {
 	},
 	'p1-source': {
 		id: 'p1-source',
-		label: 'P1-bron',
+		label: 'P1-meter',
 		description:
 			'Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen.',
 		type: 'select',
@@ -662,6 +679,9 @@ export function settingValue(id: string): string {
 	}
 
 	const raw = def.get();
+	if (raw === '' && def.emptyLabel) {
+		return def.emptyLabel;
+	}
 	if (def.type === 'select') {
 		return def.options?.find((option) => option.value === raw)?.label ?? raw;
 	}

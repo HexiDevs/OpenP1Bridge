@@ -23,9 +23,9 @@ static const char *TAG = APP_LOG_TAG;
 
 static TaskHandle_t s_task;
 static uint8_t s_slave_id;
+static bool s_auto_address;
 static modbus_read_fn s_read;
 static volatile int64_t s_last_request_ms;
-static volatile uint32_t s_request_count;
 
 static void append_crc(uint8_t *buf, size_t len) {
   uint16_t crc = modbus_crc16(buf, len);
@@ -55,14 +55,18 @@ static void handle_frame(const uint8_t *frame, size_t len) {
   }
 
   uint8_t addr = frame[0];
+  uint8_t func = frame[1];
+  if (s_auto_address && s_slave_id == 0 && addr != 0 &&
+      (func == 0x03 || func == 0x04)) {
+    s_slave_id = addr;
+    ESP_LOGI(TAG, "Auto Modbus address %u", addr);
+  }
   if (addr != s_slave_id && addr != 0) {
     return; // Not addressed to us.
   }
-  uint8_t func = frame[1];
   bool reply = addr != 0; // Broadcast requests are not answered.
 
   s_last_request_ms = esp_timer_get_time() / 1000;
-  s_request_count++;
 
   if (func == 0x03 || func == 0x04) {
     if (len != 8) {
@@ -153,16 +157,21 @@ static void modbus_task(void *arg) {
   }
 }
 
-void modbus_slave_start(uint8_t slave_id, modbus_read_fn read) {
+void modbus_slave_start(uint8_t slave_id, bool auto_address,
+                        modbus_read_fn read) {
   if (s_task) {
     return;
   }
-  s_slave_id = slave_id;
+  s_auto_address = auto_address;
+  s_slave_id = auto_address ? 0 : slave_id;
   s_read = read;
   s_last_request_ms = 0;
-  s_request_count = 0;
   xTaskCreate(modbus_task, "modbus", 4096, NULL, 6, &s_task);
-  ESP_LOGI(TAG, "Modbus RTU slave listening on address %u", slave_id);
+  if (auto_address) {
+    ESP_LOGI(TAG, "Modbus RTU slave listening on automatic address");
+  } else {
+    ESP_LOGI(TAG, "Modbus RTU slave listening on address %u", slave_id);
+  }
 }
 
 void modbus_slave_stop(void) {
@@ -173,4 +182,7 @@ void modbus_slave_stop(void) {
 }
 
 int64_t modbus_slave_last_request_ms(void) { return s_last_request_ms; }
-uint32_t modbus_slave_request_count(void) { return s_request_count; }
+
+uint8_t modbus_slave_address(void) { return s_slave_id; }
+
+bool modbus_slave_address_is_auto(void) { return s_auto_address; }

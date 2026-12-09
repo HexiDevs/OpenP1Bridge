@@ -28,12 +28,16 @@ export interface SunSpecStatus {
 	type: string;
 	label: string;
 	protocol: string;
-	/** Modbus slave address the inverter must poll. */
+	/** Modbus slave address, or 0 while automatic detection is waiting. */
 	slave_id: number;
+	/** True when the address is discovered from the first inverter request. */
+	auto_id: boolean;
+	/** Detected RS485 baud rate. */
+	baud: number;
+	/** Configured parity ("none" or "even"). */
+	parity: string;
 	/** "running" | "waiting" | "disabled" | "p1Error" | "idle". */
 	state: string;
-	/** Number of requests received from the inverter since boot. */
-	requests: number;
 	/** Age of the last inverter request in ms, or -1 when none yet. */
 	last_request_age_ms: number;
 }

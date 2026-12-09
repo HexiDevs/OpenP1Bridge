@@ -16,8 +16,9 @@
 //
 // A profile owns a register file rebuilt from the latest P1 reading and the
 // generic Modbus slave (modbus_slave.c) serves FC3/FC4 reads from it. The
-// active profile is the `sunspecType` setting; its serial line comes from
-// `sunspecBaud`/`sunspecParity` and its Modbus address from `sunspecId`.
+// active profile is the `sunspecType` setting; parity comes from
+// `sunspecParity`, the baud rate is auto-detected, and the Modbus address is
+// either auto-detected or taken from `sunspecId`.
 
 typedef struct meter_profile {
   const char *id;       // stable key stored in settings, e.g. "solaredge"
@@ -36,11 +37,15 @@ typedef struct meter_profile {
 } meter_profile_t;
 
 // Select and start the configured profile. Requires settings to be initialised.
-// Falls back to the RS485 hello-world heartbeat when the profile is "none" or
-// cannot start. Call once during boot.
+// Leaves RS485 idle when the profile is "none" or cannot start. Call once
+// during boot.
 void sunspec_start(void);
 
-// `{active, type, label, protocol, slave_id, state, requests,
+// Enable or disable the SunSpec/Modbus emulation at runtime. Disabling stops
+// the Modbus slave and pauses the register poll task.
+void sunspec_set_enabled(bool enabled);
+
+// `{active, type, label, protocol, slave_id, auto_id, baud, parity, state,
 //   last_request_age_ms}` — freshly allocated, caller owns.
 cJSON *sunspec_snapshot_json(void);
 

@@ -18,18 +18,17 @@
 
 // Standard LED language for the single Wi-Fi + ESP-NOW bridge mode:
 //   green solid      healthy / data flowing
-//   amber blink      boot / Wi-Fi connecting, or access-point fallback
+//   blue blink       Wi-Fi connecting
 //   purple breathe   pairing window
-//   yellow blink     paired/connected, waiting for P1 data
+//   amber blink      Wi-Fi access point / fallback, or waiting for P1 data
 //   orange breathe   stale data or transmit failure
 //   red blink        fatal/init error
 //   cyan fast blink  OTA upload
 //   green double     pairing succeeded (transient, 3 s)
-// There is no white boot state; the LED starts in the amber connecting state
-// as soon as the status task runs.
+// The LED starts in the blue connecting state as soon as the status task runs.
 #define COLOR_GREEN 0, 255, 0
+#define COLOR_BLUE 0, 80, 255
 #define COLOR_AMBER 255, 120, 0
-#define COLOR_YELLOW 255, 200, 0
 #define COLOR_ORANGE 255, 60, 0
 #define COLOR_PURPLE 160, 0, 255
 
@@ -66,7 +65,7 @@ static void led_status_task(void *arg) {
       p1_reading_t p1 = p1_get_reading();
       if (link.role == ESPNOW_ROLE_METER) {
         if (!p1.valid) {
-          apply("espnow.tx.wait", LED_PRIO_P1, COLOR_YELLOW,
+          apply("espnow.tx.wait", LED_PRIO_P1, COLOR_AMBER,
                 LED_PATTERN_BLINK, 1000);
         } else if (p1.last_update_ms > 0 &&
                    (now_ms - p1.last_update_ms) > CONFIG_LED_P1_STALE_MS) {
@@ -81,7 +80,7 @@ static void led_status_task(void *arg) {
         }
       } else {
         if (!p1.valid) {
-          apply("espnow.rx.wait", LED_PRIO_P1, COLOR_YELLOW,
+          apply("espnow.rx.wait", LED_PRIO_P1, COLOR_AMBER,
                 LED_PATTERN_BLINK, 1000);
         } else if (p1.last_update_ms > 0 &&
                    (now_ms - p1.last_update_ms) > CONFIG_LED_P1_STALE_MS) {
@@ -102,12 +101,12 @@ static void led_status_task(void *arg) {
         apply("wifi.ap", LED_PRIO_NETWORK, COLOR_AMBER, LED_PATTERN_BLINK,
               1000);
       } else if (!wifi.connected) {
-        // Boot and Wi-Fi connection attempts: amber blink, so the LED is never
+        // Boot and Wi-Fi connection attempts: blue blink, so the LED is never
         // dark while the device is starting up.
-        apply("wifi.connecting", LED_PRIO_NETWORK, COLOR_AMBER,
+        apply("wifi.connecting", LED_PRIO_NETWORK, COLOR_BLUE,
               LED_PATTERN_BLINK, 1000);
       } else if (!p1.valid) {
-        apply("p1.waiting", LED_PRIO_P1, COLOR_YELLOW, LED_PATTERN_BLINK,
+        apply("p1.waiting", LED_PRIO_P1, COLOR_AMBER, LED_PATTERN_BLINK,
               1000);
       } else if (p1.last_update_ms > 0 &&
                  (now_ms - p1.last_update_ms) > CONFIG_LED_P1_STALE_MS) {

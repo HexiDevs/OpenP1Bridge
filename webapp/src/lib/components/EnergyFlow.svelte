@@ -164,8 +164,32 @@
 	]);
 
 	const inverterRows = $derived([
-		{ label: 'Status', value: bridge.enabled ? 'Verbonden' : 'Inactief' },
-		{ label: 'SunSpec ID', value: String(bridge.sunspecId) },
+		{
+			label: 'Status',
+			value: !bridge.sunspec?.active
+				? 'Uitgeschakeld'
+				: bridge.sunspec.state === 'running'
+					? 'Verbonden'
+					: bridge.sunspec.state === 'p1Error'
+						? 'P1-fout'
+						: bridge.sunspec.state === 'disabled'
+							? 'Gepauzeerd'
+							: 'Wacht op omvormer'
+		},
+		{
+			label: 'Modbus-ID',
+			value: bridge.sunspec?.auto_id
+				? bridge.sunspec.slave_id
+					? `ID ${bridge.sunspec.slave_id} (auto)`
+					: 'Automatisch'
+				: String(bridge.sunspecId)
+		},
+		{
+			label: 'RS485',
+			value: bridge.sunspec?.baud
+				? `${bridge.sunspec.baud} baud · ${bridge.sunspec.parity}`
+				: '—'
+		},
 		{ label: 'Vermogen', value: formatWatts(bridge.p1.power_w) }
 	]);
 </script>

@@ -103,7 +103,7 @@ menu "OpenP1Bridge Configuration"
             Enable the RS485 service. It configures UART2 for the
             TD301D485H-E transceiver and drives the SunSpec/Modbus meter
             emulation that the inverter polls. When the `sunspecType` setting
-            is "none" it only sends a "Hello World" heartbeat for bring-up.
+            is "none" the line stays idle in receive mode.
             The production board wires TX to GPIO 10, RX to GPIO 11 and the
             module's CON direction pin to GPIO 40.
 
@@ -140,8 +140,28 @@ menu "OpenP1Bridge Configuration"
         range 1200 500000
         default 9600
         help
-            Compile-time default for the Modbus RTU line speed. Overridden at
-            runtime by the `sunspecBaud` setting (default 9600).
+            Fallback line speed used while the SunSpec service waits for
+            inverter traffic. The actual speed is auto-detected with the UART
+            hardware and applied at runtime.
+
+    config SUNSPEC_AUTOBAUD_TIMEOUT_MS
+        int "RS485 auto-baud wait per attempt (ms)"
+        depends on RS485_ENABLED
+        range 1000 60000
+        default 10000
+        help
+            How long each auto-baud attempt waits for inverter traffic before
+            retrying. Detection runs in the background, so boot does not block.
+
+    config SUNSPEC_REQUEST_TIMEOUT_MS
+        int "Inverter poll timeout (ms)"
+        depends on RS485_ENABLED
+        range 1000 120000
+        default 15000
+        help
+            A SunSpec link is reported as running only when a valid Modbus
+            request arrived within this window. Otherwise the UI shows the
+            inverter as waiting/disconnected.
 
     config POWER_INPUT_ADC_GPIO
         int "Power-input ADC GPIO"

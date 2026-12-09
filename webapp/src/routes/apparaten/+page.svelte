@@ -37,9 +37,20 @@
 
 	const sunspecType = $derived(bridge.pending.sunspecType ?? bridge.sunspecType);
 	const sunspecActive = $derived(sunspecType !== 'none');
+	const sunspecConnected = $derived(bridge.sunspec?.state === 'running');
 	const sunspecLabel = $derived(
 		bridge.sunspec?.label || formatSunSpecType(sunspecType) || 'Omvormer'
 	);
+	const sunspecAddress = $derived.by(() => {
+		if (!sunspecActive) return '—';
+		if (!bridge.sunspec?.auto_id) return `ID ${bridge.sunspecId}`;
+		return bridge.sunspec.slave_id ? `ID ${bridge.sunspec.slave_id} (auto)` : 'Automatisch';
+	});
+	const sunspecLink = $derived.by(() => {
+		if (!sunspecActive) return '—';
+		const baud = bridge.sunspec?.baud;
+		return baud ? `${baud} baud · ${bridge.sunspec?.parity ?? 'none'}` : 'Detecteren…';
+	});
 	const sunspecState = $derived.by((): { label: string; health: NodeHealth } => {
 		if (!sunspecActive) return { label: 'Uitgeschakeld', health: 'off' };
 		switch (bridge.sunspec?.state) {
@@ -148,7 +159,7 @@
 		<div class="flex items-center justify-between bg-muted/60 py-2.5 pr-4 pl-16">
 			<span
 				class={`text-sm font-semibold ${
-					sunspecActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
+					sunspecConnected ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'
 				}`}
 			>
 				{sunspecLabel}
@@ -156,12 +167,12 @@
 			<StatusBadge
 				label={sunspecState.label}
 				health={sunspecState.health}
-				pulse={sunspecState.health === 'ok'}
+				pulse={sunspecConnected}
 			/>
 		</div>
 		<div
 			class={`absolute -top-3 left-3 flex size-10 items-center justify-center rounded-full bg-background shadow-xs ring-1 ${
-				sunspecActive
+				sunspecConnected
 					? 'text-emerald-600 ring-emerald-500/40 dark:text-emerald-400'
 					: 'text-muted-foreground ring-border'
 			}`}
@@ -175,15 +186,8 @@
 				label="Emulatie"
 				value={sunspecActive ? bridge.sunspec?.protocol || 'Modbus' : 'Uitgeschakeld'}
 			/>
-			<InfoRow label="Modbus-adres" value={`ID ${bridge.sunspecId}`} />
-			<InfoRow
-				label="Omvormer-poll"
-				value={sunspecActive
-					? bridge.sunspec && bridge.sunspec.requests > 0
-						? `${bridge.sunspec.requests} verzoeken`
-						: 'Nog geen verzoeken'
-					: '—'}
-			/>
+			<InfoRow label="Modbus-adres" value={sunspecAddress} />
+			<InfoRow label="RS485" value={sunspecLink} />
 			<InfoRow
 				label="Status"
 				value={sunspecActive

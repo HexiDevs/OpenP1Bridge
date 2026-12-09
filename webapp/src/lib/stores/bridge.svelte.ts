@@ -127,10 +127,10 @@ class BridgeStore {
 	ledBrightness = $state(30);
 	/** UI-only gate for the low-level settings. Persisted in localStorage. */
 	advancedUnlocked = $state(false);
-	sunspecId = $state(2);
+	sunspecId = $state(0);
 	sunspecType = $state<SunSpecType>('solaredge');
 	sunspecPhases = $state<'auto' | 'single' | 'three'>('auto');
-	sunspecBaud = $state(9600);
+	sunspecBaud = $state(0);
 	sunspecParity = $state<'none' | 'even'>('none');
 	baudRate = $state(115200);
 	espnowLr = $state(false);
@@ -532,7 +532,11 @@ class BridgeStore {
 	private applyP1(p1: P1Data): void {
 		if (!p1 || typeof p1 !== 'object') return;
 		this.p1 = p1;
-		if (!p1.valid) return;
+		if (!p1.valid) {
+			this.history = [];
+			this.gasHistory = [];
+			return;
+		}
 
 		// The device keeps the trend buffers; just mirror them.
 		this.history = p1.power_history.map(([t, v]) => ({ t, v }));
@@ -666,6 +670,11 @@ class BridgeStore {
 	/** Enable or disable the bridge on the device (mirrored over MQTT). */
 	setActivated(activated: boolean): void {
 		this.enabled = activated;
+		if (!activated) {
+			this.p1 = { ...EMPTY_P1 };
+			this.history = [];
+			this.gasHistory = [];
+		}
 		void bridgeClient.call('set_activated', { activated }).catch(() => {});
 	}
 
