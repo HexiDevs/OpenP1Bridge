@@ -99,7 +99,7 @@ export const settings: Record<string, SettingDef> = {
 		// Secrets are never sent back by the device; the field starts empty and
 		// only sends a value when you type a new one.
 		get: () => '',
-		isSet: () => bridge.wifiPasswordSet,
+		isSet: () => bridge.wifiPasswordIsSet,
 		save: (raw) => bridge.update({ wifiPassword: raw })
 	},
 	'ap-ssid': {
@@ -128,7 +128,7 @@ export const settings: Record<string, SettingDef> = {
 				? null
 				: 'Minimaal 8 tekens, of laat leeg voor een open netwerk',
 		get: () => '',
-		isSet: () => bridge.apPasswordSet,
+		isSet: () => bridge.apPasswordIsSet,
 		save: (raw) => bridge.update({ apPassword: raw })
 	},
 	'ip-mode': {
@@ -193,7 +193,7 @@ export const settings: Record<string, SettingDef> = {
 		secret: true,
 		placeholder: '••••••••',
 		get: () => '',
-		isSet: () => bridge.mqttPasswordSet,
+		isSet: () => bridge.mqttPasswordIsSet,
 		save: (raw) => bridge.update({ mqttPassword: raw })
 	},
 	'mqtt-base-topic': {
@@ -299,7 +299,7 @@ export const settings: Record<string, SettingDef> = {
 		secret: true,
 		placeholder: 'eyJ0eXAiOiJKV1Qi...',
 		get: () => '',
-		isSet: () => bridge.p1TokenSet,
+		isSet: () => bridge.p1TokenIsSet,
 		save: (raw) => bridge.update({ p1Token: raw.trim() })
 	},
 	'p1-power-entity': {

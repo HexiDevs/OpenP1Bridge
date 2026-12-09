@@ -152,13 +152,13 @@
 
 	function displayValue(id: string): string {
 		if (id === 'wifi-password') {
-			return bridge.wifiPasswordSet ? '••••••••' : 'Niet ingesteld';
+			return bridge.wifiPasswordIsSet ? '••••••••' : 'Niet ingesteld';
 		}
 		if (id === 'ap-password') {
-			return bridge.apPasswordSet ? '••••••••' : 'Open';
+			return bridge.apPasswordIsSet ? '••••••••' : 'Open';
 		}
 		if (id === 'mqtt-password') {
-			return bridge.mqttPasswordSet ? '••••••••' : 'Geen';
+			return bridge.mqttPasswordIsSet ? '••••••••' : 'Geen';
 		}
 		return settingValue(id);
 	}

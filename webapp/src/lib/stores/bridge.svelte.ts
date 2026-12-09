@@ -198,6 +198,21 @@ class BridgeStore {
 	/** True when the active source has produced at least one valid reading. */
 	p1Valid = $derived(this.p1.valid);
 
+	// Credentials are staged like any other setting (only committed on restart),
+	// so their set/not-set display must prefer a pending change over the active
+	// value — otherwise the row keeps saying "Niet ingesteld" right after saving.
+	// `key in pending` distinguishes "staged" (even when staged empty) from
+	// "untouched", mirroring the `pending.x ?? active.x` rule normal fields use.
+	private secretIsSet(key: string, active: boolean): boolean {
+		const pending = this.pending as Record<string, unknown>;
+		return key in pending ? Boolean(pending[key]) : active;
+	}
+
+	wifiPasswordIsSet = $derived(this.secretIsSet('wifiPassword', this.wifiPasswordSet));
+	apPasswordIsSet = $derived(this.secretIsSet('apPassword', this.apPasswordSet));
+	mqttPasswordIsSet = $derived(this.secretIsSet('mqttPassword', this.mqttPasswordSet));
+	p1TokenIsSet = $derived(this.secretIsSet('p1Token', this.p1TokenSet));
+
 	init(): void {
 		if (typeof window === 'undefined') return;
 		// Idempotent: the layout may mount more than once (navigation, HMR), and
