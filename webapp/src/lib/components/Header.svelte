@@ -29,13 +29,17 @@
 		if (customTitle) return customTitle;
 		if (isLogs) return 'Logs';
 		const path = page.url.pathname;
+		if (path === '/login') return 'Inloggen';
 		if (path.startsWith('/apparaten')) return 'Apparaten';
 		if (path.startsWith('/instellingen')) return 'Instellingen';
 		return 'Status';
 	});
 
-	// Op Instellingen staat de bridge-schakelaar al in de pagina zelf.
-	const showPowerButton = $derived(!page.url.pathname.startsWith('/instellingen'));
+	// Op Instellingen staat de bridge-schakelaar al in de pagina zelf; op de
+	// loginpagina is er nog niets om te bedienen.
+	const showPowerButton = $derived(
+		!page.url.pathname.startsWith('/instellingen') && page.url.pathname !== '/login'
+	);
 
 	function goBack() {
 		if (typeof window !== 'undefined' && window.history.length > 1) {

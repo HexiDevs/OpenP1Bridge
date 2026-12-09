@@ -126,5 +126,20 @@ cJSON *hardware_snapshot(void) {
   cJSON_AddNumberToObject(p1, "baud", baud);
   cJSON_AddStringToObject(p1, "protocol", P1_LOCAL_PROTOCOL);
 
+  cJSON *rs485 = cJSON_AddObjectToObject(result, "rs485");
+#if CONFIG_RS485_ENABLED
+  cJSON_AddBoolToObject(rs485, "enabled", true);
+  cJSON_AddNumberToObject(rs485, "uart", CONFIG_RS485_UART_PORT);
+  cJSON_AddNumberToObject(rs485, "tx_gpio", CONFIG_RS485_TX_GPIO);
+  cJSON_AddNumberToObject(rs485, "rx_gpio", CONFIG_RS485_RX_GPIO);
+  cJSON_AddNumberToObject(rs485, "con_gpio", CONFIG_RS485_CON_GPIO);
+  cJSON_AddNumberToObject(rs485, "baud",
+                          settings_get_int("sunspecBaud", 9600));
+  cJSON_AddStringToObject(rs485, "parity",
+                          settings_get_string("sunspecParity", "none"));
+#else
+  cJSON_AddBoolToObject(rs485, "enabled", false);
+#endif
+
   return result;
 }

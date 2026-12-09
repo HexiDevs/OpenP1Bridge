@@ -15,8 +15,9 @@ static void reset_timer_cb(void *arg) {
 }
 
 // `factory_reset` — wipe all user data (settings, credentials and passcode) and
-// reboot, so the device comes back on its built-in defaults. Reachable while
-// locked by design; this is intentionally destructive.
+// reboot, so the device comes back on its built-in defaults. Only reachable on
+// an authenticated socket; a locked device is reset with the physical BOOT
+// button instead.
 
 void cmd_factory_reset(command_ctx_t *ctx) {
   (void)ctx->params;

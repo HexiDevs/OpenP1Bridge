@@ -44,8 +44,8 @@ static cJSON *build_defaults(void) {
   cJSON_AddStringToObject(o, "apSsid", ap_ssid);
   cJSON_AddStringToObject(o, "apPassword", "");
   cJSON_AddStringToObject(o, "ipMode", "dhcp");
-  cJSON_AddStringToObject(o, "ipAddress", "192.168.1.42");
-  cJSON_AddStringToObject(o, "mqttBroker", "192.168.1.10:1883");
+  cJSON_AddStringToObject(o, "ipAddress", "");
+  cJSON_AddStringToObject(o, "mqttBroker", "");
   cJSON_AddBoolToObject(o, "mqttEnabled", false);
   cJSON_AddStringToObject(o, "mqttUsername", "");
   cJSON_AddStringToObject(o, "mqttPassword", "");
@@ -54,6 +54,14 @@ static cJSON *build_defaults(void) {
   cJSON_AddNumberToObject(o, "watchdogSec", 5);
   cJSON_AddNumberToObject(o, "ledBrightness", 30);
   cJSON_AddNumberToObject(o, "sunspecId", 2);
+  cJSON_AddStringToObject(o, "sunspecType", "solaredge");
+  cJSON_AddStringToObject(o, "sunspecPhases", "auto");
+#ifdef CONFIG_RS485_BAUD
+  cJSON_AddNumberToObject(o, "sunspecBaud", CONFIG_RS485_BAUD);
+#else
+  cJSON_AddNumberToObject(o, "sunspecBaud", 9600);
+#endif
+  cJSON_AddStringToObject(o, "sunspecParity", "none");
   cJSON_AddNumberToObject(o, "baudRate", 115200);
   // Detached ESP-NOW link. The role is auto-detected and the channel is an
   // internal default; the peer/key are filled in by the pairing handshake.
@@ -68,10 +76,13 @@ static cJSON *build_defaults(void) {
   cJSON_AddStringToObject(o, "p1Source", "local");
   cJSON_AddStringToObject(o, "p1Host", "");
   cJSON_AddStringToObject(o, "p1Token", "");
-  cJSON_AddStringToObject(o, "p1PowerEntity", "sensor.p1_power");
-  cJSON_AddStringToObject(o, "p1GasEntity", "sensor.p1_gas");
-  cJSON_AddStringToObject(o, "p1EnergyImportEntity", "");
-  cJSON_AddStringToObject(o, "p1EnergyExportEntity", "");
+  // HA entity fields are arrays; the source sums the values per field.
+  cJSON *power_entities = cJSON_AddArrayToObject(o, "p1PowerEntity");
+  cJSON_AddItemToArray(power_entities, cJSON_CreateString("sensor.p1_power"));
+  cJSON *gas_entities = cJSON_AddArrayToObject(o, "p1GasEntity");
+  cJSON_AddItemToArray(gas_entities, cJSON_CreateString("sensor.p1_gas"));
+  cJSON_AddArrayToObject(o, "p1EnergyImportEntity");
+  cJSON_AddArrayToObject(o, "p1EnergyExportEntity");
   cJSON_AddStringToObject(o, "p1PowerTopic", "esphome/p1/sensor/power/state");
   cJSON_AddStringToObject(o, "p1GasTopic", "");
   cJSON_AddStringToObject(o, "p1EnergyImportTopic", "");

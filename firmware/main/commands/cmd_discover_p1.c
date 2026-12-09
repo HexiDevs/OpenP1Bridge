@@ -1,6 +1,7 @@
 #include "commands.h"
 
 #include <string.h>
+#include <strings.h>
 
 #include "app_config.h"
 #include "cJSON.h"
@@ -16,7 +17,17 @@ static const char *TAG = APP_LOG_TAG;
 // web UI can offer them in the P1-host picker instead of typing an IP.
 //
 // HomeWizard P1 meters advertise `_hwenergy._tcp`; Home Assistant advertises
-// `_home-assistant._tcp`. Each result is `{name, host, ip, type}`.
+// `_home-assistant._tcp`. Each result is `{name, host, ip, port, url, type}`.
+
+// Find one TXT value by key (case-insensitive) in a browse result, or NULL.
+static const char *txt_value(const mdns_result_t *r, const char *key) {
+  for (size_t i = 0; i < r->txt_count; i++) {
+    if (r->txt[i].key && strcasecmp(r->txt[i].key, key) == 0) {
+      return r->txt[i].value;
+    }
+  }
+  return NULL;
+}
 
 // Query one service type and append its results to `arr`.
 static void discover_service(cJSON *arr, const char *service, const char *proto,
@@ -64,6 +75,17 @@ static void discover_service(cJSON *arr, const char *service, const char *proto,
 
     cJSON_AddStringToObject(entry, "host", host);
     cJSON_AddStringToObject(entry, "ip", ip);
+    cJSON_AddNumberToObject(entry, "port", r->port);
+    // Home Assistant advertises its exact base URL in TXT (`internal_url`, or
+    // `base_url` on older versions), including any custom port. Expose it so
+    // the web UI can prefill a ready-to-use "http://host:8123" value.
+    const char *url = txt_value(r, "internal_url");
+    if (!url) {
+      url = txt_value(r, "base_url");
+    }
+    if (url) {
+      cJSON_AddStringToObject(entry, "url", url);
+    }
     cJSON_AddStringToObject(entry, "type", type);
     cJSON_AddItemToArray(arr, entry);
   }

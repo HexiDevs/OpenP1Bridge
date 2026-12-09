@@ -17,6 +17,9 @@ typedef struct {
   bool failed;         // set by cmd_error()
   int error_code;
   const char *error_message;
+  // Set by a handler that will send its own response later (from a worker
+  // task). The dispatcher then sends nothing and does not free `result`.
+  bool deferred;
 } command_ctx_t;
 
 void cmd_result(command_ctx_t *ctx, cJSON *result);

@@ -719,9 +719,9 @@ CONFIG_PARTITION_TABLE_MD5=y
 # OpenP1Bridge Configuration
 #
 # default:
-CONFIG_WIFI_SSID="your_ssid"
+CONFIG_WIFI_SSID=""
 # default:
-CONFIG_WIFI_PASSWORD="your_password"
+CONFIG_WIFI_PASSWORD=""
 # default:
 CONFIG_LED_GPIO=2
 # default:
@@ -730,6 +730,8 @@ CONFIG_LED_COUNT=1
 CONFIG_LED_P1_STALE_MS=15000
 # default:
 CONFIG_BUTTON_GPIO=0
+# default:
+CONFIG_BUTTON_FACTORY_RESET_MS=10000
 # default:
 CONFIG_ESPNOW_TX_POWER=84
 # default:

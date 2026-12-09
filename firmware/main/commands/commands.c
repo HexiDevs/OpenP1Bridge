@@ -19,9 +19,11 @@ extern void cmd_get_settings(command_ctx_t *ctx);
 extern void cmd_set_settings(command_ctx_t *ctx);
 extern void cmd_wifi_scan(command_ctx_t *ctx);
 extern void cmd_get_p1_sources(command_ctx_t *ctx);
+extern void cmd_get_sunspec_types(command_ctx_t *ctx);
 extern void cmd_get_logs(command_ctx_t *ctx);
 extern void cmd_set_logs_live(command_ctx_t *ctx);
 extern void cmd_discover_p1(command_ctx_t *ctx);
+extern void cmd_list_ha_entities(command_ctx_t *ctx);
 extern void cmd_espnow_start_pairing(command_ctx_t *ctx);
 extern void cmd_espnow_clear_pairing(command_ctx_t *ctx);
 extern void cmd_set_activated(command_ctx_t *ctx);
@@ -43,9 +45,11 @@ static const command_entry_t k_commands[] = {
     {"set_settings", cmd_set_settings},
     {"wifi_scan", cmd_wifi_scan},
     {"get_p1_sources", cmd_get_p1_sources},
+    {"get_sunspec_types", cmd_get_sunspec_types},
     {"get_logs", cmd_get_logs},
     {"set_logs_live", cmd_set_logs_live},
     {"discover_p1", cmd_discover_p1},
+    {"list_ha_entities", cmd_list_ha_entities},
     {"espnow_start_pairing", cmd_espnow_start_pairing},
     {"espnow_clear_pairing", cmd_espnow_clear_pairing},
     {"set_activated", cmd_set_activated},
@@ -61,11 +65,11 @@ static const size_t k_commands_count =
 
 // The only methods reachable while the device is passcode-locked and this
 // socket has not been unlocked yet. `locked` and `ping` are the client's
-// read-only probes (state + liveness); `unlock` authenticates and
-// `factory_reset` is the deliberate escape hatch.
+// read-only probes (state + liveness); `unlock` authenticates. A factory reset
+// is only available after unlocking, or through the physical BOOT button.
 static bool method_allowed_when_locked(const char *method) {
   return strcmp(method, "unlock") == 0 || strcmp(method, "locked") == 0 ||
-         strcmp(method, "ping") == 0 || strcmp(method, "factory_reset") == 0;
+         strcmp(method, "ping") == 0;
 }
 
 void cmd_result(command_ctx_t *ctx, cJSON *result) {
@@ -100,7 +104,7 @@ void commands_dispatch(int fd, const char *text) {
     return;
   }
 
-  // While passcode-locked, only the unlock/factory-reset methods are reachable
+  // While passcode-locked, only the unlock/locked/ping probes are reachable
   // and everything else is refused before it can leak any data.
   if (!pin_lock_fd_authenticated(fd) && !method_allowed_when_locked(req.method)) {
     ESP_LOGW(TAG, "Refused '%s' on locked socket (fd=%d)", req.method, fd);
@@ -133,6 +137,14 @@ void commands_dispatch(int fd, const char *text) {
       .params = req.params,
   };
   handler(&ctx);
+
+  // A deferred handler (e.g. one that needs a long network call) replies from
+  // its own worker task so it does not block the HTTP/WebSocket server.
+  if (ctx.deferred) {
+    cJSON_Delete(ctx.result);
+    cJSON_Delete(root);
+    return;
+  }
 
   if (ctx.has_id) {
     cJSON *resp;

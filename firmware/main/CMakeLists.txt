@@ -29,6 +29,13 @@ idf_component_register(
         "p1/p1_source_homeassistant.c"
         "p1/p1_source_espnow.c"
         "p1/p1_source_auto.c"
+        "sunspec/sunspec.c"
+        "sunspec/modbus_slave.c"
+        "sunspec/modbus_crc.c"
+        "sunspec/sunspec_model.c"
+        "sunspec/profile_solaredge.c"
+        "sunspec/profile_generic.c"
+        "sunspec/profile_growatt.c"
         "mqtt/mqtt.c"
         "mqtt/mqtt_setters.c"
         "mqtt/mqtt_handlers.c"
@@ -50,8 +57,10 @@ idf_component_register(
         "commands/cmd_settings.c"
         "commands/cmd_wifi_scan.c"
         "commands/cmd_p1_sources.c"
+        "commands/cmd_sunspec_types.c"
         "commands/cmd_logs.c"
         "commands/cmd_discover_p1.c"
+        "commands/cmd_list_ha_entities.c"
         "commands/cmd_espnow.c"
         "commands/cmd_restart.c"
         "commands/cmd_activated.c"
@@ -59,7 +68,7 @@ idf_component_register(
         "commands/cmd_locked.c"
         "commands/cmd_ping.c"
         "commands/cmd_factory_reset.c"
-    INCLUDE_DIRS "." "commands" "p1" "mqtt"
+    INCLUDE_DIRS "." "commands" "p1" "mqtt" "sunspec"
     REQUIRES esp_wifi esp_http_server esp_http_client esp_netif nvs_flash esp_event esp_timer lwip esp_driver_gpio esp_driver_uart esp_adc app_update spi_flash mdns
 )
 

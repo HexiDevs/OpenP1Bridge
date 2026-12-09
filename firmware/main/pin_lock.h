@@ -5,9 +5,10 @@
 // Optional passcode lock for the web UI.
 // --------------------------------------
 // When enabled, every WebSocket connection starts unauthenticated: it receives
-// no status/settings data and every command except `unlock`, `locked`, `ping`
-// and `factory_reset` is refused, so nothing leaks before the correct passcode
-// is entered.
+// no status/settings data and every command except `unlock`, `locked` and
+// `ping` is refused, so nothing leaks before the correct passcode is entered.
+// A factory reset requires an unlocked socket; the physical BOOT button is the
+// recovery path for a forgotten passcode.
 //
 // The passcode lives in the settings blob as the `pin` key (staged like every
 // other setting, so a change only takes effect after a restart) with the

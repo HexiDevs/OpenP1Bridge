@@ -4,11 +4,38 @@ export type NavTab = 'status' | 'apparaten' | 'instellingen';
 
 export type P1Source = 'local' | 'esphome' | 'homewizard' | 'homeassistant' | 'espnow';
 
+/** Inverter/brand profile the bridge emulates on RS485 (one firmware file each). */
+export type SunSpecType = 'none' | 'solaredge' | 'growatt' | 'generic';
+
 export type IpMode = 'dhcp' | 'static';
 
 export interface P1SourceInfo {
 	id: P1Source;
 	label: string;
+}
+
+/** One SunSpec/meter emulation profile advertised by `get_sunspec_types`. */
+export interface SunSpecTypeInfo {
+	id: SunSpecType;
+	label: string;
+	protocol: string;
+}
+
+/** Live status of the SunSpec/meter emulation, from the `status` push. */
+export interface SunSpecStatus {
+	/** A profile is running (false when the type is "none"). */
+	active: boolean;
+	type: string;
+	label: string;
+	protocol: string;
+	/** Modbus slave address the inverter must poll. */
+	slave_id: number;
+	/** "running" | "waiting" | "disabled" | "p1Error" | "idle". */
+	state: string;
+	/** Number of requests received from the inverter since boot. */
+	requests: number;
+	/** Age of the last inverter request in ms, or -1 when none yet. */
+	last_request_age_ms: number;
 }
 
 /** Live P1 reading pushed by the firmware (source-agnostic shape). */
@@ -88,7 +115,45 @@ export interface DiscoveredHost {
 	name: string;
 	host: string;
 	ip: string;
+	/** SRV record port (Home Assistant: usually 8123). */
+	port?: number;
+	/** Home Assistant's advertised base URL (from mDNS TXT), when present. */
+	url?: string;
 	type: 'homewizard' | 'homeassistant';
+}
+
+/** One selectable row in a discovery list (mDNS host or HA entity). */
+export interface DiscoveredOption {
+	/** Value written to the setting on selection. */
+	value: string;
+	/** Primary, human-readable label. */
+	label: string;
+	/** Secondary line (type, address, unit, …). */
+	hint?: string;
+}
+
+/** The outcome of a discovery fetch, plus an optional notice to show. */
+export interface DiscoveryResult {
+	options: DiscoveredOption[];
+	/** Amber notice shown above the list (e.g. "using pending settings"). */
+	warning?: string | null;
+}
+
+/** A Home Assistant sensor offered by the `list_ha_entities` command. */
+export interface HassEntity {
+	entity_id: string;
+	name: string;
+	unit: string;
+	device_class: string;
+}
+
+/** Reply shape for the firmware `list_ha_entities` command. */
+export interface HassEntityResult {
+	/** True when the pending (not yet applied) host/token were used. */
+	using_pending: boolean;
+	entities: HassEntity[];
+	/** Set when the list could not be built. */
+	error?: string;
 }
 
 export interface StatusNode {
@@ -150,6 +215,15 @@ export interface HardwareInfo {
 		baud: number;
 		protocol: string;
 	};
+	rs485?: {
+		enabled: boolean;
+		uart?: number;
+		tx_gpio?: number;
+		rx_gpio?: number;
+		con_gpio?: number;
+		baud?: number;
+		parity?: string;
+	};
 }
 
 /** Reply shape for the firmware `get_status` command. */
@@ -170,6 +244,7 @@ export interface BridgeStatus {
 	power_input?: PowerInput;
 	p1: P1Data;
 	mqtt?: MqttStatus;
+	sunspec?: SunSpecStatus;
 	/** Bridge activation state (MQTT + web UI). */
 	activated?: boolean;
 }

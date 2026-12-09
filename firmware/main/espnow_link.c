@@ -754,7 +754,7 @@ static void start_task_and_pairing(bool start_pairing) {
   }
 
   // Pairing is explicit: never open a pairing window just because no peer is
-  // stored. ESP-NOW stays idle until BOOT long-press or the web UI asks.
+  // stored. ESP-NOW stays idle until the web UI asks for pairing.
   if (start_pairing) {
     espnow_link_start_pairing();
   }
