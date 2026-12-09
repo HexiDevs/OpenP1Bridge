@@ -135,7 +135,8 @@ jobs:
           if [[ -n "$INPUT_VERSION" ]]; then
             version="${INPUT_VERSION#v}"
           else
-            version="0.1.0"
+            version="$(git describe --tags --always --dirty 2>/dev/null || echo 0.1.0)"
+            version="${version#v}"
           fi
           echo "Firmware version: $version"
           echo "value=$version" >> "$GITHUB_OUTPUT"

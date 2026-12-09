@@ -144,14 +144,19 @@ firmware keeps running. The endpoint is `POST /api/ota` (see `main/ota.c`).
 
 ### CI and releases
 
-GitHub Actions runs two workflows:
+GitHub Actions runs three workflows:
 
 - `.github/workflows/ci.yml` — on pushes to `main`, pull requests and manual
   dispatches: builds the webapp, runs `svelte-check`, compiles the firmware for
   ESP32-S3 and ESP32, builds the merged factory image, and runs the DSMR host
   test.
-- `.github/workflows/release.yml` — on tags matching `v*.*.*`: reuses the CI
-  workflow and publishes a GitHub release.
+- `.github/workflows/hardware.yml` — on PCB/enclosure changes and manual
+  dispatches: exports the KiCad Gerbers, drill files, STEP models, BOM,
+  positions and schematic PDF, then exports the SolidCraft assembly STEP and
+  packages the hardware source.
+- `.github/workflows/release.yml` — on tags matching `v*.*.*`: reuses both
+  build workflows and publishes a GitHub release with the firmware and
+  hardware assets.
 
 Create a release by pushing a tag:
 
@@ -174,12 +179,19 @@ bash scripts/release.sh
 The release assets are named with the tag, for example:
 
 ```text
-OpenP1Bridge-v0.2.0-esp32s3-ota.bin       # upload via web UI / POST /api/ota
-OpenP1Bridge-v0.2.0-esp32s3-factory.bin   # merged image, flash at 0x0
-OpenP1Bridge-v0.2.0-esp32s3-firmware.bin  # app image only
-OpenP1Bridge-v0.2.0-esp32s3-storage.bin   # LittleFS web-UI image only
+OpenP1Bridge-v0.2.0-esp32s3-ota.bin         # upload via web UI / POST /api/ota
+OpenP1Bridge-v0.2.0-esp32s3-factory.bin     # merged image, flash at 0x0
+OpenP1Bridge-v0.2.0-esp32s3-firmware.bin    # app image only
+OpenP1Bridge-v0.2.0-esp32s3-storage.bin     # LittleFS web-UI image only
+OpenP1Bridge-v0.2.0-pcb-manufacturing.zip   # Gerbers, drill, BOM, positions, PDF
+OpenP1Bridge-v0.2.0-pcb-board.step          # board outline
+OpenP1Bridge-v0.2.0-pcb-assembly.step       # board with component models
+OpenP1Bridge-v0.2.0-assembly.step            # SolidCraft assembly
+OpenP1Bridge-v0.2.0-enclosure.3mf            # printable enclosure
+OpenP1Bridge-v0.2.0-hardware-source.zip      # KiCad + SolidCraft sources
 SHA256SUMS.txt
 BUILD_INFO.txt
+HARDWARE_BUILD_INFO.txt
 ```
 
 The tag version (without the leading `v`) is passed to the build as
@@ -188,16 +200,18 @@ the release. The release job needs `contents: write`, which is granted locally
 in the workflow; if the repository restricts workflow permissions, enable
 **Read and write permissions** under Settings → Actions → General.
 
-The firmware CI job pulls the ~3.4 GB `espressif/idf` Docker image. It frees
-unused runner disk space and retries the pull up to three times. If a run is
-canceled while pulling the image, a newer run with the same ref may have
+The firmware CI job pulls the ~3.4 GB `espressif/idf` Docker image. The
+hardware job pulls the ~1.45 GB `kicad/kicad:10.0.8-full` image. Both jobs free
+unused runner disk space and retry the pull up to three times. If a run is
+canceled while pulling an image, a newer run with the same ref may have
 replaced it via the workflow concurrency rule; check the latest run.
 
-Build caching is enabled for Bun packages, the ESP-IDF `ccache` directory and
-the managed components, so subsequent runs reuse downloaded packages and
-compiled objects. The Docker image itself is not cached across GitHub-hosted
-runners because each job starts on a fresh VM; a self-hosted runner with a
-persistent Docker cache is the way to avoid that pull entirely.
+Build caching is enabled for Bun packages, the ESP-IDF `ccache` directory, the
+managed components and the SolidCraft CLI download, so subsequent runs reuse
+downloaded packages and compiled objects. Docker images themselves are not
+cached across GitHub-hosted runners because each job starts on a fresh VM; a
+self-hosted runner with a persistent Docker cache is the way to avoid that pull
+entirely.
 
 ### How flashing is routed
 

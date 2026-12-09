@@ -1,0 +1,241 @@
+name: Hardware
+
+on:
+  workflow_call:
+    inputs:
+      app_version:
+        description: Release version to record in the hardware build info (leading "v" is stripped)
+        required: false
+        type: string
+        default: ''
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'pcbdesign/**'
+      - 'design/**'
+      - '.github/workflows/hardware.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'pcbdesign/**'
+      - 'design/**'
+      - '.github/workflows/hardware.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hardware-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  KICAD_IMAGE: kicad/kicad:10.0.8-full
+  KICAD_VERSION: 10.0.8
+  SOLIDCRAFT_VERSION: 0.59.0
+
+jobs:
+  hardware:
+    name: PCB and enclosure exports
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -f
+          df -h /
+
+      - name: Prepare output directories
+        run: |
+          mkdir -p dist/hardware/kicad/gerbers
+          mkdir -p dist/hardware/kicad/qa
+          mkdir -p dist/hardware/solidcraft
+          # The KiCad image runs as a non-root user, while the runner owns the
+          # workspace. Make the mounted output directory writable by both.
+          chmod -R 777 dist
+
+      - name: Pull KiCad image
+        timeout-minutes: 20
+        run: |
+          for attempt in 1 2 3; do
+            echo "Pulling $KICAD_IMAGE (attempt $attempt/3)"
+            if docker pull "$KICAD_IMAGE"; then
+              break
+            fi
+            sleep 10
+          done
+          docker run --rm "$KICAD_IMAGE" kicad-cli version
+
+      - name: Export KiCad manufacturing and 3D files
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/pcbdesign:/work:ro" \
+            -v "$GITHUB_WORKSPACE/dist/hardware/kicad:/out" \
+            -w /work/OpenP1Bridge \
+            "$KICAD_IMAGE" bash -lc '
+              set -euo pipefail
+              kicad-cli pcb export gerbers \
+                -o /out/gerbers \
+                --layers F.Cu,B.Cu,F.Mask,B.Mask,F.Silkscreen,B.Silkscreen,F.Paste,B.Paste,Edge.Cuts \
+                --board-plot-params \
+                OpenP1Bridge.kicad_pcb
+              kicad-cli pcb export drill \
+                -o /out/gerbers \
+                --format excellon \
+                --excellon-separate-th \
+                --generate-map \
+                --map-format gerberx2 \
+                --generate-report \
+                --report-path /out/gerbers/drill-report.txt \
+                OpenP1Bridge.kicad_pcb
+              kicad-cli pcb export step \
+                --board-only \
+                -o /out/OpenP1Bridge-board.step \
+                OpenP1Bridge.kicad_pcb
+              kicad-cli pcb export step \
+                --subst-models \
+                -o /out/OpenP1Bridge-assembly.step \
+                OpenP1Bridge.kicad_pcb
+              kicad-cli pcb export pos \
+                --format csv \
+                --units mm \
+                --side both \
+                -o /out/OpenP1Bridge-positions.csv \
+                OpenP1Bridge.kicad_pcb
+              kicad-cli sch export bom \
+                -o /out/OpenP1Bridge-bom.csv \
+                OpenP1Bridge.kicad_sch
+              kicad-cli sch export pdf \
+                -o /out/OpenP1Bridge-schematic.pdf \
+                OpenP1Bridge.kicad_sch
+              kicad-cli pcb drc \
+                --format json \
+                --severity-all \
+                --units mm \
+                -o /out/qa/OpenP1Bridge-drc.json \
+                OpenP1Bridge.kicad_pcb || true
+              kicad-cli sch erc \
+                --format json \
+                --severity-all \
+                --units mm \
+                -o /out/qa/OpenP1Bridge-erc.json \
+                OpenP1Bridge.kicad_sch || true
+            '
+
+      - name: Cache SolidCraft CLI
+        id: solidcraft-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/solidcraft-cli/${{ env.SOLIDCRAFT_VERSION }}
+          key: solidcraft-cli-${{ runner.os }}-${{ env.SOLIDCRAFT_VERSION }}
+
+      - name: Install SolidCraft CLI
+        if: steps.solidcraft-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          dest="$HOME/.cache/solidcraft-cli/$SOLIDCRAFT_VERSION"
+          mkdir -p "$dest"
+          url="https://github.com/tangency-labs/solidcraft/releases/download/v${SOLIDCRAFT_VERSION}/solidcraft-cli-${SOLIDCRAFT_VERSION}-linux-x86_64.tar.gz"
+          curl -fL --retry 3 --retry-delay 5 -o /tmp/solidcraft-cli.tar.gz "$url"
+          tar -xzf /tmp/solidcraft-cli.tar.gz -C "$dest" --strip-components=1
+          chmod +x "$dest/solidcraft-cli"
+
+      - name: Export SolidCraft assembly
+        run: |
+          set -euo pipefail
+          cli="$HOME/.cache/solidcraft-cli/$SOLIDCRAFT_VERSION/solidcraft-cli"
+          "$cli" --version
+          "$cli" run design/OpenP1Bridge.sc \
+            --out dist/hardware/solidcraft/OpenP1Bridge-assembly.step \
+            --json-out /tmp/solidcraft-measurements.json
+          # Keep the authored enclosure mesh as the print asset instead of
+          # exporting the whole assembly to 3MF (which is much larger).
+          cp design/OpenP1Bridge_Enclosure.3mf \
+            dist/hardware/solidcraft/OpenP1Bridge-enclosure.3mf
+          ls -lh dist/hardware/solidcraft
+
+      - name: Create hardware build info
+        env:
+          INPUT_VERSION: ${{ inputs.app_version }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION#v}"
+          if [[ -z "$version" ]]; then
+            version="$(git describe --tags --always --dirty)"
+          fi
+          cat > dist/hardware/HARDWARE_BUILD_INFO.txt <<EOF
+          version=$version
+          commit=${{ github.sha }}
+          kicad=$KICAD_VERSION
+          solidcraft=$SOLIDCRAFT_VERSION
+          generated=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          EOF
+
+      - name: Package manufacturing files
+        run: |
+          set -euo pipefail
+          cd dist/hardware/kicad
+          cat > MANUFACTURING_README.txt <<EOF
+          OpenP1Bridge PCB manufacturing files
+
+          gerbers/     Gerber layers plus PTH/NPTH drill files and drill maps.
+          OpenP1Bridge-bom.csv        Bill of materials.
+          OpenP1Bridge-positions.csv  Component placement positions.
+          OpenP1Bridge-schematic.pdf  Schematic PDF.
+
+          Generated by KiCad ${KICAD_VERSION} from pcbdesign/OpenP1Bridge.
+          EOF
+          zip -q -r OpenP1Bridge-manufacturing.zip \
+            gerbers \
+            OpenP1Bridge-bom.csv \
+            OpenP1Bridge-positions.csv \
+            OpenP1Bridge-schematic.pdf \
+            MANUFACTURING_README.txt
+          unzip -t OpenP1Bridge-manufacturing.zip
+
+      - name: Package hardware source
+        run: |
+          set -euo pipefail
+          zip -q -r dist/hardware/OpenP1Bridge-hardware-source.zip \
+            pcbdesign/README.md \
+            pcbdesign/OpenP1Bridge \
+            design/OpenP1Bridge.sc \
+            design/OpenP1Bridge_Enclosure.3mf \
+            -x 'pcbdesign/OpenP1Bridge/_restore_backup_*/*' \
+            -x 'pcbdesign/OpenP1Bridge/.history/*' \
+            -x 'pcbdesign/OpenP1Bridge/production/*'
+          unzip -t dist/hardware/OpenP1Bridge-hardware-source.zip
+
+      - name: Validate hardware assets
+        run: |
+          set -euo pipefail
+          kicad=dist/hardware/kicad
+          solidcraft=dist/hardware/solidcraft
+
+          test -s "$kicad/OpenP1Bridge-board.step"
+          test -s "$kicad/OpenP1Bridge-assembly.step"
+          test -s "$kicad/OpenP1Bridge-bom.csv"
+          test -s "$kicad/OpenP1Bridge-positions.csv"
+          test -s "$kicad/OpenP1Bridge-schematic.pdf"
+          test -s "$kicad/OpenP1Bridge-manufacturing.zip"
+          test -s dist/hardware/OpenP1Bridge-hardware-source.zip
+          test -s "$solidcraft/OpenP1Bridge-assembly.step"
+          test -s "$solidcraft/OpenP1Bridge-enclosure.3mf"
+
+          test -n "$(find "$kicad/gerbers" -maxdepth 1 \( -name '*.gbr' -o -name '*.gtl' \) -print -quit)"
+          test "$(find "$kicad/gerbers" -maxdepth 1 -name '*.drl' | wc -l)" -ge 2
+          test "$(head -n 1 "$kicad/OpenP1Bridge-board.step")" = "ISO-10303-21;"
+          test "$(head -n 1 "$kicad/OpenP1Bridge-assembly.step")" = "ISO-10303-21;"
+          test "$(head -n 1 "$solidcraft/OpenP1Bridge-assembly.step")" = "ISO-10303-21;"
+
+      - name: Upload hardware assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: hardware-assets
+          path: dist/hardware/
+          if-no-files-found: error
+          retention-days: 7

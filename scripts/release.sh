@@ -3,7 +3,8 @@
 # Create and push an annotated release tag.
 #
 # Pushing the tag triggers .github/workflows/release.yml, which builds/tests the
-# firmware and publishes the versioned .bin assets on GitHub.
+# firmware and hardware exports, then publishes the versioned firmware, PCB and
+# enclosure assets on GitHub.
 #
 # Usage:
 #   bash scripts/release.sh
@@ -97,7 +98,8 @@ echo "Commit:     $sha"
 echo "Tag:        $version"
 echo
 echo "Pushing this tag triggers .github/workflows/release.yml and publishes"
-echo "GitHub release assets named OpenP1Bridge-${version}-esp32s3-*."
+echo "GitHub release assets for firmware, PCB manufacturing, STEP models and"
+echo "the enclosure (OpenP1Bridge-${version}-*)."
 echo
 
 read -r -p "Create and push tag '$version'? [y/N] " answer
