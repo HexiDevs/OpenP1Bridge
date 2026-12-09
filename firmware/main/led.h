@@ -39,6 +39,7 @@ typedef enum {
   LED_PRIO_OTA = 50,
   LED_PRIO_ALERT = 60,
   LED_PRIO_CRITICAL = 70,
+  LED_PRIO_BUTTON = 80,
 } led_priority_t;
 
 // Initialise the strip and start the render task. The starting brightness is

@@ -10,6 +10,9 @@ import type {
 	P1SourceInfo,
 	PowerInput,
 	SettingsState,
+	SunSpecStatus,
+	SunSpecType,
+	SunSpecTypeInfo,
 	UnlockResult
 } from '#lib/types.js';
 import { bridgeClient } from '#lib/ws.js';
@@ -34,6 +37,11 @@ export interface EditableSettings {
 	watchdogSec: number;
 	ledBrightness: number;
 	sunspecId: number;
+	sunspecType: SunSpecType;
+	/** "auto", "single" or "three" — selects SunSpec meter model 201 vs 203. */
+	sunspecPhases: 'auto' | 'single' | 'three';
+	sunspecBaud: number;
+	sunspecParity: 'none' | 'even';
 	baudRate: number;
 	espnowLr: boolean;
 	espnowKey: string;
@@ -43,10 +51,11 @@ export interface EditableSettings {
 	p1Source: P1Source;
 	p1Host: string;
 	p1Token: string;
-	p1PowerEntity: string;
-	p1GasEntity: string;
-	p1EnergyImportEntity: string;
-	p1EnergyExportEntity: string;
+	/** HA entity lists; each field's values are summed by the firmware. */
+	p1PowerEntity: string[];
+	p1GasEntity: string[];
+	p1EnergyImportEntity: string[];
+	p1EnergyExportEntity: string[];
 	p1PowerTopic: string;
 	p1GasTopic: string;
 	p1EnergyImportTopic: string;
@@ -103,13 +112,13 @@ class BridgeStore {
 	/** Milliseconds since boot, kept fresh by the periodic `status` push. */
 	uptimeMs = $state(0);
 	ipMode = $state<IpMode>('dhcp');
-	ipAddress = $state('192.168.1.42');
+	ipAddress = $state('');
 	mqttEnabled = $state(false);
 	mqttConnected = $state(false);
 	/** Effective bridge state reported by the firmware ("running"/"disabled"/"p1Error"). */
 	mqttState = $state('');
 	mqttLastError = $state('');
-	mqttBroker = $state('192.168.1.10:1883');
+	mqttBroker = $state('');
 	mqttUsername = $state('');
 	mqttPasswordSet = $state(false);
 	mqttBaseTopic = $state('p1bridge');
@@ -119,12 +128,18 @@ class BridgeStore {
 	/** UI-only gate for the low-level settings. Persisted in localStorage. */
 	advancedUnlocked = $state(false);
 	sunspecId = $state(2);
+	sunspecType = $state<SunSpecType>('solaredge');
+	sunspecPhases = $state<'auto' | 'single' | 'three'>('auto');
+	sunspecBaud = $state(9600);
+	sunspecParity = $state<'none' | 'even'>('none');
 	baudRate = $state(115200);
 	espnowLr = $state(false);
 	version = $state('0.0.0');
 
 	/** True while the device demands the passcode before serving any data. */
 	locked = $state(false);
+	/** True once the initial `locked` probe for this connection has completed. */
+	authResolved = $state(false);
 	/** Whether a UI passcode is configured on the device. */
 	pinEnabled = $state(false);
 	/** Set/not-set flags for the redacted secrets. */
@@ -132,7 +147,7 @@ class BridgeStore {
 	p1TokenSet = $state(false);
 	/** Remaining seconds of the wrong-passcode lockout, 0 when not locked out. */
 	pinLockoutSeconds = $state(0);
-	/** Error text shown on the lock screen. */
+	/** Error text shown on the login page. */
 	unlockError = $state<string | null>(null);
 	/** True while an unlock request is in flight. */
 	unlocking = $state(false);
@@ -144,10 +159,10 @@ class BridgeStore {
 	hostname = $state('openp1bridge');
 	p1Source = $state<P1Source>('local');
 	p1Host = $state('');
-	p1PowerEntity = $state('sensor.p1_power');
-	p1GasEntity = $state('sensor.p1_gas');
-	p1EnergyImportEntity = $state('');
-	p1EnergyExportEntity = $state('');
+	p1PowerEntity = $state<string[]>(['sensor.p1_power']);
+	p1GasEntity = $state<string[]>(['sensor.p1_gas']);
+	p1EnergyImportEntity = $state<string[]>([]);
+	p1EnergyExportEntity = $state<string[]>([]);
 	p1PowerTopic = $state('esphome/p1/sensor/power/state');
 	p1GasTopic = $state('');
 	p1EnergyImportTopic = $state('');
@@ -155,6 +170,12 @@ class BridgeStore {
 
 	/** Source plugins advertised by the firmware (`get_p1_sources`). */
 	p1Sources = $state<P1SourceInfo[]>([]);
+
+	/** SunSpec/meter profiles advertised by the firmware (`get_sunspec_types`). */
+	sunspecTypes = $state<SunSpecTypeInfo[]>([]);
+
+	/** Live SunSpec/meter emulation status from the `status` push. */
+	sunspec = $state<SunSpecStatus | null>(null);
 
 	/** Static board facts from the firmware (`get_hardware`), fetched on connect. */
 	hardware = $state<HardwareInfo | null>(null);
@@ -195,6 +216,21 @@ class BridgeStore {
 	latestGas = $derived(this.p1.gas_m3);
 	/** True when the active source has produced at least one valid reading. */
 	p1Valid = $derived(this.p1.valid);
+
+	// Credentials are staged like any other setting (only committed on restart),
+	// so their set/not-set display must prefer a pending change over the active
+	// value — otherwise the row keeps saying "Niet ingesteld" right after saving.
+	// `key in pending` distinguishes "staged" (even when staged empty) from
+	// "untouched", mirroring the `pending.x ?? active.x` rule normal fields use.
+	private secretIsSet(key: string, active: boolean): boolean {
+		const pending = this.pending as Record<string, unknown>;
+		return key in pending ? Boolean(pending[key]) : active;
+	}
+
+	wifiPasswordIsSet = $derived(this.secretIsSet('wifiPassword', this.wifiPasswordSet));
+	apPasswordIsSet = $derived(this.secretIsSet('apPassword', this.apPasswordSet));
+	mqttPasswordIsSet = $derived(this.secretIsSet('mqttPassword', this.mqttPasswordSet));
+	p1TokenIsSet = $derived(this.secretIsSet('p1Token', this.p1TokenSet));
 
 	init(): void {
 		if (typeof window === 'undefined') return;
@@ -277,7 +313,7 @@ class BridgeStore {
 		void this.unlock(pin);
 	}
 
-	/** "Forgot passcode" / danger zone: wipe all user data and reboot. */
+	/** Danger zone: wipe all user data and reboot. Requires an unlocked UI. */
 	factoryReset(): void {
 		this.rememberedPin = null;
 		this.beginRestart();
@@ -387,6 +423,8 @@ class BridgeStore {
 				// Reconnected after a restart: the reboot is done.
 				this.clearRestart();
 				void this.onOpen();
+			} else {
+				this.authResolved = false;
 			}
 		});
 		bridgeClient.on('settings', (params) => {
@@ -414,9 +452,10 @@ class BridgeStore {
 	/**
 	 * Ask the device once per connection whether this socket still needs the
 	 * passcode. A locked socket is refused every other method, so when it is
-	 * locked we stop there and let the lock screen drive the unlock.
+	 * locked we stop there and let the login page drive the unlock.
 	 */
 	private async onOpen(): Promise<void> {
+		this.authResolved = false;
 		try {
 			const result = await bridgeClient.call<LockedResult>('locked');
 			if (result?.locked) {
@@ -425,6 +464,7 @@ class BridgeStore {
 				// after a refresh, without having to fail a passcode first.
 				const retry = result.retry_s ?? -1;
 				this.setLockout(retry > 0 ? retry : 0);
+				this.authResolved = true;
 				this.autoUnlock();
 				return;
 			}
@@ -433,6 +473,7 @@ class BridgeStore {
 		}
 		this.locked = false;
 		this.setLockout(0);
+		this.authResolved = true;
 		await this.hydrate();
 	}
 
@@ -453,6 +494,8 @@ class BridgeStore {
 			const sources = await bridgeClient.call<P1SourceInfo[]>('get_p1_sources');
 			this.p1Sources = sources;
 			this.hardware = await bridgeClient.call<HardwareInfo>('get_hardware');
+			const sunspecTypes = await bridgeClient.call<SunSpecTypeInfo[]>('get_sunspec_types');
+			this.sunspecTypes = sunspecTypes;
 		} catch {
 			// Device not reachable yet; keep the current state.
 		}
@@ -477,6 +520,7 @@ class BridgeStore {
 			this.mqttState = status.mqtt.state;
 			this.mqttLastError = status.mqtt.last_error;
 		}
+		this.sunspec = status.sunspec ?? null;
 		if (typeof status.activated === 'boolean') this.enabled = status.activated;
 		if (status.power_input) {
 			this.powerInput = { ...EMPTY_POWER_INPUT, ...status.power_input };
@@ -525,6 +569,25 @@ class BridgeStore {
 		if (typeof patch.watchdogSec === 'number') this.watchdogSec = patch.watchdogSec;
 		if (typeof patch.ledBrightness === 'number') this.ledBrightness = patch.ledBrightness;
 		if (typeof patch.sunspecId === 'number') this.sunspecId = patch.sunspecId;
+		if (
+			patch.sunspecType === 'none' ||
+			patch.sunspecType === 'solaredge' ||
+			patch.sunspecType === 'growatt' ||
+			patch.sunspecType === 'generic'
+		) {
+			this.sunspecType = patch.sunspecType;
+		}
+		if (
+			patch.sunspecPhases === 'auto' ||
+			patch.sunspecPhases === 'single' ||
+			patch.sunspecPhases === 'three'
+		) {
+			this.sunspecPhases = patch.sunspecPhases;
+		}
+		if (typeof patch.sunspecBaud === 'number') this.sunspecBaud = patch.sunspecBaud;
+		if (patch.sunspecParity === 'none' || patch.sunspecParity === 'even') {
+			this.sunspecParity = patch.sunspecParity;
+		}
 		if (typeof patch.baudRate === 'number') this.baudRate = patch.baudRate;
 		if (typeof patch.espnowLr === 'boolean') this.espnowLr = patch.espnowLr;
 		if (
@@ -538,14 +601,19 @@ class BridgeStore {
 		}
 		if (typeof patch.p1Host === 'string') this.p1Host = patch.p1Host;
 		if (typeof patch.p1Token === 'boolean') this.p1TokenSet = patch.p1Token;
-		if (typeof patch.p1PowerEntity === 'string') this.p1PowerEntity = patch.p1PowerEntity;
-		if (typeof patch.p1GasEntity === 'string') this.p1GasEntity = patch.p1GasEntity;
-		if (typeof patch.p1EnergyImportEntity === 'string') {
-			this.p1EnergyImportEntity = patch.p1EnergyImportEntity;
-		}
-		if (typeof patch.p1EnergyExportEntity === 'string') {
-			this.p1EnergyExportEntity = patch.p1EnergyExportEntity;
-		}
+		// HA entity fields are string arrays from the device.
+		const entityList = (value: unknown): string[] | null =>
+			Array.isArray(value)
+				? value.filter((item): item is string => typeof item === 'string')
+				: null;
+		const powerEntity = entityList(patch.p1PowerEntity);
+		if (powerEntity) this.p1PowerEntity = powerEntity;
+		const gasEntity = entityList(patch.p1GasEntity);
+		if (gasEntity) this.p1GasEntity = gasEntity;
+		const importEntity = entityList(patch.p1EnergyImportEntity);
+		if (importEntity) this.p1EnergyImportEntity = importEntity;
+		const exportEntity = entityList(patch.p1EnergyExportEntity);
+		if (exportEntity) this.p1EnergyExportEntity = exportEntity;
 		if (typeof patch.p1PowerTopic === 'string') this.p1PowerTopic = patch.p1PowerTopic;
 		if (typeof patch.p1GasTopic === 'string') this.p1GasTopic = patch.p1GasTopic;
 		if (typeof patch.p1EnergyImportTopic === 'string') {

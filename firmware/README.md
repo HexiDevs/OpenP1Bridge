@@ -25,7 +25,7 @@ firmware/
 │   ├── led.{c,h}              # priority-based status LED service
 │   ├── led_status.{c,h}       # Wi-Fi/P1/ESP-NOW state -> LED policy
 │   ├── app_mode.{c,h}         # single bridge runtime mode
-│   ├── boot_button.{c,h}      # BOOT button pairing trigger
+│   ├── boot_button.{c,h}      # BOOT button factory-reset trigger
 │   ├── espnow_link.{c,h}      # ESP-NOW LR link, encryption + pairing
 │   ├── espnow_packet.{c,h}    # versioned P1/pairing wire format
 │   ├── espnow_forward.{c,h}   # meter-node P1 forwarder
@@ -290,13 +290,15 @@ the push are built by the single `status_snapshot()` helper in `main/status.c`.
 | `set_settings`   | partial object | updated settings state + push                 |
 | `wifi_scan`      | –              | `{networks:[{ssid,rssi,secure}]}`             |
 | `get_p1_sources` | –              | `[{id,label}]` (source plugins)               |
+| `discover_p1`    | –              | `[{name,host,ip,port,url,type}]` (mDNS: HomeWizard `_hwenergy._tcp`, Home Assistant `_home-assistant._tcp`; `url` is HA's advertised base URL) |
+| `list_ha_entities` | –            | `{using_pending, entities:[{entity_id,name,unit,device_class}]}` (HA `sensor.*`; `using_pending` is true when the staged host/token were used) |
 | `espnow_start_pairing` | –        | `{pairing:true}`                               |
 | `espnow_clear_pairing` | –        | `{paired:false}`                               |
 | `restart`        | –              | `{restarting:true}`                           |
 | `unlock`         | `{pin}`        | `{unlocked:true}` or `{unlocked:false, reason, …}` |
 | `locked`         | –              | `{locked, retry_s}` (`retry_s` -1 when a code may be tried, else seconds to wait) |
 | `ping`           | –              | `{pong:true}` (liveness probe)                |
-| `factory_reset`  | –              | `{reset:true}` (wipes all user data, reboots) |
+| `factory_reset`  | –              | `{reset:true}` (unlocked socket only; wipes all user data, reboots) |
 
 `get_settings` redacts every secret key (`wifiPassword`, `apPassword`,
 `mqttPassword`, `p1Token`, `espnowKey`, `pin`) to a boolean: `true` when a value
@@ -307,7 +309,7 @@ is stored, `false` otherwise. The value is never sent back over the socket;
 
 An optional 4–6 digit passcode can gate the WebSocket UI. When enabled, every
 connection starts unauthenticated: it receives no status/settings data and every
-method except `unlock`, `locked`, `ping` and `factory_reset` is refused with
+method except `unlock`, `locked` and `ping` is refused with
 error code `-32001`. The passcode lives in the settings blob (`pin` +
 `pinEnabled`) and is staged like every other setting, so a change only takes
 effect after a restart; `get_settings` redacts it to a set/not-set boolean and
@@ -316,9 +318,10 @@ the UI at runtime, the other stored credentials (Wi-Fi/MQTT/HA) are already
 plain text in the same blob, and a 4–6 digit code cannot be protected by hashing
 anyway. Five wrong attempts lock further tries out for one minute. On connect the
 webapp asks `locked` once; `ping` carries the liveness heartbeat while the UI
-sits on the lock screen, so the server no longer pushes a frame every few
-seconds. `factory_reset` is the "forgot passcode" escape hatch: it erases the
-settings namespace and reboots, deliberately discarding all user data.
+sits on the login page, so the server no longer pushes a frame every few
+seconds. `factory_reset` is only accepted on an authenticated socket, so a
+locked device cannot be wiped remotely; hold the physical BOOT button for 10
+seconds to recover a forgotten passcode.
 
 
 Adding a command: drop a new `commands/cmd_<name>.c` defining a
@@ -386,8 +389,7 @@ into the default "health" status.
 
 | State                     | Colour | Pattern          |
 | ------------------------- | ------ | ---------------- |
-| Boot                      | off    | –                |
-| Searching / Wi-Fi connect | blue   | blink            |
+| Boot / Wi-Fi connect      | amber  | blink            |
 | Pairing                   | purple | breathe          |
 | Pairing success           | green  | double blink, 3s |
 | Fallback / AP mode        | amber  | blink            |
@@ -458,12 +460,20 @@ needed. ESP-NOW attaches to the active Wi-Fi/AP channel.
 Pairing is explicit; the device no longer opens a pairing window automatically
 on boot.
 
-- Hold BOOT for 3 seconds, or press **Koppelen** in the web UI.
+- Press **Koppelen** in the web UI. The BOOT button is reserved for factory
+  reset and no longer starts pairing.
 - A pairing window stays open for `CONFIG_ESPNOW_PAIR_TIMEOUT_SEC` (purple
   breathe).
 - **Koppeling wissen** in the web UI removes the stored peer and key. Wi-Fi and
   the dashboard keep running.
 - Successful pairing shows a green double-blink for 3 seconds.
+
+Hold BOOT for `CONFIG_BUTTON_FACTORY_RESET_MS` (10 seconds by default) and
+release to perform a full factory reset: all settings, credentials, the passcode
+and the ESP-NOW pairing are erased, then the device reboots. The LED stays off
+for the first 20% of the hold (2 seconds with the default), then blinks amber,
+shifts to orange and then red while blinking faster, and shows a red
+confirmation when the reset runs. Releasing early cancels it.
 
 #### Pairing details
 
@@ -500,9 +510,13 @@ fallback access point.
 | Inverter: waiting for P1 | yellow | blink |
 | Inverter: P1 fresh | green | solid |
 | Inverter: P1 stale | orange | breathe |
+| BOOT hold: warning (after 2 s) | amber | blink (0.8 s) |
+| BOOT hold: getting closer | orange | blink (0.5 s) |
+| BOOT hold: almost armed | red | blink (0.25 s) |
+| BOOT hold: armed / reset running | red | double blink / solid |
 | Fatal init error | red | blink |
 
-When no peer is paired, the LED shows the normal Wi-Fi/P1 indication (blue while
+When no peer is paired, the LED shows the normal Wi-Fi/P1 indication (amber while
 connecting, amber in AP mode, yellow while waiting for P1, green when healthy).
 While paired, the ESP-NOW link indication above is used; the Wi-Fi connection
 state is shown in the web UI.
@@ -514,9 +528,9 @@ always fits in one ESP-NOW frame. `main/espnow_packet.c` defines a versioned,
 CRC-protected 44-byte packet plus the pairing frames; the codec is host-testable
 (`test/test_espnow_packet.c`).
 
-The inverter-side Modbus/SunSpec output is intentionally not part of this
-change yet. The ESP-NOW receiver publishes a normal `p1_reading_t`, so the
-existing status, web UI, LED and future Modbus layer can consume it unchanged.
+The ESP-NOW receiver publishes a normal `p1_reading_t`, so the status, web UI,
+LED, MQTT bridge and the SunSpec/Modbus output consume it unchanged, without
+knowing whether the reading came from a wired meter or a remote node.
 
 ### P1 sources (plugins)
 
@@ -531,7 +545,7 @@ source is the `p1Source` setting:
 | `local`         | DSMR UART | RX GPIO 12, 115200 8N1 (no inversion), `baudRate`                                                              |
 | `esphome`       | MQTT      | `mqttBroker`, `p1PowerTopic`, `p1GasTopic`, … (covers slimmelezer)                                             |
 | `homewizard`    | HTTP      | `p1Host` → auto-detects via `GET /api`: v1 `GET /api/v1/data`, or v2 `POST /api/user` + `GET /api/measurement` |
-| `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, …                                                         |
+| `homeassistant` | HTTP      | `p1Host`, `p1Token`, `p1PowerEntity`, `p1GasEntity`, … (each entity field is an array of entity IDs; its values are summed) |
 
 The manager broadcasts a `p1` notification about once a second and includes the
 latest reading in `get_status`. Each `p1` payload also carries two device-side
@@ -551,6 +565,45 @@ the host:
 ```bash
 gcc -I main/p1 -I managed_components/espressif__cjson/cJSON \
     test/test_dsmr.c main/p1/p1_dsmr.c -o /tmp/test_dsmr && /tmp/test_dsmr
+```
+
+### SunSpec / Modbus meter output
+
+On the RS485 port the bridge emulates a Modbus meter that an inverter polls.
+Each supported inverter/brand is a *profile* under `main/sunspec/` (one file per
+type) selected with the `sunspecType` setting; adding a profile is one new
+`profile_*.c` file, one registry row in `sunspec.c` and one entry in the
+webapp's `sunspecTypeFields` map.
+
+| `sunspecType` | Emulation | Register map |
+| ------------- | --------- | ------------ |
+| `solaredge`   | SunSpec AC meter (Model 1 + 201/203) | `sunspec_model.c` |
+| `growatt`     | Eastron SDM630 meter | `profile_growatt.c` (float32) |
+| `generic`     | SunSpec AC meter (Model 1 + 201/203) | `sunspec_model.c` |
+| `none`        | disabled (RS485 "Hello World" heartbeat only) | — |
+
+The generic `modbus_slave.c` handles Modbus RTU framing (CRC16, FC3/FC4 reads,
+FC6/FC16 writes accepted and ignored, standard exceptions) and serves whichever
+register file the active profile exposes, so it is independent of the emulated
+device. The SunSpec profiles build the chain `"SunS"` + Model 1 + Model 201/203
++ end marker from the latest `p1_reading_t`; the phase model follows
+`sunspecPhases` (`auto` picks 201 for a single-phase meter and 203 when L2/L3
+are present). Serial-line settings are `sunspecBaud` (default 9600),
+`sunspecParity` (default `none`) and the Modbus address `sunspecId` (default 2).
+
+Every 250 ms the manager rebuilds the registers from the latest reading. If the
+bridge is deactivated (`activated`) or the reading is older than `watchdogSec`,
+it reports 0 W so the inverter cannot export (fail-safe). The `status` payload
+carries a `sunspec` object (`state` = `running`/`waiting`/`disabled`/`p1Error`,
+plus a request counter and the age of the last inverter request).
+
+The Modbus CRC and the SunSpec register layout are unit-tested on the host:
+
+```bash
+gcc -I main -I main/p1 -I main/sunspec \
+    -I managed_components/espressif__cjson/cJSON \
+    test/test_modbus.c main/sunspec/modbus_crc.c \
+    main/sunspec/sunspec_model.c -o /tmp/test_modbus && /tmp/test_modbus
 ```
 
 ### MQTT bridge (two-way)
@@ -576,8 +629,8 @@ Topics (under the configured base topic):
 The device publishes a retained last-will `offline` on `<base>/status`, so a
 broker or consumer can detect a dropped connection. `disabled` is reported while
 the bridge is deactivated, `p1Error` when no valid P1 reading has arrived within
-`watchdogSec`, and `running` otherwise. (A `transformerError` state will follow
-once the Modbus/SunSpec layer can detect missing inverter requests.)
+`watchdogSec`, and `running` otherwise. The separate SunSpec output reports its
+own `waiting`/`running`/`p1Error` state in the `status.sunspec` object.
 
 Bridge activation is runtime state (default on, not persisted). It is set by the
 `<base>/activated` MQTT topic or by the web UI's power toggle through the
@@ -611,7 +664,7 @@ change. `restart` merges pending into the active set, writes it to NVS and then
 reboots. On boot the active settings are applied: `name`/`hostname` (mDNS +
 netif), `wifiSsid`/`wifiPassword`, `apMode` (soft-AP instead of station),
 `ipMode`/`ipAddress` (static IP vs DHCP) and `ledBrightness`. If no Wi-Fi
-network is configured (empty or still the `your_ssid` placeholder), or the
+network is configured (empty SSID), or the
 station fails to connect **5** times, the firmware automatically starts a
 fallback access point (SSID from `apSsid`, default `OpenP1Bridge-XXXX` where the
 suffix is derived from the device MAC) so the device stays reachable. The AP

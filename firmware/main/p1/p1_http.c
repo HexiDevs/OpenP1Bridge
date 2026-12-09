@@ -142,6 +142,79 @@ done:
   return json;
 }
 
+bool p1_http_get_stream(const char *url, const char *bearer_token,
+                        p1_http_chunk_fn on_chunk, void *user) {
+  if (!url || !url[0] || !on_chunk) {
+    return false;
+  }
+
+  char resolved[320];
+  resolve_mdns_url(url, resolved, sizeof(resolved));
+
+  esp_http_client_config_t config = {
+      .url = resolved,
+      .method = HTTP_METHOD_GET,
+      .timeout_ms = 8000,
+      // Force IPv4 (see p1_http_get_json_auth).
+      .addr_type = ESP_IPADDR_TYPE_V4,
+  };
+
+  esp_http_client_handle_t client = esp_http_client_init(&config);
+  if (!client) {
+    return false;
+  }
+
+  esp_http_client_set_header(client, "Connection", "close");
+  esp_http_client_set_header(client, "Accept", "application/json");
+
+  char auth[512];
+  if (bearer_token && bearer_token[0]) {
+    snprintf(auth, sizeof(auth), "Bearer %s", bearer_token);
+    esp_http_client_set_header(client, "Authorization", auth);
+  }
+
+  bool ok = false;
+  char *chunk = NULL;
+
+  if (esp_http_client_open(client, 0) != ESP_OK) {
+    goto done;
+  }
+
+  esp_http_client_fetch_headers(client);
+  if (esp_http_client_get_status_code(client) != 200) {
+    ESP_LOGW(TAG, "HTTP GET %s -> %d", url,
+             esp_http_client_get_status_code(client));
+    goto done;
+  }
+
+  chunk = malloc(2048);
+  if (!chunk) {
+    goto done;
+  }
+
+  ok = true;
+  while (1) {
+    int read = esp_http_client_read(client, chunk, 2048);
+    if (read < 0) {
+      // Transport error mid-body: report failure even if we already saw bytes.
+      ok = false;
+      break;
+    }
+    if (read == 0) {
+      break;
+    }
+    if (!on_chunk(chunk, read, user)) {
+      break;
+    }
+  }
+
+done:
+  free(chunk);
+  esp_http_client_close(client);
+  esp_http_client_cleanup(client);
+  return ok;
+}
+
 cJSON *p1_http_post_json(const char *url, const char *body,
                          const char *auth_header) {
   if (!url || !url[0]) {

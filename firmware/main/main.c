@@ -12,7 +12,7 @@
 #include "p1.h"
 #include "pin_lock.h"
 #include "power_input.h"
-#include "rs485.h"
+#include "sunspec.h"
 #include "settings.h"
 #include "status.h"
 #include "storage.h"
@@ -27,8 +27,7 @@ static const char *TAG = APP_LOG_TAG;
 static void start_web_stack(void) {
   mdns_service_start();
   power_input_start();
-  led_status_start();
-  rs485_start();
+  sunspec_start();
   websocket_init();
   http_server_start();
   status_push_start();
@@ -50,12 +49,13 @@ void app_main(void) {
   pin_lock_init();
   led_init();
   boot_button_init();
-
-  bool pair_request = boot_button_take_pair_request();
+  // Start the status LED early so the boot / Wi-Fi connecting phase is visible
+  // instead of leaving the LED dark until Wi-Fi and P1 are ready.
+  led_status_start();
 
   // Single runtime mode: Wi-Fi, web UI and ESP-NOW always share the radio.
-  // ESP-NOW is active automatically when a peer is stored; pairing is only
-  // started on BOOT long-press or from the web UI.
+  // ESP-NOW is active automatically when a peer is stored; pairing is started
+  // from the web UI. The BOOT button is reserved for factory reset.
   app_mode_set(APP_MODE_BRIDGE);
   ESP_LOGI(TAG, "Starting bridge (Wi-Fi + web + ESP-NOW)");
 
@@ -68,7 +68,7 @@ void app_main(void) {
   }
 
   bool espnow_ready = false;
-  if (espnow_link_attach(ESPNOW_ROLE_INVERTER, pair_request, false) == ESP_OK) {
+  if (espnow_link_attach(ESPNOW_ROLE_INVERTER, false, false) == ESP_OK) {
     espnow_ready = true;
     espnow_forward_start();
   } else {

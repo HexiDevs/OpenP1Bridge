@@ -4,13 +4,12 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import Header from '#lib/components/Header.svelte';
 	import BottomNav from '#lib/components/BottomNav.svelte';
-	import LockScreen from '#lib/components/LockScreen.svelte';
 	import RestartOverlay from '#lib/components/RestartOverlay.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
 	import type { LayoutProps } from './$types';
 
-	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	let { children }: LayoutProps = $props();
 
@@ -18,6 +17,7 @@
 
 	// Detailpagina's (bijv. /instellingen/naam) tonen geen bottomnavigatie.
 	const isDetail = $derived(/^\/instellingen\/[^/]+/.test(page.url.pathname));
+	const isLogin = $derived(page.url.pathname === '/login');
 
 	function tabIndex(pathname: string): number {
 		const index = tabOrder.findIndex((href) =>
@@ -52,22 +52,32 @@
 		(window as SplashHelpers).__showBootSplashError?.();
 	}
 
-	// Zodra de verbinding (voor het eerst) opent, verdwijnt het laadscherm.
-	// Een latere herverbinding zet het niet terug; de RestartOverlay dekt dat af.
+	// Zodra de verbinding (voor het eerst) opent en de lockstatus bekend is,
+	// verdwijnt het laadscherm. Een latere herverbinding zet het niet terug.
 	$effect(() => {
-		if (bridge.connected) dismissBootSplash();
+		if (bridge.connected && bridge.authResolved) dismissBootSplash();
+	});
+
+	// De loginpagina is de enige pagina die zonder passcode bereikbaar is.
+	$effect(() => {
+		const path = page.url.pathname;
+		if (bridge.locked && path !== '/login') {
+			void goto('/login', { replaceState: true });
+		} else if (bridge.authResolved && !bridge.locked && path === '/login') {
+			void goto('/', { replaceState: true });
+		}
 	});
 
 	onMount(() => {
 		bridge.init();
 		theme.init();
 
-		if (bridge.connected) {
+		if (bridge.connected && bridge.authResolved) {
 			dismissBootSplash();
 		} else {
 			splashTimer = setTimeout(() => {
 				splashTimer = null;
-				if (!bridge.connected) showBootSplashError();
+				if (!bridge.connected || !bridge.authResolved) showBootSplashError();
 			}, SPLASH_TIMEOUT_MS);
 		}
 
@@ -131,23 +141,21 @@
 </svelte:head>
 
 <div class="min-h-dvh">
-	<div
-		class="mx-auto flex min-h-dvh max-w-lg flex-col bg-slate-50 font-sans text-slate-900 shadow-md dark:bg-zinc-900 dark:text-zinc-100"
-	>
-		<Header />
+	{#if !bridge.locked || isLogin}
+		<div
+			class="mx-auto flex min-h-dvh max-w-lg flex-col bg-slate-50 font-sans text-slate-900 shadow-md dark:bg-zinc-900 dark:text-zinc-100"
+		>
+			<Header />
 
-		<main class={`page-view sCpace-y-4 flex-1 px-2 pt-3 ${isDetail ? 'pb-8' : 'pb-24'}`}>
-			{@render children()}
-		</main>
+			<main class={`page-view flex-1 px-2 pt-3 ${isDetail || isLogin ? 'pb-8' : 'pb-24'}`}>
+				{@render children()}
+			</main>
 
-		{#if !isDetail}
-			<BottomNav />
-		{/if}
-	</div>
+			{#if !isDetail && !isLogin}
+				<BottomNav />
+			{/if}
+		</div>
+	{/if}
 </div>
-
-{#if bridge.locked}
-	<LockScreen />
-{/if}
 
 <RestartOverlay />

@@ -18,17 +18,16 @@
 
 // Standard LED language for the single Wi-Fi + ESP-NOW bridge mode:
 //   green solid      healthy / data flowing
-//   blue blink       searching / connecting (no peer, Wi-Fi connecting)
+//   amber blink      boot / Wi-Fi connecting, or access-point fallback
 //   purple breathe   pairing window
 //   yellow blink     paired/connected, waiting for P1 data
 //   orange breathe   stale data or transmit failure
-//   amber blink      Wi-Fi access point / fallback
 //   red blink        fatal/init error
 //   cyan fast blink  OTA upload
 //   green double     pairing succeeded (transient, 3 s)
-// There is no white boot state; the LED stays off until a real state exists.
+// There is no white boot state; the LED starts in the amber connecting state
+// as soon as the status task runs.
 #define COLOR_GREEN 0, 255, 0
-#define COLOR_BLUE 0, 80, 255
 #define COLOR_AMBER 255, 120, 0
 #define COLOR_YELLOW 255, 200, 0
 #define COLOR_ORANGE 255, 60, 0
@@ -103,8 +102,10 @@ static void led_status_task(void *arg) {
         apply("wifi.ap", LED_PRIO_NETWORK, COLOR_AMBER, LED_PATTERN_BLINK,
               1000);
       } else if (!wifi.connected) {
-        apply("wifi.connecting", LED_PRIO_NETWORK, COLOR_BLUE,
-              LED_PATTERN_BLINK, 500);
+        // Boot and Wi-Fi connection attempts: amber blink, so the LED is never
+        // dark while the device is starting up.
+        apply("wifi.connecting", LED_PRIO_NETWORK, COLOR_AMBER,
+              LED_PATTERN_BLINK, 1000);
       } else if (!p1.valid) {
         apply("p1.waiting", LED_PRIO_P1, COLOR_YELLOW, LED_PATTERN_BLINK,
               1000);

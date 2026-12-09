@@ -1,6 +1,16 @@
 import { bridge } from '#lib/stores/bridge.svelte.js';
 import { bridgeClient } from '#lib/ws.js';
-import type { DiscoveredHost, IpMode, P1Source, WifiNetwork } from '#lib/types.js';
+import type {
+	DiscoveredHost,
+	DiscoveredOption,
+	DiscoveryResult,
+	HassEntity,
+	HassEntityResult,
+	IpMode,
+	P1Source,
+	SunSpecType,
+	WifiNetwork
+} from '#lib/types.js';
 
 export type SettingType = 'text' | 'number' | 'select';
 
@@ -33,8 +43,16 @@ export interface SettingDef {
 	validate?: (raw: string) => string | null;
 	/** Optionele netwerkscan voor velden zoals de Wi-Fi SSID. */
 	scan?: () => Promise<WifiNetwork[]>;
-	/** Optionele mDNS-discovery voor velden zoals de P1-host. */
-	discover?: () => Promise<DiscoveredHost[]>;
+	/**
+	 * Optionele discovery voor velden zoals de P1-host (mDNS) of de
+	 * Home Assistant-entiteiten. Levert selecteerbare opties en een optionele
+	 * waarschuwing (bijv. dat nog niet toegepaste instellingen worden gebruikt).
+	 */
+	discover?: () => Promise<DiscoveryResult>;
+	/** Kop boven de discovery-lijst (standaard "Gevonden apparaten"). */
+	discoverTitle?: string;
+	/** Meerdere waarden toestaan (komma-gescheiden; opgeslagen als array). */
+	multiple?: boolean;
 	/** Sla de (gevalideerde) ruwe waarde op. */
 	save: (raw: string) => void;
 }
@@ -99,7 +117,7 @@ export const settings: Record<string, SettingDef> = {
 		// Secrets are never sent back by the device; the field starts empty and
 		// only sends a value when you type a new one.
 		get: () => '',
-		isSet: () => bridge.wifiPasswordSet,
+		isSet: () => bridge.wifiPasswordIsSet,
 		save: (raw) => bridge.update({ wifiPassword: raw })
 	},
 	'ap-ssid': {
@@ -128,7 +146,7 @@ export const settings: Record<string, SettingDef> = {
 				? null
 				: 'Minimaal 8 tekens, of laat leeg voor een open netwerk',
 		get: () => '',
-		isSet: () => bridge.apPasswordSet,
+		isSet: () => bridge.apPasswordIsSet,
 		save: (raw) => bridge.update({ apPassword: raw })
 	},
 	'ip-mode': {
@@ -152,7 +170,7 @@ export const settings: Record<string, SettingDef> = {
 		description: 'Het vaste IP-adres van de bridge in het lokale netwerk.',
 		type: 'text',
 		required: true,
-		placeholder: '192.168.1.42',
+		placeholder: 'bijv. 192.168.1.50',
 		get: () => bridge.pending.ipAddress ?? bridge.ipAddress,
 		validate: (raw) => {
 			const parts = raw.trim().split('.');
@@ -166,10 +184,10 @@ export const settings: Record<string, SettingDef> = {
 		id: 'mqtt-broker',
 		label: 'MQTT-broker',
 		advanced: true,
-		description: 'Adres en poort van de MQTT-broker, bijvoorbeeld 192.168.1.10:1883.',
+		description: 'Adres en poort van de MQTT-broker, bijvoorbeeld mijndomein.local:1883.',
 		type: 'text',
 		required: true,
-		placeholder: '192.168.1.10:1883',
+		placeholder: 'bijv. mijndomein.local:1883',
 		get: () => bridge.pending.mqttBroker ?? bridge.mqttBroker,
 		save: (raw) => bridge.update({ mqttBroker: raw.trim() })
 	},
@@ -193,7 +211,7 @@ export const settings: Record<string, SettingDef> = {
 		secret: true,
 		placeholder: '••••••••',
 		get: () => '',
-		isSet: () => bridge.mqttPasswordSet,
+		isSet: () => bridge.mqttPasswordIsSet,
 		save: (raw) => bridge.update({ mqttPassword: raw })
 	},
 	'mqtt-base-topic': {
@@ -242,6 +260,65 @@ export const settings: Record<string, SettingDef> = {
 		get: () => String(bridge.pending.sunspecId ?? bridge.sunspecId),
 		save: (raw) => bridge.update({ sunspecId: Number(raw) })
 	},
+	'sunspec-type': {
+		id: 'sunspec-type',
+		label: 'Omvormer-type',
+		advanced: true,
+		description:
+			'Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen.',
+		type: 'select',
+		options: [
+			{ value: 'none', label: 'Uit (geen omvormer)' },
+			{ value: 'solaredge', label: 'SolarEdge (SunSpec-meter)' },
+			{ value: 'growatt', label: 'Growatt (SDM630-meter)' },
+			{ value: 'generic', label: 'Generiek SunSpec (201/203)' }
+		],
+		get: () => bridge.pending.sunspecType ?? bridge.sunspecType,
+		save: (raw) => bridge.update({ sunspecType: raw as SunSpecType })
+	},
+	'sunspec-phases': {
+		id: 'sunspec-phases',
+		label: 'Fasen (SunSpec-model)',
+		advanced: true,
+		description:
+			'Welk SunSpec-metermodel wordt gebruikt: 201 (eenfasig) of 203 (driefasig). Automatisch kiest op basis van de P1-meting.',
+		type: 'select',
+		options: [
+			{ value: 'auto', label: 'Automatisch' },
+			{ value: 'single', label: 'Eenfasig (201)' },
+			{ value: 'three', label: 'Driefasig (203)' }
+		],
+		get: () => bridge.pending.sunspecPhases ?? bridge.sunspecPhases,
+		save: (raw) => bridge.update({ sunspecPhases: raw as 'auto' | 'single' | 'three' })
+	},
+	'sunspec-baud': {
+		id: 'sunspec-baud',
+		label: 'RS485-snelheid',
+		advanced: true,
+		description: 'Baudrate van de Modbus-verbinding met de omvormer.',
+		type: 'select',
+		options: [
+			{ value: '9600', label: '9600 baud' },
+			{ value: '19200', label: '19200 baud' },
+			{ value: '38400', label: '38400 baud' },
+			{ value: '115200', label: '115200 baud' }
+		],
+		get: () => String(bridge.pending.sunspecBaud ?? bridge.sunspecBaud),
+		save: (raw) => bridge.update({ sunspecBaud: Number(raw) })
+	},
+	'sunspec-parity': {
+		id: 'sunspec-parity',
+		label: 'Pariteit',
+		advanced: true,
+		description: 'Pariteit van de Modbus-verbinding (meestal geen).',
+		type: 'select',
+		options: [
+			{ value: 'none', label: 'Geen' },
+			{ value: 'even', label: 'Even' }
+		],
+		get: () => bridge.pending.sunspecParity ?? bridge.sunspecParity,
+		save: (raw) => bridge.update({ sunspecParity: raw as 'none' | 'even' })
+	},
 	baudrate: {
 		id: 'baudrate',
 		label: 'P1 baudrate',
@@ -278,16 +355,12 @@ export const settings: Record<string, SettingDef> = {
 			'Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123.',
 		type: 'text',
 		required: true,
-		placeholder: '192.168.1.50',
+		placeholder: 'bijv. 192.168.1.50',
 		get: () => bridge.pending.p1Host ?? bridge.p1Host,
 		save: (raw) => bridge.update({ p1Host: raw.trim() }),
 		discover: async () => {
-			try {
-				const result = await bridgeClient.call<DiscoveredHost[]>('discover_p1');
-				return Array.isArray(result) ? result : [];
-			} catch {
-				return [];
-			}
+			const options = await discoverP1Hosts();
+			return { options };
 		}
 	},
 	'p1-token': {
@@ -299,48 +372,64 @@ export const settings: Record<string, SettingDef> = {
 		secret: true,
 		placeholder: 'eyJ0eXAiOiJKV1Qi...',
 		get: () => '',
-		isSet: () => bridge.p1TokenSet,
+		isSet: () => bridge.p1TokenIsSet,
 		save: (raw) => bridge.update({ p1Token: raw.trim() })
 	},
 	'p1-power-entity': {
 		id: 'p1-power-entity',
 		label: 'Vermogen-entiteit',
 		advanced: true,
-		description: 'Home Assistant-entiteit met het actuele vermogen in watt.',
+		description:
+			'Home Assistant-entiteit(en) met het actuele vermogen in watt. Meerdere scheiden met een komma; de waarden worden opgeteld.',
 		type: 'text',
 		placeholder: 'sensor.p1_power',
-		get: () => bridge.pending.p1PowerEntity ?? bridge.p1PowerEntity,
-		save: (raw) => bridge.update({ p1PowerEntity: raw.trim() })
+		multiple: true,
+		get: () => formatEntityList(bridge.pending.p1PowerEntity ?? bridge.p1PowerEntity),
+		save: (raw) => bridge.update({ p1PowerEntity: parseEntityList(raw) }),
+		discover: () => discoverEntities('power'),
+		discoverTitle: 'Beschikbare sensoren'
 	},
 	'p1-gas-entity': {
 		id: 'p1-gas-entity',
 		label: 'Gas-entiteit',
 		advanced: true,
-		description: 'Home Assistant-entiteit met de gasstand in m³.',
+		description:
+			'Home Assistant-entiteit(en) met de gasstand in m³. Meerdere scheiden met een komma; de waarden worden opgeteld.',
 		type: 'text',
 		placeholder: 'sensor.p1_gas',
-		get: () => bridge.pending.p1GasEntity ?? bridge.p1GasEntity,
-		save: (raw) => bridge.update({ p1GasEntity: raw.trim() })
+		multiple: true,
+		get: () => formatEntityList(bridge.pending.p1GasEntity ?? bridge.p1GasEntity),
+		save: (raw) => bridge.update({ p1GasEntity: parseEntityList(raw) }),
+		discover: () => discoverEntities('gas'),
+		discoverTitle: 'Beschikbare sensoren'
 	},
 	'p1-energy-import-entity': {
 		id: 'p1-energy-import-entity',
 		label: 'Import-entiteit',
 		advanced: true,
-		description: 'Home Assistant-entiteit met de totale import in kWh.',
+		description:
+			'Home Assistant-entiteit(en) met de totale import in kWh. Meerdere scheiden met een komma (bijv. normaal + daluren); de waarden worden opgeteld.',
 		type: 'text',
 		placeholder: 'sensor.p1_energy_import',
-		get: () => bridge.pending.p1EnergyImportEntity ?? bridge.p1EnergyImportEntity,
-		save: (raw) => bridge.update({ p1EnergyImportEntity: raw.trim() })
+		multiple: true,
+		get: () => formatEntityList(bridge.pending.p1EnergyImportEntity ?? bridge.p1EnergyImportEntity),
+		save: (raw) => bridge.update({ p1EnergyImportEntity: parseEntityList(raw) }),
+		discover: () => discoverEntities('energy'),
+		discoverTitle: 'Beschikbare sensoren'
 	},
 	'p1-energy-export-entity': {
 		id: 'p1-energy-export-entity',
 		label: 'Export-entiteit',
 		advanced: true,
-		description: 'Home Assistant-entiteit met de totale export in kWh.',
+		description:
+			'Home Assistant-entiteit(en) met de totale export in kWh. Meerdere scheiden met een komma (bijv. normaal + daluren); de waarden worden opgeteld.',
 		type: 'text',
 		placeholder: 'sensor.p1_energy_export',
-		get: () => bridge.pending.p1EnergyExportEntity ?? bridge.p1EnergyExportEntity,
-		save: (raw) => bridge.update({ p1EnergyExportEntity: raw.trim() })
+		multiple: true,
+		get: () => formatEntityList(bridge.pending.p1EnergyExportEntity ?? bridge.p1EnergyExportEntity),
+		save: (raw) => bridge.update({ p1EnergyExportEntity: parseEntityList(raw) }),
+		discover: () => discoverEntities('energy'),
+		discoverTitle: 'Beschikbare sensoren'
 	},
 	'p1-power-topic': {
 		id: 'p1-power-topic',
@@ -384,6 +473,124 @@ export const settings: Record<string, SettingDef> = {
 	}
 };
 
+/** Split een komma-gescheiden invoer in een lijst entiteiten. */
+function parseEntityList(raw: string): string[] {
+	return raw
+		.split(',')
+		.map((value) => value.trim())
+		.filter(Boolean);
+}
+
+/** Formatteer een lijst entiteiten voor het tekstveld. */
+function formatEntityList(list: string[]): string {
+	return (list ?? []).join(', ');
+}
+
+/**
+ * De waarde die bij een gevonden mDNS-apparaat hoort. Home Assistant heeft een
+ * volledige basis-URL nodig (schema + poort); HomeWizard luistert gewoon op een
+ * IP of hostnaam.
+ */
+export function discoveredHostValue(device: DiscoveredHost): string {
+	if (device.type === 'homeassistant') {
+		if (device.url) return device.url;
+		const host = device.ip || device.host;
+		if (!host) return '';
+		return `http://${host}:${device.port || 8123}`;
+	}
+	if (device.ip) return device.ip;
+	return device.host.includes('.') ? device.host : `${device.host}.local`;
+}
+
+/** mDNS-hosts voor de P1-host, gefilterd op de actieve P1-bron. */
+async function discoverP1Hosts(): Promise<DiscoveredOption[]> {
+	let hosts: DiscoveredHost[];
+	try {
+		const result = await bridgeClient.call<DiscoveredHost[]>('discover_p1');
+		hosts = Array.isArray(result) ? result : [];
+	} catch {
+		return [];
+	}
+
+	// Alleen de apparaten tonen die bij de gekozen bron horen, zodat je geen
+	// Home Assistant-host kiest terwijl de bron HomeWizard is.
+	const source = bridge.pending.p1Source ?? bridge.p1Source;
+	const wanted = source === 'homeassistant' ? 'homeassistant' : 'homewizard';
+	return hosts
+		.filter((host) => host.type === wanted)
+		.map((host) => ({
+			value: discoveredHostValue(host),
+			label: host.name || discoveredHostValue(host),
+			hint: `${host.type === 'homeassistant' ? 'Home Assistant' : 'HomeWizard'}${
+				host.ip ? ` · ${host.ip}` : ''
+			}`
+		}));
+}
+
+const PENDING_WARNING =
+	'Let op: deze lijst gebruikt nog niet toegepaste Home Assistant-instellingen (host/token). Herstart de bridge om de actieve waarden te gebruiken.';
+
+function entityErrorText(error?: string): string | null {
+	switch (error) {
+		case 'no_host':
+			return 'Stel eerst de P1-host in (de basis-URL van Home Assistant).';
+		case 'no_token':
+			return 'Stel eerst een Home Assistant-toegangstoken in.';
+		case 'oom':
+		case 'unreachable':
+			return 'Kon Home Assistant niet bereiken. Controleer de host en het token.';
+		default:
+			return null;
+	}
+}
+
+type EntityKind = 'power' | 'energy' | 'gas' | 'any';
+
+function entityMatches(entity: HassEntity, kind: EntityKind): boolean {
+	if (kind === 'any') return true;
+	const unit = (entity.unit || '').toLowerCase();
+	const deviceClass = (entity.device_class || '').toLowerCase();
+	switch (kind) {
+		case 'power':
+			return deviceClass === 'power' || unit === 'w' || unit === 'kw';
+		case 'energy':
+			return deviceClass === 'energy' || unit === 'kwh' || unit === 'wh' || unit === 'mwh';
+		case 'gas':
+			return deviceClass === 'gas' || unit === 'm³' || unit === 'm3';
+	}
+}
+
+/** Discovery voor een Home Assistant-entiteitveld (vermogen, gas of energie). */
+async function discoverEntities(kind: EntityKind): Promise<DiscoveryResult> {
+	let result: HassEntityResult;
+	try {
+		// Ask the device to filter server-side so the reply stays small even on
+		// a large Home Assistant install.
+		result = (await bridgeClient.call<HassEntityResult>('list_ha_entities', { kind })) ?? {
+			using_pending: false,
+			entities: []
+		};
+	} catch {
+		result = { using_pending: false, entities: [], error: 'unreachable' };
+	}
+
+	const warning = result.using_pending ? PENDING_WARNING : null;
+	const errorText = entityErrorText(result.error);
+	if (errorText) {
+		// Geen lijst mogelijk: toon de reden in plaats van "geen sensoren".
+		return { options: [], warning: errorText };
+	}
+
+	const options = result.entities
+		.filter((entity) => entityMatches(entity, kind))
+		.map((entity) => ({
+			value: entity.entity_id,
+			label: entity.name || entity.entity_id,
+			hint: [entity.entity_id, entity.unit].filter(Boolean).join(' · ')
+		}));
+	return { options, warning };
+}
+
 export const settingIds = Object.keys(settings);
 
 /**
@@ -426,6 +633,23 @@ export function isAdvancedP1Source(source: P1Source): boolean {
  */
 export function formatP1Source(source: string): string {
 	return settings['p1-source']?.options?.find((option) => option.value === source)?.label ?? source;
+}
+
+/**
+ * Welke instellingen bij een SunSpec/omvormer-profiel horen. De
+ * instellingenpagina rendert deze dynamisch, zodat een nieuw profiel alleen hier
+ * en in `settings` toegevoegd hoeft te worden.
+ */
+export const sunspecTypeFields: Record<SunSpecType, string[]> = {
+	none: [],
+	solaredge: ['sunspec-id', 'sunspec-phases', 'sunspec-baud', 'sunspec-parity'],
+	growatt: ['sunspec-id', 'sunspec-baud', 'sunspec-parity'],
+	generic: ['sunspec-id', 'sunspec-phases', 'sunspec-baud', 'sunspec-parity']
+};
+
+/** Weergavenaam voor een omvormer-profiel, met fallback naar de ruwe id. */
+export function formatSunSpecType(type: string): string {
+	return settings['sunspec-type']?.options?.find((option) => option.value === type)?.label ?? type;
 }
 
 /** Weergavewaarde voor de instellingenlijst. */

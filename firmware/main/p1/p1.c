@@ -132,6 +132,9 @@ static void p1_on_reading(const p1_reading_t *reading) {
 
 p1_reading_t p1_get_reading(void) {
   p1_reading_t copy = {0};
+  if (!s_lock) {
+    return copy;
+  }
   if (xSemaphoreTake(s_lock, portMAX_DELAY) == pdTRUE) {
     copy = s_reading;
     xSemaphoreGive(s_lock);

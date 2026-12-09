@@ -80,7 +80,7 @@
 			<button
 				type="button"
 				onclick={toggleLive}
-				class={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+				class={`rounded-sm border px-2.5 py-1 text-[11px] font-medium transition-colors ${
 					live
 						? 'border-[#00bc7d] bg-[#00bc7d]/10 text-[#00bc7d]'
 						: 'border-border text-muted-foreground hover:text-foreground'
@@ -92,7 +92,7 @@
 				type="button"
 				onclick={load}
 				disabled={loading || live}
-				class="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
+				class="flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
 			>
 				<RefreshLinearIcon size={13} class={loading ? 'animate-spin' : ''} />
 				Vernieuwen
