@@ -6,7 +6,7 @@
 // Layout configuratie
 
 #show: project.with(
-  author: "Youri Oldenzeel",
+  author: "Daan Schenkel · Youri Oldenzeel",
   title: "OpenP1Bridge",
   subtitle: "Productdocumentatie",
 )
@@ -47,10 +47,9 @@
 
 // Voorblad met de originele productfoto en de originele logo's.
 #cover(
-  imagePath: "/assets/logos/openp1bridge.jpg",
-  brandLogo: "/assets/logos/openp1bridge-logo.svg",
+  imagePath: "../assets/logos/openp1bridge.jpg",
+  brandLogo: "../assets/logos/openp1bridge-logo.svg",
   details: (
-    ("Studentnummer", "5807247"),
     ("Studiejaar", "1"),
     ("Klas", "1C"),
     ("Opleiding", "HBO-ICT"),
@@ -58,19 +57,19 @@
     ("Poging", "1e"),
   ),
   worksWith: grid(
-    columns: (auto,),
-    row-gutter: 5mm,
-    align: right + horizon,
-    image("/assets/logos/homewizard.svg", height: 5.5mm),
-    image("/assets/logos/homeassistant.svg", height: 6mm),
+    columns: (auto, auto, auto, auto, auto),
+    column-gutter: 4mm,
+    align: horizon,
+    image("./assets/logos/homewizard.svg", height: 5mm),
+    image("./assets/logos/homeassistant.svg", height: 5mm),
     grid(
       columns: (auto, auto),
       column-gutter: 2mm,
       align: horizon,
-      image("/assets/logos/slimmemeter.svg", height: 6mm),
-      text(size: 9.5pt, weight: "bold", fill: black)[SlimmeLezer],
+      image("./assets/logos/slimmemeter.svg", height: 5mm), text(size: 9pt, weight: "bold", fill: black)[SlimmeLezer],
     ),
-    image("/assets/logos/solaredge.svg", height: 5.5mm),
+    image("./assets/logos/solaredge.svg", height: 5mm),
+    image("./assets/logos/mqtt.svg", height: 5mm),
   ),
 )
 
@@ -132,7 +131,7 @@ De slimme meter meet hoeveel stroom een woning van het elektriciteitsnet haalt o
 == Het ESPHome-prototype
 
 #wrapfig(
-  image("/assets/lillygo.png", width: 100%),
+  image("./assets/lillygo.png", width: 100%),
   [LilyGO T-RSS3 devboard],
   "fig:lillygo",
   [
@@ -153,13 +152,13 @@ Daarna kon de SolarEdge-omvormer de nagebootste energiemeter herkennen en werkte
   column-gutter: 14pt,
   [
     #figure(
-      image("/assets/ossilescope-prototype-data.jpg", width: 100%),
+      image("./assets/ossilescope-prototype-data.jpg", width: 100%),
       caption: [Oscilloscoopmeting van het Modbus-signaal],
     ) <fig:oscilloscoop>
   ],
   [
     #figure(
-      image("/assets/opstelling-prototype.jpg", width: 100%),
+      image("./assets/opstelling-prototype.jpg", width: 100%),
       caption: [Het werkende prototype],
     ) <fig:prototype>
   ],
@@ -183,7 +182,7 @@ In dit hoofdstuk wordt het ontwerp van de printplaat besproken. Ook komen de bel
 De PCB is ontworpen in KiCad, aan de hand van de datasheets van alle onderdelen (@tbl:componenten). Het ontwerp bestaat uit een voeding, een microcontroller en een uitgang naar de omvormer.
 
 #wrapfig(
-  image("/assets/pcb-3d-view.png", width: 100%),
+  image("./assets/pcb-3d-view.png", width: 100%),
   [3D-weergave van de printplaat],
   "fig:pcb",
   [
@@ -194,7 +193,7 @@ De PCB is ontworpen in KiCad, aan de hand van de datasheets van alle onderdelen 
 De uitgang naar de omvormer is een geïsoleerde RS485-module (TD301D485H) @td301d485h. De isolatie zorgt dat er geen aardlus kan ontstaan tussen de slimme meter en de omvormer, want zo'n aardlus kan de elektronica beschadigen. Voor de P1-ingang zijn niveauschakelaars (BSS138) @bss138 en een TVS-diode voor overspanningsbeveiliging gebruikt.
 
 #figure(
-  image("/assets/schematic-pcb.png", width: 100%),
+  image("./assets/schematic-pcb.png", width: 100%),
   caption: [Elektrisch schema van OpenP1Bridge],
 ) <fig:schema>
 
@@ -284,7 +283,7 @@ Zodra de hardware vaststond, is vastgelegd wat elk onderdeel doet en hoe ze same
 Het goedgekeurde architectuurschema uit het projectplan staat in @fig:architectuur. De P1-meter levert het vermogen aan de ESP32, die via RS485 een energiemeter nabootst voor de omvormer. Status en vermogen worden via MQTT gedeeld, zodat het apparaat vanaf een telefoon te bedienen is.
 
 #figure(
-  image("/assets/overzicht.png", width: 100%),
+  image("./assets/overzicht.png", width: 100%),
   caption: [Goedgekeurd architectuurschema uit het projectplan],
 ) <fig:architectuur>
 
@@ -303,7 +302,8 @@ Het activiteitendiagram laat zien wat het programma doet (@fig:activiteit). Link
   grid(
     columns: (0.8fr, 1.2fr),
     column-gutter: 12pt,
-    image("/assets/activity-diagram-startup.png", height: 8cm), image("/assets/activity-diagram-loop.png", height: 8cm),
+    image("./assets/activity-diagram-startup.png", height: 8cm),
+    image("./assets/activity-diagram-loop.png", height: 8cm),
   ),
   caption: [Activiteitendiagram van het opstarten (links) en de hoofdlus (rechts)],
 ) <fig:activiteit>
@@ -313,7 +313,7 @@ Het activiteitendiagram laat zien wat het programma doet (@fig:activiteit). Link
 Het sequentiediagram in @fig:sequentie laat zien hoe de onderdelen met elkaar praten. Elke seconde stuurt de P1-module het actuele vermogen naar de ESP, en de ESP beantwoordt de vraag van de omvormer en publiceert het vermogen en de status naar MQTT. Via de telefoon kan de bridge aan- of uitgezet worden. De ESP meldt daarna de nieuwe status terug.
 
 #wrapfig(
-  image("/assets/sequencediagram.png", width: 100%),
+  image("./assets/sequencediagram.png", width: 100%),
   [Sequentiediagram van de communicatie],
   "fig:sequentie",
   [
@@ -402,7 +402,7 @@ De firmware gebruikt FreeRTOS, zodat de P1-uitlezing, de Modbus-server, de webse
 Het team is verdeeld over de frontend en de backend. Voor de webapp is Svelte gekozen @svelte, vanwege het lichte formaat en de bestaande kennis. De webapp is gebouwd als SPA en PWA. Alle verzoeken worden door één bestand afgehandeld en de PWA cachet alles, waardoor de pagina razendsnel lijkt, ook op een kleine microcontroller.
 
 #wrapfig(
-  image("/assets/webapp-status-page.png", width: 100%),
+  image("./assets/webapp-status-page.png", width: 100%),
   [De webapp van OpenP1Bridge],
   "fig:webapp",
   [
@@ -451,13 +451,13 @@ De printplaten zijn in China gemaakt. Er is overwogen om de assemblage daar ook 
   column-gutter: 14pt,
   [
     #figure(
-      image("/assets/geassembleert-product.png", width: 100%),
+      image("./assets/geassembleert-product.png", width: 100%),
       caption: [Het geassembleerde product],
     ) <fig:assemblage>
   ],
   [
     #figure(
-      image("/assets/workspace-setup.jpg", width: 100%),
+      image("./assets/workspace-setup.jpg", width: 100%),
       caption: [De werkplek voor assemblage en test],
     ) <fig:werkplek>
   ],
@@ -472,7 +472,7 @@ Voor het apparaat is ook een behuizing ontworpen, bestaande uit een onderdeel en
   column-gutter: 14pt,
   [
     #figure(
-      image("/assets/3d-model.png", width: 100%),
+      image("./assets/3d-model.png", width: 100%),
       caption: [Ontwerp van de behuizing],
     ) <fig:behuizing>
   ],

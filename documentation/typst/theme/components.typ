@@ -86,7 +86,7 @@
   subtitle: auto,
   author: auto,
   date: auto,
-  imagePath: "/cover.webp",
+  imagePath: "./cover.webp",
   details: (),
   brandLogo: none,
   worksWith: none,
@@ -106,11 +106,27 @@
     actual-title
   }
 
-  // Cellen voor het gegevensblok linksonder.
-  let detail-cells = ()
-  for (label, value) in details {
-    detail-cells.push(text(size: 8pt, weight: "bold", tracking: 0.08em, fill: luma(110))[#upper(label)])
-    detail-cells.push(text(size: 9.5pt, weight: "bold", fill: black)[#value])
+  // Gegevens als twee lange kolommen met label/waarde-paren.
+  let detail-column(items) = grid(
+    columns: (auto, 1fr),
+    column-gutter: 7mm,
+    row-gutter: 4mm,
+    align: (left + horizon, left + horizon),
+    ..items
+      .map(item => (
+        text(size: 8pt, weight: "bold", tracking: 0.08em, fill: luma(110))[#upper(item.at(0))],
+        text(size: 9.5pt, weight: "bold", fill: black)[#item.at(1)],
+      ))
+      .flatten(),
+  )
+
+  let detail-grid = if details.len() > 0 {
+    let split = calc.ceil(details.len() / 2)
+    grid(
+      columns: (1fr, 1fr),
+      column-gutter: 14mm,
+      detail-column(details.slice(0, split)), detail-column(details.slice(split)),
+    )
   }
 
   page(
@@ -163,26 +179,19 @@
     #v(1fr)
 
     // --------------------------------------------------------
-    // 4. GEGEVENS LINKS, COMPATIBELE APPARATEN RECHTS
+    // 4. COMPATIBELE APPARATEN BOVEN DE SCHEIDINGSLIJN
+    // --------------------------------------------------------
+    #if worksWith != none [
+      #align(center)[#worksWith]
+      #v(8mm)
+    ]
+
+    // --------------------------------------------------------
+    // 5. GEGEVENS IN TWEE KOLOMMEN
     // --------------------------------------------------------
     #line(length: 100%, stroke: 0.5pt + luma(170))
     #v(8mm)
-    #grid(
-      columns: (1fr, auto),
-      column-gutter: 14mm,
-      align: (left + bottom, right + bottom),
-      if details.len() > 0 [
-        #grid(
-          columns: (auto, 1fr),
-          column-gutter: 7mm,
-          row-gutter: 4mm,
-          ..detail-cells,
-        )
-      ],
-      if worksWith != none [
-        #worksWith
-      ],
-    )
+    #detail-grid
   ]
 }
 
