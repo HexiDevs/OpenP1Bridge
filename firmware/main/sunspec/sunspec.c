@@ -24,6 +24,19 @@
 
 static const char *TAG = APP_LOG_TAG;
 
+// The RS485 tuning options only exist when the transceiver service is enabled
+// (currently the ESP32-S3 board). Keep the SunSpec manager compiling on the
+// classic ESP32, where RS485 is compiled out, by using the same defaults.
+#if CONFIG_RS485_ENABLED
+#define SUNSPEC_DEFAULT_BAUD CONFIG_RS485_BAUD
+#define SUNSPEC_AUTOBAUD_TIMEOUT_MS CONFIG_SUNSPEC_AUTOBAUD_TIMEOUT_MS
+#define SUNSPEC_REQUEST_TIMEOUT_MS CONFIG_SUNSPEC_REQUEST_TIMEOUT_MS
+#else
+#define SUNSPEC_DEFAULT_BAUD 9600
+#define SUNSPEC_AUTOBAUD_TIMEOUT_MS 10000
+#define SUNSPEC_REQUEST_TIMEOUT_MS 15000
+#endif
+
 extern const meter_profile_t *profile_solaredge(void);
 extern const meter_profile_t *profile_generic(void);
 extern const meter_profile_t *profile_growatt(void);
@@ -169,7 +182,7 @@ static void sunspec_poll_task(void *arg) {
 
     int64_t last_request = modbus_slave_last_request_ms();
     bool recent = last_request > 0 &&
-                  (now_ms - last_request) <= CONFIG_SUNSPEC_REQUEST_TIMEOUT_MS;
+                  (now_ms - last_request) <= SUNSPEC_REQUEST_TIMEOUT_MS;
 
     if (!fresh) {
       snprintf(s_state, sizeof(s_state), "p1Error");
@@ -264,7 +277,7 @@ static void sunspec_autodetect_task(void *arg) {
     }
 
     uint32_t hint =
-        rs485_detect_baudrate(CONFIG_SUNSPEC_AUTOBAUD_TIMEOUT_MS);
+        rs485_detect_baudrate(SUNSPEC_AUTOBAUD_TIMEOUT_MS);
 
     // Try the measured value first, then the standard Modbus rates. A real
     // Modbus frame with a valid CRC must confirm the rate before it is locked.
@@ -321,7 +334,7 @@ static void start_autodetect(void) {
 void sunspec_start(void) {
   const char *parity = settings_get_string("sunspecParity", "none");
   uint32_t configured_baud = (uint32_t)settings_get_int("sunspecBaud", 0);
-  rs485_start(configured_baud > 0 ? configured_baud : CONFIG_RS485_BAUD,
+  rs485_start(configured_baud > 0 ? configured_baud : SUNSPEC_DEFAULT_BAUD,
               strcmp(parity, "even") == 0);
 
   const char *type = settings_get_string("sunspecType", "solaredge");
