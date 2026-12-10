@@ -1,0 +1,1461 @@
+msgid ""
+msgstr ""
+"Source-Language: nl\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2\n"
+"X-Plurals-Order: one, other\n"
+
+#: src/lib/settings.ts
+msgid "Minimaal 8 tekens, of laat leeg voor een open netwerk"
+msgstr "At least 8 characters, or leave empty for an open network"
+
+#: src/lib/settings.ts
+msgid "Voer een geldig IPv4-adres in"
+msgstr "Enter a valid IPv4 address"
+
+#: src/lib/settings.ts
+#: src/lib/settings.ts
+msgid "Voer een adres van 1 tot 247 in, of laat leeg."
+msgstr "Enter an address between 1 and 247, or leave empty."
+
+#: src/lib/settings.ts
+#: src/lib/settings.ts
+msgid "Home Assistant"
+msgstr "Home Assistant"
+
+#: src/lib/settings.ts
+msgid "HomeWizard"
+msgstr "HomeWizard"
+
+#: src/lib/settings.ts
+msgid "Stel eerst de P1-host in (de basis-URL van Home Assistant)."
+msgstr "Set the P1 host first (the base URL of your Home Assistant)."
+
+#: src/lib/settings.ts
+msgid "Stel eerst een Home Assistant-toegangstoken in."
+msgstr "Set a Home Assistant access token first."
+
+#: src/lib/settings.ts
+msgid "Kon Home Assistant niet bereiken. Controleer de host en het token."
+msgstr "Couldn't reach Home Assistant. Check the host and the token."
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "Niet ingesteld"
+msgstr "Not set"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Uitgeschakeld"
+msgstr "Disabled"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "Verbonden"
+msgstr "Connected"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "P1-fout"
+msgstr "P1 error"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+#: src/routes/+page.svelte
+#: src/routes/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Gepauzeerd"
+msgstr "Paused"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Wacht op omvormer"
+msgstr "Waiting for inverter"
+
+#: src/routes/+page.svelte
+msgid "Status · OpenP1Bridge"
+msgstr "Status · OpenP1Bridge"
+
+#: src/routes/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Bridge actief"
+msgstr "Bridge active"
+
+#: src/routes/+page.svelte
+msgid "Bridge gepauzeerd"
+msgstr "Bridge paused"
+
+#: src/routes/+page.svelte
+msgid "Geen P1-data"
+msgstr "No smart meter data"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Actief"
+msgstr "Active"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+#: src/routes/+page.svelte
+msgid "Vermogen"
+msgstr "Power"
+
+#: src/routes/+page.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "Gasstand"
+msgstr "Gas meter reading"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+msgid "Gas"
+msgstr "Gas"
+
+#. 0: fmt(p.gas_m3, 3)
+#. 0: bridge.latestGas.toFixed(3)
+#. 0: bridge.p1.gas_m3.toFixed(3)
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/+page.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "{0} m³"
+msgstr "{0} m³"
+
+#: src/lib/components/BottomNav.svelte
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/components/Header.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Status"
+msgstr "Status"
+
+#: src/lib/components/BottomNav.svelte
+#: src/lib/components/Header.svelte
+msgid "Instellingen"
+msgstr "Settings"
+
+#: src/lib/components/BottomNav.svelte
+msgid "Hoofdnavigatie"
+msgstr "Main navigation"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "Extern / P1"
+msgstr "Grid / P1"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Onbekend"
+msgstr "Unknown"
+
+#. 0: days
+#. 0: days
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "{0} d"
+msgstr "{0} d"
+
+#. 0: hours
+#. 0: hours
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "{0} u"
+msgstr "{0} h"
+
+#. 0: minutes
+#. 0: minutes
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "{0} m"
+msgstr "{0} m"
+
+#. 0: seconds
+#. 0: seconds
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "{0} s"
+msgstr "{0} s"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "Bron"
+msgstr "Source"
+
+#: src/lib/components/EnergyFlow.svelte
+msgid "Import"
+msgstr "Import"
+
+#. 0: fmt(p.energy_import_kwh, 3)
+#. 0: fmt(p.energy_export_kwh, 3)
+#. 0: bridge.p1.energy_import_kwh.toFixed(3)
+#. 0: bridge.p1.energy_export_kwh.toFixed(3)
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "{0} kWh"
+msgstr "{0} kWh"
+
+#: src/lib/components/EnergyFlow.svelte
+msgid "Export"
+msgstr "Export"
+
+#. 0: ph.name
+#: src/lib/components/EnergyFlow.svelte
+msgid "Spanning {0}"
+msgstr "Voltage {0}"
+
+#. 0: ph.name
+#: src/lib/components/EnergyFlow.svelte
+msgid "Stroom {0}"
+msgstr "Current {0}"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "Naam"
+msgstr "Name"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/settings.ts
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Hostnaam"
+msgstr "Hostname"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/settings.ts
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "IP-adres"
+msgstr "IP address"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Offline"
+msgstr "Offline"
+
+#: src/lib/components/EnergyFlow.svelte
+msgid "Signaal"
+msgstr "Signal strength"
+
+#. 0: bridge.wifiRssi
+#. 0: network.rssi
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "{0} dBm"
+msgstr "{0} dBm"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "Voeding"
+msgstr "Power supply"
+
+#: src/lib/components/EnergyFlow.svelte
+msgid "USB-spanning"
+msgstr "USB voltage"
+
+#. 0: bridge.powerInput.usb_voltage_mv
+#: src/lib/components/EnergyFlow.svelte
+msgid "{0} mV"
+msgstr "{0} mV"
+
+#: src/lib/components/EnergyFlow.svelte
+msgid "Uptime"
+msgstr "Uptime"
+
+#: src/lib/components/EnergyFlow.svelte
+msgid "Versie"
+msgstr "Version"
+
+#: src/lib/components/EnergyFlow.svelte
+msgid "Modbus-ID"
+msgstr "Modbus ID"
+
+#. 0: bridge.sunspec.slave_id
+#. 0: bridge.sunspec.slave_id
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "ID {0} (auto)"
+msgstr "ID {0} (auto)"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/settings.ts
+#: src/lib/settings.ts
+#: src/lib/settings.ts
+#: src/lib/settings.ts
+#: src/routes/apparaten/+page.svelte
+msgid "Automatisch"
+msgstr "Automatic"
+
+#. 0: bridge.sunspec.baud; 1: bridge.sunspec.parity
+#. 0: baud; 1: bridge.sunspec?.parity ?? 'none'
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "{0} baud · {1}"
+msgstr "{0} baud · {1}"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/settings.ts
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "P1-meter"
+msgstr "Smart meter (P1)"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Apparaat"
+msgstr "Device"
+
+#: src/lib/components/EnergyFlow.svelte
+#: src/lib/components/EnergyFlow.svelte
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Omvormer"
+msgstr "Inverter"
+
+#: src/lib/components/DiscoveryList.svelte
+#: src/lib/components/DiscoveryList.svelte
+#: src/lib/components/DiscoveryList.svelte
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Zoeken..."
+msgstr "Searching..."
+
+#: src/lib/components/DiscoveryList.svelte
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Opnieuw zoeken"
+msgstr "Search again"
+
+#: src/lib/components/DiscoveryList.svelte
+msgid "Geen resultaten."
+msgstr "Nothing found."
+
+#: src/lib/components/Header.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/login/+page.svelte
+msgid "Toegangscode"
+msgstr "Access code"
+
+#: src/lib/components/Header.svelte
+msgid "Logs"
+msgstr "Logs"
+
+#: src/lib/components/Header.svelte
+#: src/routes/login/+page.svelte
+msgid "Inloggen"
+msgstr "Log in"
+
+#: src/lib/components/Header.svelte
+msgid "Apparaten"
+msgstr "Devices"
+
+#: src/lib/components/Header.svelte
+#: src/lib/components/Header.svelte
+msgid "Terug"
+msgstr "Back"
+
+#: src/lib/components/Header.svelte
+#: src/lib/components/Header.svelte
+msgid "Bridge uitschakelen"
+msgstr "Turn bridge off"
+
+#: src/lib/components/Header.svelte
+#: src/lib/components/Header.svelte
+msgid "Bridge inschakelen"
+msgstr "Turn bridge on"
+
+#: src/lib/components/Header.svelte
+msgid "Schakel naar lichte modus"
+msgstr "Switch to light mode"
+
+#: src/lib/components/Header.svelte
+msgid "Schakel naar donkere modus"
+msgstr "Switch to dark mode"
+
+#: src/lib/components/Header.svelte
+msgid "Lichte modus"
+msgstr "Light mode"
+
+#: src/lib/components/Header.svelte
+msgid "Donkere modus"
+msgstr "Dark mode"
+
+#: src/lib/components/PowerChart.svelte
+#: src/routes/apparaten/+page.svelte
+msgid "Actueel vermogen"
+msgstr "Current power"
+
+#: src/lib/components/PowerChart.svelte
+msgid "live"
+msgstr "live"
+
+#: src/lib/components/RestartOverlay.svelte
+msgid "Bridge wordt herstart…"
+msgstr "Bridge is restarting…"
+
+#: src/lib/components/RestartOverlay.svelte
+msgid "Bridge wordt herstart"
+msgstr "Bridge is restarting"
+
+#. 0: result.attempts_left
+#: src/lib/stores/bridge.svelte.ts
+msgid "Onjuiste code. Nog {0} pogingen."
+msgstr "Incorrect code. You have {0} attempts left."
+
+#: src/lib/stores/bridge.svelte.ts
+msgid "Onjuiste code."
+msgstr "Incorrect code."
+
+#: src/lib/stores/bridge.svelte.ts
+msgid "Geen verbinding met de bridge."
+msgstr "No connection to the bridge."
+
+#: src/lib/stores/bridge.svelte.ts
+msgid "Content-Type"
+msgstr "Content-Type"
+
+#. 0: xhr.status
+#: src/lib/stores/bridge.svelte.ts
+msgid "Upload mislukt ({0})"
+msgstr "Upload failed ({0})"
+
+#: src/lib/stores/bridge.svelte.ts
+msgid "Verbinding verbroken tijdens upload"
+msgstr "Connection lost during upload"
+
+#: src/routes/apparaten/+page.svelte
+msgid "ESPHome (MQTT)"
+msgstr "ESPHome (MQTT)"
+
+#: src/routes/apparaten/+page.svelte
+msgid "HomeWizard (HTTP)"
+msgstr "HomeWizard (HTTP)"
+
+#: src/routes/apparaten/+page.svelte
+msgid "ESP-NOW (2.4 GHz)"
+msgstr "ESP-NOW (2.4 GHz)"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Home Assistant (REST)"
+msgstr "Home Assistant (REST)"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Detecteren…"
+msgstr "Detecting…"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Apparaten · OpenP1Bridge"
+msgstr "Devices · OpenP1Bridge"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Geen data"
+msgstr "No data"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Protocol"
+msgstr "Protocol"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Baudrate"
+msgstr "Baud rate"
+
+#. 0: bridge.baudRate
+#: src/routes/apparaten/+page.svelte
+msgid "{0} baud"
+msgstr "{0} baud"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Energie import"
+msgstr "Energy imported"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Energie export"
+msgstr "Energy exported"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Watchdog"
+msgstr "Watchdog"
+
+#: src/lib/settings.ts
+#: src/routes/apparaten/+page.svelte
+msgid "OpenP1Bridge"
+msgstr "OpenP1Bridge"
+
+#. 0: bridge.wifiSsid; 1: bridge.wifiRssi
+#. 0: bridge.wifiSsid; 1: bridge.wifiRssi
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "{0} ({1} dBm)"
+msgstr "{0} ({1} dBm)"
+
+#: src/lib/settings.ts
+#: src/routes/apparaten/+page.svelte
+msgid "MQTT-broker"
+msgstr "MQTT broker"
+
+#: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Niet verbonden"
+msgstr "Not connected"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Interface"
+msgstr "Interface"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Modbus RTU (RS485)"
+msgstr "Modbus RTU (RS485)"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Emulatie"
+msgstr "Emulating"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Modbus"
+msgstr "Modbus"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Modbus-adres"
+msgstr "Modbus address"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Exportsturing actief"
+msgstr "Export limiting active"
+
+#: src/routes/apparaten/+page.svelte
+msgid "Inactief"
+msgstr "Inactive"
+
+#: src/routes/login/+page.svelte
+msgid "Inloggen · OpenP1Bridge"
+msgstr "Log in · OpenP1Bridge"
+
+#. 0: bridge.pinLockoutSeconds
+#: src/routes/login/+page.svelte
+msgid "Te veel pogingen. Probeer opnieuw over {0}s."
+msgstr "Too many attempts. Try again in {0}s."
+
+#: src/routes/login/+page.svelte
+msgid "Inloggen…"
+msgstr "Logging in…"
+
+#: src/routes/login/+page.svelte
+msgid "Toegangscode vergeten? Houd de resetknop (BOOT) 10 seconden ingedrukt om het apparaat te resetten."
+msgstr "Forgot your access code? Hold the reset button (BOOT) for 10 seconds to reset the device."
+
+#: src/lib/components/ui/dialog/dialog-content.svelte
+#: src/lib/components/ui/dialog/dialog-footer.svelte
+msgid "Close"
+msgstr "Close"
+
+#. 0: formatP1Source(p1Source)
+#: src/routes/instellingen/+page.svelte
+msgid "Actief · {0}"
+msgstr "Active · {0}"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Wacht op P1-data"
+msgstr "Waiting for smart meter data"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Opstarten"
+msgstr "Starting up"
+
+#. 0: states[bridge.mqttState] ?? bridge.mqttState
+#: src/routes/instellingen/+page.svelte
+msgid "Verbonden · {0}"
+msgstr "Connected · {0}"
+
+#. 0: bridge.mqttLastError
+#: src/routes/instellingen/+page.svelte
+msgid "Niet verbonden ({0})"
+msgstr "Not connected ({0})"
+
+#. 0: storage.type; 1: formatSize(storage.used); 2: formatSize(total)
+#: src/routes/instellingen/+page.svelte
+msgid "{0} ({1} / {2} gebruikt)"
+msgstr "{0} ({1} of {2} used)"
+
+#. 0: p1.protocol; 1: p1.baud.toLocaleString('nl-NL'); 2: p1.uart; 3: p1.rx_gpio
+#: src/routes/instellingen/+page.svelte
+msgid "{0} · {1} baud · UART{2} RX GPIO {3}"
+msgstr "{0} · {1} baud · UART{2} RX GPIO {3}"
+
+#. 0: led.count; 1: bridge.ledBrightness
+#: src/routes/instellingen/+page.svelte
+msgid "{0} LED · Helderheid {1}/255"
+msgstr "{0} LED · Brightness {1}/255"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Lees actuele P1-meterwaarden uit en stuur deze via SunSpec/Modbus (RS485) naar de omvormer."
+msgstr "Reads the live values from the smart meter (P1) and sends them to the inverter via SunSpec/Modbus (RS485)."
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "P1 watchdog"
+msgstr "P1 watchdog"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Zet teruglevering automatisch naar 0 W als er langer dan de ingestelde tijd geen geldig P1-telegram binnenkomt."
+msgstr "Automatically limits export to 0 W if no valid P1 telegram has been received from the smart meter for longer than the set time."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Access point-modus"
+msgstr "Access point mode"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Laat de bridge een eigen Wi-Fi-netwerk uitzenden om in te stellen, in plaats van te verbinden met een bestaand netwerk."
+msgstr "Have the bridge broadcast its own Wi-Fi network so you can set it up, instead of connecting to your home network."
+
+#: src/routes/instellingen/+page.svelte
+msgid "ESP-NOW long range"
+msgstr "ESP-NOW long range"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Gebruik 802.11 long-range rates voor ESP-NOW. Schakel dit op beide ESP-NOW-nodes in: de link werkt alleen als beide nodes dezelfde modus gebruiken."
+msgstr "Use 802.11 long-range rates for ESP-NOW. Turn this on for both ESP-NOW devices: the link only works if both use the same mode."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Open"
+msgstr "Open"
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Geen"
+msgstr "None"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Instellingen · OpenP1Bridge"
+msgstr "Settings · OpenP1Bridge"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Bridge aan"
+msgstr "Bridge on"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Bridge uit"
+msgstr "Bridge off"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Herstarten"
+msgstr "Restart"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Updaten"
+msgstr "Update"
+
+#: src/routes/instellingen/+page.svelte
+msgid "OTA-update"
+msgstr "OTA update (wireless)"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Wijzigingen wachten op een herstart."
+msgstr "Changes will take effect after a restart."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Nu herstarten"
+msgstr "Restart now"
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "IP-configuratie"
+msgstr "IP settings"
+
+#. 0: bridge.wifiIp || '—'
+#: src/routes/instellingen/+page.svelte
+msgid "{0} · automatisch"
+msgstr "{0} · assigned automatically"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Access point actief"
+msgstr "Access point active"
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "Netwerk (SSID)"
+msgstr "Network name (SSID)"
+
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Wachtwoord"
+msgstr "Password"
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "Access point-naam"
+msgstr "Access point name"
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "Access point-wachtwoord"
+msgstr "Access point password"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Koppelen..."
+msgstr "Pairing..."
+
+#. 0: bridge.espnow.role; 1: bridge.espnow.channel
+#: src/routes/instellingen/+page.svelte
+msgid "{0} · kanaal {1}"
+msgstr "{0} · channel {1}"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Actief, niet gepaard"
+msgstr "Active, not paired yet"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Niet actief"
+msgstr "Not active"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Gekoppeld"
+msgstr "Paired"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Opnieuw koppelen"
+msgstr "Pair again"
+
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+msgid "Koppeling wissen"
+msgstr "Remove pairing"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Koppelen"
+msgstr "Pair"
+
+#: src/routes/instellingen/+page.svelte
+msgid "ESP-NOW"
+msgstr "ESP-NOW"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Geavanceerde bron"
+msgstr "Advanced source"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Ontgrendel de geavanceerde instellingen om dit te wijzigen"
+msgstr "Unlock the advanced settings to change this"
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "Omvormer-type"
+msgstr "Inverter type"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Watchdog-tijd"
+msgstr "Watchdog timeout"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Bridgefuncties"
+msgstr "Bridge functions"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Publiceer de status en meterwaarden naar een MQTT-broker en laat de bridge op afstand in- en uitschakelen."
+msgstr "Send the status and meter readings to an MQTT broker and turn the bridge on or off remotely."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Broker"
+msgstr "Broker"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Gebruikersnaam"
+msgstr "Username"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Basis-topic"
+msgstr "Base topic"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Home Assistant-discovery"
+msgstr "Home Assistant discovery"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Maak automatisch entiteiten aan in Home Assistant via MQTT-discovery."
+msgstr "Let Home Assistant create the entities automatically via MQTT discovery."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Topics"
+msgstr "Topics"
+
+#. 0: mqttBaseTopic
+#: src/routes/instellingen/+page.svelte
+msgid "{0}/activated · status · power · energy_import · energy_export · gas"
+msgstr "{0}/activated · status · power · energy_import · energy_export · gas"
+
+#: src/routes/instellingen/+page.svelte
+msgid "MQTT-koppeling"
+msgstr "MQTT integration"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Ingeschakeld"
+msgstr "On"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Beveiliging"
+msgstr "Security"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Vraag een 4–6-cijferige code voordat de bediening gegevens toont of wijzigingen accepteert."
+msgstr "Ask for a 4 to 6 digit code before the interface shows data or accepts changes."
+
+#: src/lib/settings.ts
+#: src/routes/instellingen/+page.svelte
+msgid "LED-helderheid"
+msgstr "LED brightness"
+
+#. 0: bridge.version
+#: src/routes/instellingen/+page.svelte
+msgid "Versie: v{0}"
+msgstr "Version: v{0}"
+
+#. 0: uptimeLabel
+#: src/routes/instellingen/+page.svelte
+msgid "Uptime: {0}"
+msgstr "Uptime: {0}"
+
+#. 0: p1StateLabel
+#: src/routes/instellingen/+page.svelte
+msgid "P1-status: {0}"
+msgstr "Smart meter (P1) status: {0}"
+
+#. 0: sunspecStateLabel
+#: src/routes/instellingen/+page.svelte
+msgid "Omvormer-status: {0}"
+msgstr "Inverter status: {0}"
+
+#. 0: chipLabel
+#: src/routes/instellingen/+page.svelte
+msgid "Chip: {0}"
+msgstr "Chip: {0}"
+
+#. 0: frameworkLabel
+#: src/routes/instellingen/+page.svelte
+msgid "Framework: {0}"
+msgstr "Framework: {0}"
+
+#. 0: partitionsLabel
+#: src/routes/instellingen/+page.svelte
+msgid "Partities: {0}"
+msgstr "Partitions: {0}"
+
+#. 0: storageLabel
+#: src/routes/instellingen/+page.svelte
+msgid "Bestandssysteem: {0}"
+msgstr "File system: {0}"
+
+#. 0: p1UartLabel
+#: src/routes/instellingen/+page.svelte
+msgid "P1 UART: {0}"
+msgstr "P1 UART: {0}"
+
+#. 0: formatSunSpecType(sunspecType); 1: bridge.sunspec?.auto_id ? bridge.sunspec?.slave_id || 'auto' \\: bridge.sunspecId
+#: src/routes/instellingen/+page.svelte
+msgid "Omvormer: {0} · Modbus-ID {1}"
+msgstr "Inverter: {0} · Modbus ID {1}"
+
+#. 0: ledLabel
+#: src/routes/instellingen/+page.svelte
+msgid "Status-LED: {0}"
+msgstr "Status LED: {0}"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Logs bekijken"
+msgstr "View logs"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Vergrendelen"
+msgstr "Lock"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Fabrieksreset"
+msgstr "Factory reset"
+
+#: src/routes/instellingen/+page.svelte
+msgid "<0/> Geavanceerde instellingen"
+msgstr "<0/> Advanced settings"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Technische informatie"
+msgstr "Technical information"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Geavanceerde instellingen"
+msgstr "Advanced settings"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Alleen wijzigen als je weet wat je doet."
+msgstr "Only change these if you know what you're doing."
+
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/+page.svelte
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Annuleren"
+msgstr "Cancel"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Doorgaan"
+msgstr "Continue"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Weet je zeker dat je de ESP-NOW-koppeling wilt verwijderen?"
+msgstr "Are you sure you want to remove the ESP-NOW pairing?"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Verwijderen"
+msgstr "Remove"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Fabrieksreset?"
+msgstr "Factory reset?"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Dit wist alle gebruikersgegevens op het apparaat, waaronder Wi-Fi-, MQTT- en P1-instellingen en de toegangscode, en herstart het apparaat."
+msgstr "This erases all user data on the device, including the Wi-Fi, MQTT and P1 settings and the access code. The device will then restart."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Alles wissen en herstarten"
+msgstr "Erase everything and restart"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Je moet het apparaat daarna volledig opnieuw instellen (waaronder Wi-Fi)."
+msgstr "Afterwards you'll need to set up the device from scratch, including Wi-Fi."
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Voer een code van 4 tot 6 cijfers in."
+msgstr "Enter a code of 4 to 6 digits."
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "De codes komen niet overeen."
+msgstr "The codes don't match."
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Opslaan mislukt. Probeer het opnieuw."
+msgstr "Couldn't save. Please try again."
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Uitschakelen mislukt. Probeer het opnieuw."
+msgstr "Couldn't turn it off. Please try again."
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Toegangscode · OpenP1Bridge"
+msgstr "Access code · OpenP1Bridge"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Nieuwe code"
+msgstr "New code"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Code"
+msgstr "Code"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Bevestig code"
+msgstr "Confirm code"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "4 tot 6 cijfers. Alleen cijfers zijn toegestaan."
+msgstr "4 to 6 digits. Numbers only."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Opgeslagen"
+msgstr "Saved"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Code wijzigen"
+msgstr "Change code"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Inschakelen"
+msgstr "Turn on"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Toegangscode uitschakelen"
+msgstr "Turn off access code"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Vraag een 4–6-cijferige toegangscode voordat de bediening gegevens toont of wijzigingen accepteert. De code wordt op het apparaat opgeslagen; een wijziging gaat in na een herstart."
+msgstr "Ask for a 4 to 6 digit access code before the interface shows data or accepts changes. The code is stored on the device itself, and a change takes effect after a restart."
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Deze wijziging wordt toegepast nadat je de bridge herstart."
+msgstr "This change takes effect after you restart the bridge."
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Toegangscode uitschakelen?"
+msgstr "Turn off access code?"
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Zonder toegangscode kan iedereen op het netwerk de bediening openen en instellingen wijzigen."
+msgstr "Without an access code, anyone on your network can open the interface and change settings."
+
+#: src/routes/instellingen/toegangscode/+page.svelte
+msgid "Uitschakelen"
+msgstr "Turn off"
+
+#: src/routes/instellingen/logs/+page.svelte
+msgid "Kon logs niet ophalen"
+msgstr "Couldn't fetch the logs"
+
+#: src/routes/instellingen/logs/+page.svelte
+msgid "Logs · OpenP1Bridge"
+msgstr "Logs · OpenP1Bridge"
+
+#: src/routes/instellingen/logs/+page.svelte
+msgid "Live aan"
+msgstr "Live on"
+
+#: src/routes/instellingen/logs/+page.svelte
+msgid "Live uit"
+msgstr "Live off"
+
+#: src/routes/instellingen/logs/+page.svelte
+msgid "<0/> Vernieuwen"
+msgstr "<0/> Refresh"
+
+#: src/routes/instellingen/logs/+page.svelte
+msgid "Laden…"
+msgstr "Loading…"
+
+#: src/routes/instellingen/logs/+page.svelte
+msgid "Geen logs."
+msgstr "No logs yet."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Onbekende instelling"
+msgstr "Unknown setting"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Dit veld is verplicht"
+msgstr "This field is required"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Voer een geldig getal in"
+msgstr "Enter a valid number"
+
+#. 0: def.min
+#. 0: def.min
+#: src/routes/instellingen/[setting]/+page.svelte
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Minimaal {0}"
+msgstr "Minimum {0}"
+
+#. 0: def.max
+#. 0: def.max
+#: src/routes/instellingen/[setting]/+page.svelte
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Maximaal {0}"
+msgstr "Maximum {0}"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Instelling"
+msgstr "Setting"
+
+#. 0: def ? def.label \\: 'Instelling'
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "{0} · OpenP1Bridge"
+msgstr "{0} · OpenP1Bridge"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Instelling niet gevonden"
+msgstr "Setting not found"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Terug naar instellingen"
+msgstr "Back to settings"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Deze instelling is geavanceerd"
+msgstr "This is an advanced setting"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Ontgrendel de geavanceerde instellingen op de overzichtspagina om hier wijzigingen te kunnen maken."
+msgstr "Unlock the advanced settings on the overview page to make changes here."
+
+#. 0: def.min; 1: def.max
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Bereik: {0}–{1}"
+msgstr "Allowed range: {0}–{1}"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Er is een waarde ingesteld. Laat leeg om die te behouden, of vul een nieuwe waarde in om die te vervangen."
+msgstr "A value is already set. Leave the field empty to keep it, or enter a new value to replace it."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Beschikbare netwerken"
+msgstr "Available networks"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Netwerken zoeken..."
+msgstr "Searching for networks..."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Geen netwerken gevonden."
+msgstr "No networks found."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Gevonden apparaten"
+msgstr "Devices found"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Sensoren zoeken..."
+msgstr "Searching for sensors..."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Apparaten zoeken..."
+msgstr "Searching for devices..."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Geen sensoren gevonden."
+msgstr "No sensors found."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Geen apparaten gevonden via mDNS."
+msgstr "No devices found via mDNS."
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Opslaan"
+msgstr "Save"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Waarde wissen"
+msgstr "Clear value"
+
+#: src/routes/instellingen/[setting]/+page.svelte
+msgid "Wijzigingen worden pas toegepast nadat je de bridge herstart."
+msgstr "Changes only take effect after you restart the bridge."
+
+#~ msgid "Nederlands"
+#~ msgstr "Nederlands"
+
+#~ msgid "English"
+#~ msgstr "English"
+
+#~ msgid "Escape"
+#~ msgstr "Escape"
+
+#: src/lib/components/LanguageMenu.svelte
+msgid "Taal wijzigen"
+msgstr "Change language"
+
+#. 0: current.label
+#: src/lib/components/LanguageMenu.svelte
+msgid "Taal: {0}"
+msgstr "Language: {0}"
+
+#: src/lib/components/LanguageMenu.svelte
+msgid "Taal"
+msgstr "Language"
+
+#: src/lib/settings.ts
+msgid "De naam van dit apparaat, zoals die in de app en op het netwerk verschijnt."
+msgstr "The name of this device, as shown in the app and on the network."
+
+#: src/lib/settings.ts
+msgid "De hostnaam waarop het apparaat in het lokale netwerk bereikbaar is."
+msgstr "The hostname the device can be reached at on your local network."
+
+#: src/lib/settings.ts
+msgid "De naam van het Wi-Fi-netwerk waarmee de bridge verbindt."
+msgstr "The name of the Wi-Fi network the bridge connects to."
+
+#: src/lib/settings.ts
+msgid "ThuisNetwerk"
+msgstr "HomeNetwork"
+
+#: src/lib/settings.ts
+msgid "Wi-Fi-wachtwoord"
+msgstr "Wi-Fi password"
+
+#: src/lib/settings.ts
+msgid "Het wachtwoord van het gekozen Wi-Fi-netwerk."
+msgstr "The password of the selected Wi-Fi network."
+
+#: src/lib/settings.ts
+msgid "Naam van het Wi-Fi-netwerk dat de bridge uitzendt in access point-modus (bijv. bij de eerste installatie)."
+msgstr "Name of the Wi-Fi network the bridge broadcasts in access point mode (e.g. during first-time setup)."
+
+#: src/lib/settings.ts
+msgid "OpenP1Bridge-1A2B"
+msgstr "OpenP1Bridge-1A2B"
+
+#: src/lib/settings.ts
+msgid "Optioneel wachtwoord voor het access point (minimaal 8 tekens). Laat leeg voor een open netwerk."
+msgstr "Optional password for the access point (at least 8 characters). Leave empty for an open network."
+
+#: src/lib/settings.ts
+msgid "Open (geen wachtwoord)"
+msgstr "Open (no password)"
+
+#: src/lib/settings.ts
+msgid "Kies of de bridge automatisch een IP-adres via DHCP krijgt of een vast adres gebruikt."
+msgstr "Choose whether the bridge gets an IP address automatically via DHCP or uses a fixed address."
+
+#: src/lib/settings.ts
+msgid "Automatisch (DHCP)"
+msgstr "Automatic (DHCP)"
+
+#: src/lib/settings.ts
+msgid "Statisch"
+msgstr "Static"
+
+#: src/lib/settings.ts
+msgid "Het vaste IP-adres van de bridge in het lokale netwerk."
+msgstr "The fixed IP address of the bridge on your local network."
+
+#: src/lib/settings.ts
+msgid "Adres en poort van de MQTT-broker, bijvoorbeeld mijndomein.local:1883."
+msgstr "Address and port of the MQTT broker, for example mydomain.local:1883."
+
+#: src/lib/settings.ts
+msgid "MQTT-gebruikersnaam"
+msgstr "MQTT username"
+
+#: src/lib/settings.ts
+msgid "Optionele gebruikersnaam voor de MQTT-broker. Laat leeg als de broker geen aanmelding vereist."
+msgstr "Optional username for the MQTT broker. Leave empty if the broker doesn't require a login."
+
+#: src/lib/settings.ts
+msgid "MQTT-wachtwoord"
+msgstr "MQTT password"
+
+#: src/lib/settings.ts
+msgid "Optioneel wachtwoord voor de MQTT-broker."
+msgstr "Optional password for the MQTT broker."
+
+#: src/lib/settings.ts
+msgid "MQTT-basis-topic"
+msgstr "MQTT base topic"
+
+#: src/lib/settings.ts
+msgid "Basis-topic waaronder de bridge publiceert en luistert, bijvoorbeeld p1bridge. De topics zijn <basis>/power, <basis>/status en <basis>/activated."
+msgstr "Base topic the bridge publishes and listens under, for example p1bridge. The topics are <basis>/power, <basis>/status and <basis>/activated."
+
+#: src/lib/settings.ts
+msgid "Zet teruglevering naar 0 W als er langer dan deze tijd geen geldig P1-telegram binnenkomt."
+msgstr "Limits export to 0 W if no valid P1 telegram has been received for longer than this time."
+
+#: src/lib/settings.ts
+msgid "Helderheid van de status-LED op de behuizing."
+msgstr "Brightness of the status LED on the enclosure."
+
+#: src/lib/settings.ts
+msgid "SunSpec ID"
+msgstr "SunSpec ID"
+
+#: src/lib/settings.ts
+msgid "Modbus-adres van de nagebootste meter. Laat leeg voor automatisch: het adres wordt dan van de eerste geldige omvormer-aanvraag geleerd."
+msgstr "Modbus address of the emulated meter. Leave empty for automatic: the address is then learned from the first valid request from the inverter."
+
+#: src/lib/settings.ts
+msgid "Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen."
+msgstr "Choose which brand/protocol the bridge emulates on the RS485 bus. Each inverter has its own settings."
+
+#: src/lib/settings.ts
+msgid "Uit (geen omvormer)"
+msgstr "Off (no inverter)"
+
+#: src/lib/settings.ts
+msgid "SolarEdge (SunSpec-meter)"
+msgstr "SolarEdge (SunSpec meter)"
+
+#: src/lib/settings.ts
+msgid "Growatt (SDM630-meter)"
+msgstr "Growatt (SDM630 meter)"
+
+#: src/lib/settings.ts
+msgid "Generiek SunSpec (201/203)"
+msgstr "Generic SunSpec (201/203)"
+
+#: src/lib/settings.ts
+msgid "Fasen (SunSpec-model)"
+msgstr "Phases (SunSpec model)"
+
+#: src/lib/settings.ts
+msgid "Welk SunSpec-metermodel wordt gebruikt: 201 (eenfasig) of 203 (driefasig). Automatisch kiest op basis van de P1-meting."
+msgstr "Which SunSpec meter model to use: 201 (single-phase) or 203 (three-phase). Automatic picks one based on the P1 reading."
+
+#: src/lib/settings.ts
+msgid "Eenfasig (201)"
+msgstr "Single-phase (201)"
+
+#: src/lib/settings.ts
+msgid "Driefasig (203)"
+msgstr "Three-phase (203)"
+
+#: src/lib/settings.ts
+msgid "Pariteit"
+msgstr "Parity"
+
+#: src/lib/settings.ts
+msgid "Pariteit van de Modbus-verbinding. Kies dezelfde waarde als de omvormer gebruikt."
+msgstr "Parity of the Modbus connection. Choose the same value the inverter uses."
+
+#: src/lib/settings.ts
+msgid "Even"
+msgstr "Even"
+
+#: src/lib/settings.ts
+msgid "RS485-snelheid"
+msgstr "RS485 speed"
+
+#: src/lib/settings.ts
+msgid "Automatisch meet de snelheid met de UART-auto-baud. Kies een vaste waarde als de omvormer dat nodig heeft."
+msgstr "Automatic detects the speed using UART auto-baud. Choose a fixed value if your inverter requires it."
+
+#: src/lib/settings.ts
+msgid "P1 baudrate"
+msgstr "P1 baud rate"
+
+#: src/lib/settings.ts
+msgid "Snelheid van de bedrade P1-verbinding (DSMR)."
+msgstr "Speed of the wired P1 connection (DSMR)."
+
+#: src/lib/settings.ts
+msgid "Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen."
+msgstr "Choose where the bridge gets the smart meter (P1) readings from. Each source has its own settings."
+
+#: src/lib/settings.ts
+msgid "Ingebouwde P1"
+msgstr "Built-in P1"
+
+#: src/lib/settings.ts
+msgid "HomeWizard P1"
+msgstr "HomeWizard P1"
+
+#: src/lib/settings.ts
+msgid "ESPHome / slimmelezer (MQTT)"
+msgstr "ESPHome / slimmelezer (MQTT)"
+
+#: src/lib/settings.ts
+msgid "P1-host"
+msgstr "P1 host"
+
+#: src/lib/settings.ts
+msgid "Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123."
+msgstr "Address of the source. HomeWizard: IP or hostname of the meter (API v2 must be enabled in the HomeWizard app). Home Assistant: base URL including port, e.g. http://homeassistant.local:8123."
+
+#: src/lib/settings.ts
+msgid "Home Assistant-token"
+msgstr "Home Assistant token"
+
+#: src/lib/settings.ts
+msgid "Langlevend toegangstoken voor de Home Assistant REST API."
+msgstr "Long-lived access token for the Home Assistant REST API."
+
+#: src/lib/settings.ts
+msgid "Vermogen-entiteit"
+msgstr "Power entity"
+
+#: src/lib/settings.ts
+msgid "Home Assistant-entiteit(en) met het actuele vermogen in watt. Meerdere scheiden met een komma; de waarden worden opgeteld."
+msgstr "Home Assistant entity or entities with the current power in watts. Separate multiple entries with a comma; the values are added together."
+
+#: src/lib/settings.ts
+#: src/lib/settings.ts
+#: src/lib/settings.ts
+#: src/lib/settings.ts
+msgid "Beschikbare sensoren"
+msgstr "Available sensors"
+
+#: src/lib/settings.ts
+msgid "Gas-entiteit"
+msgstr "Gas entity"
+
+#: src/lib/settings.ts
+msgid "Home Assistant-entiteit(en) met de gasstand in m³. Meerdere scheiden met een komma; de waarden worden opgeteld."
+msgstr "Home Assistant entity or entities with the gas meter reading in m³. Separate multiple entries with a comma; the values are added together."
+
+#: src/lib/settings.ts
+msgid "Import-entiteit"
+msgstr "Import entity"
+
+#: src/lib/settings.ts
+msgid "Home Assistant-entiteit(en) met de totale import in kWh. Meerdere scheiden met een komma (bijv. normaal + daluren); de waarden worden opgeteld."
+msgstr "Home Assistant entity or entities with the total import in kWh. Separate multiple entries with a comma (e.g. peak + off-peak); the values are added together."
+
+#: src/lib/settings.ts
+msgid "Export-entiteit"
+msgstr "Export entity"
+
+#: src/lib/settings.ts
+msgid "Home Assistant-entiteit(en) met de totale export in kWh. Meerdere scheiden met een komma (bijv. normaal + daluren); de waarden worden opgeteld."
+msgstr "Home Assistant entity or entities with the total export in kWh. Separate multiple entries with a comma (e.g. peak + off-peak); the values are added together."
+
+#: src/lib/settings.ts
+msgid "Vermogen-topic"
+msgstr "Power topic"
+
+#: src/lib/settings.ts
+msgid "MQTT-topic waarop ESPHome het actuele vermogen publiceert."
+msgstr "MQTT topic ESPHome publishes the current power on."
+
+#: src/lib/settings.ts
+msgid "Gas-topic"
+msgstr "Gas topic"
+
+#: src/lib/settings.ts
+msgid "MQTT-topic waarop ESPHome de gasstand publiceert."
+msgstr "MQTT topic ESPHome publishes the gas meter reading on."
+
+#: src/lib/settings.ts
+msgid "Import-topic"
+msgstr "Import topic"
+
+#: src/lib/settings.ts
+msgid "MQTT-topic waarop ESPHome de totale import in kWh publiceert."
+msgstr "MQTT topic ESPHome publishes the total import in kWh on."
+
+#: src/lib/settings.ts
+msgid "Export-topic"
+msgstr "Export topic"
+
+#: src/lib/settings.ts
+msgid "MQTT-topic waarop ESPHome de totale export in kWh publiceert."
+msgstr "MQTT topic ESPHome publishes the total export in kWh on."
+
+#: src/lib/settings.ts
+msgid "Let op: deze lijst gebruikt nog niet toegepaste Home Assistant-instellingen (host/token). Herstart de bridge om de actieve waarden te gebruiken."
+msgstr "Note: this list uses Home Assistant settings that haven't been applied yet (host/token). Restart the bridge to use the active values."
