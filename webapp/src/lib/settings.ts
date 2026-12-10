@@ -1,4 +1,5 @@
 import { bridge } from '#lib/stores/bridge.svelte.js';
+import { locale } from '#lib/stores/locale.svelte.js';
 import { bridgeClient } from '#lib/ws.js';
 import type {
 	DiscoveredHost,
@@ -59,7 +60,7 @@ export interface SettingDef {
 	save: (raw: string) => void;
 }
 
-export const settings: Record<string, SettingDef> = {
+const createSettings = (): Record<string, SettingDef> => ({
 	name: {
 		id: 'name',
 		label: 'Naam',
@@ -488,7 +489,18 @@ export const settings: Record<string, SettingDef> = {
 		get: () => bridge.pending.p1EnergyExportTopic ?? bridge.p1EnergyExportTopic,
 		save: (raw) => bridge.update({ p1EnergyExportTopic: raw.trim() })
 	}
-};
+});
+
+/**
+ * Settings metadata for the current locale. Reading the locale inside the
+ * function makes callers in a reactive context (for example `$derived`) update
+ * when the language changes. Building the object in a function also lets
+ * Wuchale extract every label, description, placeholder and option label.
+ */
+export function getSettings(): Record<string, SettingDef> {
+	void locale.current;
+	return createSettings();
+}
 
 /** Split een komma-gescheiden invoer in een lijst entiteiten. */
 function parseEntityList(raw: string): string[] {
@@ -544,8 +556,9 @@ async function discoverP1Hosts(): Promise<DiscoveredOption[]> {
 		}));
 }
 
-const PENDING_WARNING =
-	'Let op: deze lijst gebruikt nog niet toegepaste Home Assistant-instellingen (host/token). Herstart de bridge om de actieve waarden te gebruiken.';
+function pendingWarning(): string {
+	return 'Let op: deze lijst gebruikt nog niet toegepaste Home Assistant-instellingen (host/token). Herstart de bridge om de actieve waarden te gebruiken.';
+}
 
 function entityErrorText(error?: string): string | null {
 	switch (error) {
@@ -591,7 +604,7 @@ async function discoverEntities(kind: EntityKind): Promise<DiscoveryResult> {
 		result = { using_pending: false, entities: [], error: 'unreachable' };
 	}
 
-	const warning = result.using_pending ? PENDING_WARNING : null;
+	const warning = result.using_pending ? pendingWarning() : null;
 	const errorText = entityErrorText(result.error);
 	if (errorText) {
 		// Geen lijst mogelijk: toon de reden in plaats van "geen sensoren".
@@ -608,7 +621,7 @@ async function discoverEntities(kind: EntityKind): Promise<DiscoveryResult> {
 	return { options, warning };
 }
 
-export const settingIds = Object.keys(settings);
+export const settingIds = Object.keys(createSettings());
 
 /**
  * Welke instellingen bij een P1-bron horen. De instellingenpagina rendert deze
@@ -649,7 +662,9 @@ export function isAdvancedP1Source(source: P1Source): boolean {
  * korte flits van de ruwe id, zoals "homewizard").
  */
 export function formatP1Source(source: string): string {
-	return settings['p1-source']?.options?.find((option) => option.value === source)?.label ?? source;
+	return (
+		getSettings()['p1-source']?.options?.find((option) => option.value === source)?.label ?? source
+	);
 }
 
 /**
@@ -666,12 +681,14 @@ export const sunspecTypeFields: Record<SunSpecType, string[]> = {
 
 /** Weergavenaam voor een omvormer-profiel, met fallback naar de ruwe id. */
 export function formatSunSpecType(type: string): string {
-	return settings['sunspec-type']?.options?.find((option) => option.value === type)?.label ?? type;
+	return (
+		getSettings()['sunspec-type']?.options?.find((option) => option.value === type)?.label ?? type
+	);
 }
 
 /** Weergavewaarde voor de instellingenlijst. */
 export function settingValue(id: string): string {
-	const def = settings[id];
+	const def = getSettings()[id];
 	if (!def) return '';
 
 	if (def.secret) {

@@ -34,8 +34,13 @@
 					stored === 'dark' ||
 					(stored === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
 				document.documentElement.classList.toggle('dark', dark);
+
+				const locale = localStorage.getItem('openp1bridge-locale');
+				if (locale === 'nl' || locale === 'en') {
+					document.documentElement.lang = locale;
+				}
 			} catch {
-				// just use light
+				// just use light and the source locale
 			}
 		</script>
 		%sveltekit.head%

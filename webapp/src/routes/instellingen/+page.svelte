@@ -19,10 +19,10 @@
 	import {
 		formatP1Source,
 		formatSunSpecType,
+		getSettings,
 		isAdvancedP1Source,
 		p1SourceFields,
 		settingValue,
-		settings,
 		sunspecTypeFields
 	} from '#lib/settings.js';
 
@@ -56,6 +56,7 @@
 	const advanced = $derived(bridge.advancedUnlocked);
 	const p1SourceIsAdvanced = $derived(isAdvancedP1Source(p1Source));
 	const pinEnabled = $derived(bridge.pending.pinEnabled ?? bridge.pinEnabled);
+	const settings = $derived(getSettings());
 
 	const p1StateLabel = $derived.by(() => {
 		if (!bridge.enabled) return 'Gepauzeerd';

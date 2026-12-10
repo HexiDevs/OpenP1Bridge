@@ -6,14 +6,36 @@
 	import BottomNav from '#lib/components/BottomNav.svelte';
 	import RestartOverlay from '#lib/components/RestartOverlay.svelte';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
+	import { locale } from '#lib/stores/locale.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
 	import type { LayoutProps } from './$types';
+
+	// Register the client catalogs and load the stored locale before rendering.
+	import '../locales/main.loader.svelte.js';
+	import '../locales/js.loader.js';
 
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	let { children }: LayoutProps = $props();
 
 	const tabOrder = ['/', '/apparaten', '/instellingen'];
+
+	// Vertalingen worden pas getoond als het catalogusbestand geladen is. Het
+	// laadscherm in app.html verbergt de pagina totdat dit klaar is.
+	let translationsReady = $state(false);
+
+	$effect(() => {
+		const target = locale.current;
+		void locale
+			.load()
+			.then(() => {
+				if (locale.current === target) translationsReady = true;
+			})
+			.catch(() => {
+				// Toon de app liever met de bronteksten dan helemaal niet.
+				translationsReady = true;
+			});
+	});
 
 	// Detailpagina's (bijv. /instellingen/naam) tonen geen bottomnavigatie.
 	const isDetail = $derived(/^\/instellingen\/[^/]+/.test(page.url.pathname));
@@ -71,6 +93,7 @@
 	onMount(() => {
 		bridge.init();
 		theme.init();
+		locale.apply();
 
 		if (bridge.connected && bridge.authResolved) {
 			dismissBootSplash();
@@ -141,7 +164,7 @@
 </svelte:head>
 
 <div class="min-h-dvh">
-	{#if !bridge.locked || isLogin}
+	{#if translationsReady && (!bridge.locked || isLogin)}
 		<div
 			class="mx-auto flex min-h-dvh max-w-lg flex-col bg-slate-50 font-sans text-slate-900 shadow-md dark:bg-zinc-900 dark:text-zinc-100"
 		>

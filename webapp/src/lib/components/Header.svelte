@@ -6,7 +6,8 @@
 	import PowerLineDuotoneIcon from '@solar-icons/svelte/line-duotone/power';
 	import Sun2LineDuotoneIcon from '@solar-icons/svelte/line-duotone/sun-2';
 	import { cn } from 'tailwind-variants';
-	import { settings } from '#lib/settings.js';
+	import LanguageMenu from '#lib/components/LanguageMenu.svelte';
+	import { getSettings } from '#lib/settings.js';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import { theme } from '#lib/stores/theme.svelte.js';
 
@@ -16,7 +17,7 @@
 		return path.split('/').filter(Boolean)[1] ?? null;
 	});
 
-	const setting = $derived(settingId ? settings[settingId] : undefined);
+	const setting = $derived(settingId ? getSettings()[settingId] : undefined);
 	// Detail pages that are not regular settings and need their own title.
 	const customDetailTitles: Record<string, string> = { toegangscode: 'Toegangscode' };
 	const customTitle = $derived(settingId ? customDetailTitles[settingId] : undefined);
@@ -89,6 +90,8 @@
 				<PowerLineDuotoneIcon size={20} />
 			</button>
 		{/if}
+
+		<LanguageMenu />
 
 		<button
 			type="button"

@@ -7,3 +7,6 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Wuchale generated catalogs/loaders
+/src/locales/

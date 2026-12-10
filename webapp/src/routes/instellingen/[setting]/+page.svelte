@@ -16,18 +16,18 @@
 	} from '#lib/components/ui/input-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import DiscoveryList from '#lib/components/DiscoveryList.svelte';
-	import { settings } from '#lib/settings.js';
+	import { getSettings } from '#lib/settings.js';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 	import type { DiscoveryResult, WifiNetwork } from '#lib/types.js';
 
 	const settingId = $derived(page.params.setting ?? '');
-	const def = $derived(settings[settingId]);
+	const def = $derived(getSettings()[settingId]);
 	const lockedAdvanced = $derived(!!def?.advanced && !bridge.advancedUnlocked);
 	const visibleOptions = $derived(
 		(def?.options ?? []).filter((option) => !option.advanced || bridge.advancedUnlocked)
 	);
 
-	let draft = $state(untrack(() => settings[settingId]?.get() ?? ''));
+	let draft = $state(untrack(() => getSettings()[settingId]?.get() ?? ''));
 	let saved = $state(false);
 	let error = $state<string | null>(null);
 
@@ -43,7 +43,7 @@
 		const id = settingId;
 		if (id !== lastId) {
 			lastId = id;
-			draft = settings[id]?.get() ?? '';
+			draft = untrack(() => getSettings()[id]?.get() ?? '');
 			saved = false;
 			error = null;
 			networks = [];

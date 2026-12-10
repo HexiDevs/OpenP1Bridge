@@ -1,3 +1,4 @@
+import { wuchale } from 'wuchale/vite';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -18,6 +19,7 @@ const config = {
 
 export default defineConfig({
 	plugins: [
+		wuchale(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

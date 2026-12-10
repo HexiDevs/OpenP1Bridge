@@ -4,6 +4,12 @@
 		"strict": true,
 		"types": ["$app/types", "node"]
 	},
-	"include": ["src", "vite.config.ts", "prettier.config.js", "eslint.config.js"],
+	"include": [
+		"src",
+		"vite.config.ts",
+		"prettier.config.js",
+		"eslint.config.js",
+		"wuchale.config.js"
+	],
 	"exclude": ["src/service-worker.js"]
 }

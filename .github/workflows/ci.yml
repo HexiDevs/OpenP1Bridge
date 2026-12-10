@@ -45,6 +45,10 @@ jobs:
         working-directory: webapp
         run: bun install --frozen-lockfile
 
+      - name: Check translations
+        working-directory: webapp
+        run: bun run i18n:check
+
       - name: Type-check
         working-directory: webapp
         run: bun run check

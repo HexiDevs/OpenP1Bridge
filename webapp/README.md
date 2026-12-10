@@ -54,3 +54,36 @@ npm run build
 You can preview the production build with `npm run preview`.
 
 > To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+
+## Translations (Wuchale)
+
+The webapp uses [Wuchale](https://wuchale.dev/) with Dutch (`nl`) as the source
+locale. The English (`en`) catalog is extracted but intentionally left empty:
+untranslated entries fall back to Dutch.
+
+- Catalogs: `src/locales/nl.po` and `src/locales/en.po`
+- Config: `wuchale.config.js`
+- Generated loaders/compiled catalogs: `src/locales/`
+- Locale state: `src/lib/stores/locale.svelte.ts`
+- Locale metadata and flag indexes: `src/lib/i18n.ts`
+- Header selector: `src/lib/components/LanguageMenu.svelte`
+
+Commands:
+
+```sh
+bun run i18n         # extract messages and compile catalogs
+bun run i18n:check   # verify all catalogs are valid
+bun run i18n:status  # show translation progress per locale
+```
+
+Add a locale by adding it to `locales` in `wuchale.config.js`, running
+`bun run i18n`, and adding an entry to `localeMeta` in `src/lib/i18n.ts`.
+
+The language menu uses a single sprite at `static/flags-pixel.png`. Each locale
+has a `flagIndex`; the CSS shifts the background by `flagIndex * -20px`, so the
+whole sprite is downloaded once.
+
+Settings metadata is created by `getSettings()` in `src/lib/settings.ts`. That
+function reads the current locale before building the object, so all setting
+labels, descriptions, placeholders and option labels are extracted by Wuchale
+and update when the language changes.
