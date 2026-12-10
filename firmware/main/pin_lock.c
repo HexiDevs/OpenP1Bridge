@@ -137,7 +137,8 @@ int pin_lock_retry_after_s(void) {
   return -1;
 }
 
-void pin_lock_mark_connect(int fd) {  if (fd >= 0 && fd < PIN_LOCK_FD_MAX) {
+void pin_lock_mark_connect(int fd) {
+  if (fd >= 0 && fd < PIN_LOCK_FD_MAX) {
     s_fd_auth[fd] = false;
   }
 }

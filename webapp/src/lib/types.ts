@@ -198,6 +198,8 @@ export interface HardwareInfo {
 	chip: string;
 	cores: number;
 	revision: number;
+	/** Base MAC address, colon-separated. Absent on older firmware. */
+	mac?: string;
 	flash_mb: number;
 	framework: string;
 	partitions: HardwarePartition[];

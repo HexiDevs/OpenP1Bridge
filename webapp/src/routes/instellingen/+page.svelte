@@ -126,6 +126,8 @@
 		return `${hw.chip}${flash}`;
 	});
 
+	const macLabel = $derived(bridge.hardware?.mac || '—');
+
 	const frameworkLabel = $derived(
 		bridge.hardware?.framework ? `ESP-IDF ${bridge.hardware.framework}` : '—'
 	);
@@ -360,11 +362,12 @@
 		</p>
 	{/if}
 
-	<hr class="border-border" />
-
 	<!-- Apparaat -->
-	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">Apparaat</h2>
+	<div>
+		<div class="flex items-center gap-3 pt-2">
+			<h2 class="shrink-0 text-sm font-semibold text-foreground">Apparaat</h2>
+			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+		</div>
 		<SettingsLink label="Naam" value={settingValue('name')} href="/instellingen/name" />
 		<SettingsLink label="Hostnaam" value={settingValue('hostname')} href="/instellingen/hostname" />
 		{#if advanced}
@@ -387,11 +390,12 @@
 		{/if}
 	</div>
 
-	<hr class="border-border" />
-
 	<!-- Wi-Fi -->
-	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">Wi-Fi</h2>
+	<div>
+		<div class="flex items-center gap-3 pt-2">
+			<h2 class="shrink-0 text-sm font-semibold text-foreground">Wi-Fi</h2>
+			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+		</div>
 		<SettingsRow
 			label="Status"
 			value={bridge.apMode || bridge.wifiApMode
@@ -431,11 +435,12 @@
 	</div>
 
 	{#if advanced}
-		<hr class="border-border" />
-
 		<!-- ESP-NOW -->
-		<div class="pt-2">
-			<h2 class="pb-1 text-sm font-semibold text-foreground">ESP-NOW</h2>
+		<div>
+			<div class="flex items-center gap-3 pt-2">
+				<h2 class="shrink-0 text-sm font-semibold text-foreground">ESP-NOW</h2>
+				<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+			</div>
 			<SettingsRow
 				label="Status"
 				value={bridge.espnow?.pairing
@@ -484,11 +489,12 @@
 		</div>
 	{/if}
 
-	<hr class="border-border" />
-
 	<!-- P1-meter -->
-	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">P1-meter</h2>
+	<div>
+		<div class="flex items-center gap-3 pt-2">
+			<h2 class="shrink-0 text-sm font-semibold text-foreground">P1-meter</h2>
+			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+		</div>
 		<SettingsLink
 			label="P1-meter"
 			value={settingValue('p1-source')}
@@ -510,11 +516,12 @@
 		{/if}
 	</div>
 
-	<hr class="border-border" />
-
 	<!-- Omvormer -->
-	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">Omvormer</h2>
+	<div>
+		<div class="flex items-center gap-3 pt-2">
+			<h2 class="shrink-0 text-sm font-semibold text-foreground">Omvormer</h2>
+			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+		</div>
 		<SettingsLink
 			label="Omvormer-type"
 			value={settingValue('sunspec-type')}
@@ -531,11 +538,12 @@
 		{/if}
 	</div>
 
-	<hr class="border-border" />
-
 	<!-- Bridgefuncties met schakelaars -->
-	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">Bridgefuncties</h2>
+	<div>
+		<div class="flex items-center gap-3 pt-2">
+			<h2 class="shrink-0 text-sm font-semibold text-foreground">Bridgefuncties</h2>
+			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+		</div>
 
 		<SettingsToggle
 			label={bridgeToggle.label}
@@ -560,11 +568,12 @@
 	</div>
 
 	{#if advanced}
-		<hr class="border-border" />
-
 		<!-- MQTT -->
-		<div class="pt-2">
-			<h2 class="pb-1 text-sm font-semibold text-foreground">MQTT-koppeling</h2>
+		<div>
+			<div class="flex items-center gap-3 pt-2">
+				<h2 class="shrink-0 text-sm font-semibold text-foreground">MQTT-koppeling</h2>
+				<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+			</div>
 			<SettingsToggle
 				label="MQTT"
 				description="Publiceer de status en meterwaarden naar een MQTT-broker en laat de bridge op afstand in- en uitschakelen."
@@ -607,11 +616,12 @@
 		</div>
 	{/if}
 
-	<hr class="border-border" />
-
 	<!-- Beveiliging -->
-	<div class="pt-2">
-		<h2 class="pb-1 text-sm font-semibold text-foreground">Beveiliging</h2>
+	<div>
+		<div class="flex items-center gap-3 pt-2">
+			<h2 class="shrink-0 text-sm font-semibold text-foreground">Beveiliging</h2>
+			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+		</div>
 		<SettingsLink
 			label="Toegangscode"
 			value={pinEnabled ? 'Ingeschakeld' : 'Uitgeschakeld'}
@@ -622,11 +632,12 @@
 		</p>
 	</div>
 
-	<hr class="border-border" />
-
 	<!-- Technische informatie -->
 	<div class="space-y-1.5 py-2">
-		<h2 class="text-sm font-semibold text-foreground">Technische informatie</h2>
+		<div class="flex items-center gap-3 pt-2">
+			<h2 class="shrink-0 text-sm font-semibold text-foreground">Technische informatie</h2>
+			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+		</div>
 		<SettingsLink
 			label="LED-helderheid"
 			value={settingValue('led-brightness')}
@@ -642,6 +653,7 @@
 		{#if advanced}
 			<div class="space-y-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
 				<p>Chip: {chipLabel}</p>
+				<p>MAC-adres: {macLabel}</p>
 				<p>Framework: {frameworkLabel}</p>
 				<p>Partities: {partitionsLabel}</p>
 				<p>Bestandssysteem: {storageLabel}</p>

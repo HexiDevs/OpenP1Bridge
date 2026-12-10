@@ -122,8 +122,12 @@ static void ws_tx_task(void *arg) {
 static esp_err_t ws_handler(httpd_req_t *req) {
   // The opening HTTP GET is the WebSocket handshake; nothing to read yet.
   if (req->method == HTTP_GET) {
-    ESP_LOGI(TAG, "WebSocket client connected (fd=%d)",
-             httpd_req_to_sockfd(req));
+    int fd = httpd_req_to_sockfd(req);
+    // A handshake always starts a fresh, unauthenticated session. Marking it
+    // here (rather than waiting for the status task to notice a new fd) means
+    // a reused descriptor can never inherit the previous socket's unlock.
+    pin_lock_mark_connect(fd);
+    ESP_LOGI(TAG, "WebSocket client connected (fd=%d)", fd);
     return ESP_OK;
   }
 

@@ -145,10 +145,20 @@
 		}
 
 		return new Promise<void>((resolve) => {
-			document.startViewTransition(async () => {
+			try {
+				document.startViewTransition(async () => {
+					resolve();
+					try {
+						await navigation.complete;
+					} catch {
+						// Navigation was superseded; nothing left to wait for.
+					}
+				});
+			} catch {
+				// A transition is already running or the API refused; navigate
+				// instantly rather than letting the navigation fail.
 				resolve();
-				await navigation.complete;
-			});
+			}
 		});
 	});
 
@@ -164,7 +174,7 @@
 </svelte:head>
 
 <div class="min-h-dvh">
-	{#if translationsReady && (!bridge.locked || isLogin)}
+	{#if translationsReady && bridge.authResolved && (!bridge.locked || isLogin)}
 		<div
 			class="mx-auto flex min-h-dvh max-w-lg flex-col bg-slate-50 font-sans text-slate-900 shadow-md dark:bg-zinc-900 dark:text-zinc-100"
 		>

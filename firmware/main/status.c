@@ -152,7 +152,9 @@ static void status_push_task(void *arg) {
 
     for (int fd = 0; fd < STATUS_MAX_FD; fd++) {
       if (present[fd] && !seen[fd]) {
-        pin_lock_mark_connect(fd);
+        // The WebSocket handshake already reset this socket's auth state. Do
+        // not reset it here too: a client can unlock before the first tick,
+        // and clearing it afterwards would lock it out again.
         greeted[fd] = false;
       } else if (!present[fd] && seen[fd]) {
         pin_lock_mark_gone(fd);

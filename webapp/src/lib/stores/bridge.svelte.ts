@@ -151,8 +151,13 @@ class BridgeStore {
 	unlockError = $state<string | null>(null);
 	/** True while an unlock request is in flight. */
 	unlocking = $state(false);
-	/** Passcode kept in memory only, to re-unlock silently after a reconnect. */
+	/**
+	 * Passcode kept for this browser session so a WebSocket reconnect can
+	 * re-unlock silently. It lives in memory and in a session cookie (no expiry),
+	 * so it survives a page refresh but disappears when the browser session ends.
+	 */
 	private rememberedPin: string | null = null;
+	private static readonly PIN_COOKIE = 'openp1bridge-pin';
 	private lockoutTimer: ReturnType<typeof setInterval> | null = null;
 
 	name = $state('OpenP1Bridge');
@@ -240,6 +245,7 @@ class BridgeStore {
 		if (this.initialized) return;
 		this.initialized = true;
 		this.restoreAdvanced();
+		this.restorePin();
 		this.connectToBridge();
 	}
 
@@ -282,13 +288,16 @@ class BridgeStore {
 		try {
 			const result = await bridgeClient.call<UnlockResult>('unlock', { pin });
 			if (result?.unlocked) {
-				this.locked = false;
-				this.rememberedPin = pin;
+				this.persistPin(pin);
 				this.setLockout(0);
+				// Load the settings before revealing the app so the first frame
+				// of the dashboard is already populated.
 				await this.hydrate();
+				this.locked = false;
+				this.authResolved = true;
 				return true;
 			}
-			this.rememberedPin = null;
+			this.clearPersistedPin();
 			if (result?.reason === 'locked_out') {
 				this.setLockout(result.retry_after_s ?? 60);
 			} else {
@@ -306,16 +315,41 @@ class BridgeStore {
 		}
 	}
 
-	/** Try the remembered passcode after a reconnect, without prompting. */
-	private autoUnlock(): void {
-		const pin = this.rememberedPin;
-		if (!pin || this.unlocking || this.pinLockoutSeconds > 0) return;
-		void this.unlock(pin);
+	/** Load the remembered passcode from the session cookie, if present. */
+	private restorePin(): void {
+		if (typeof document === 'undefined') return;
+		const prefix = `${BridgeStore.PIN_COOKIE}=`;
+		for (const part of document.cookie.split(';')) {
+			const entry = part.trim();
+			if (!entry.startsWith(prefix)) continue;
+			try {
+				const pin = decodeURIComponent(entry.slice(prefix.length));
+				if (/^\d{4,6}$/.test(pin)) this.rememberedPin = pin;
+			} catch {
+				// A malformed cookie is treated as absent.
+			}
+			return;
+		}
+	}
+
+	/** Store the passcode as a session cookie (no Max-Age, so it dies with the browser session). */
+	private persistPin(pin: string): void {
+		this.rememberedPin = pin;
+		if (typeof document === 'undefined') return;
+		const secure =
+			typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
+		document.cookie = `${BridgeStore.PIN_COOKIE}=${encodeURIComponent(pin)}; Path=/; SameSite=Strict${secure}`;
+	}
+
+	private clearPersistedPin(): void {
+		this.rememberedPin = null;
+		if (typeof document === 'undefined') return;
+		document.cookie = `${BridgeStore.PIN_COOKIE}=; Path=/; Max-Age=0; SameSite=Strict`;
 	}
 
 	/** Danger zone: wipe all user data and reboot. Requires an unlocked UI. */
 	factoryReset(): void {
-		this.rememberedPin = null;
+		this.clearPersistedPin();
 		this.beginRestart();
 		void bridgeClient.call('factory_reset').catch(() => {});
 	}
@@ -423,8 +457,6 @@ class BridgeStore {
 				// Reconnected after a restart: the reboot is done.
 				this.clearRestart();
 				void this.onOpen();
-			} else {
-				this.authResolved = false;
 			}
 		});
 		bridgeClient.on('settings', (params) => {
@@ -455,17 +487,20 @@ class BridgeStore {
 	 * locked we stop there and let the login page drive the unlock.
 	 */
 	private async onOpen(): Promise<void> {
-		this.authResolved = false;
 		try {
 			const result = await bridgeClient.call<LockedResult>('locked');
 			if (result?.locked) {
-				this.locked = true;
 				// Restore an in-progress lockout so the countdown shows right
 				// after a refresh, without having to fail a passcode first.
 				const retry = result.retry_s ?? -1;
+				// Re-unlock silently from the session cookie before showing the
+				// login page, so a reconnect does not flash it.
+				if (this.rememberedPin && !this.unlocking && retry <= 0) {
+					if (await this.unlock(this.rememberedPin)) return;
+				}
+				this.locked = true;
 				this.setLockout(retry > 0 ? retry : 0);
 				this.authResolved = true;
-				this.autoUnlock();
 				return;
 			}
 		} catch {

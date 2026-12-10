@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { bridge } from '#lib/stores/bridge.svelte.js';
 
 	let code = $state('');
@@ -10,9 +9,9 @@
 
 	async function submit() {
 		if (!canSubmit) return;
-		const ok = await bridge.unlock(code);
+		await bridge.unlock(code);
 		code = '';
-		if (ok) await goto('/', { replaceState: true });
+		// The layout redirects to the dashboard once `bridge.locked` turns false.
 	}
 </script>
 
@@ -35,7 +34,7 @@
 			id="access-code"
 			type="password"
 			inputmode="numeric"
-			autocomplete="current-password"
+			autocomplete="off"
 			maxlength={6}
 			placeholder="••••••"
 			bind:value={code}

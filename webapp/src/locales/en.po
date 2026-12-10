@@ -1189,6 +1189,11 @@ msgstr "Language: {0}"
 msgid "Taal"
 msgstr "Language"
 
+#. 0: macLabel
+#: src/routes/instellingen/+page.svelte
+msgid "MAC-adres: {0}"
+msgstr "MAC address: {0}"
+
 #: src/lib/settings.ts
 msgid "De naam van dit apparaat, zoals die in de app en op het netwerk verschijnt."
 msgstr "The name of this device, as shown in the app and on the network."
