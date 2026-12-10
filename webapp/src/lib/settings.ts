@@ -254,10 +254,9 @@ const createSettings = (): Record<string, SettingDef> => ({
 	},
 	'sunspec-id': {
 		id: 'sunspec-id',
-		label: 'SunSpec ID',
+		label: 'Modbus-adres',
 		advanced: true,
-		description:
-			'Modbus-adres van de nagebootste meter. Laat leeg voor automatisch: het adres wordt dan van de eerste geldige omvormer-aanvraag geleerd.',
+		description: 'Adres van de meter zoals de omvormer die ziet. Laat leeg voor automatisch.',
 		type: 'text',
 		placeholder: 'Automatisch',
 		emptyLabel: 'Automatisch',
@@ -276,31 +275,29 @@ const createSettings = (): Record<string, SettingDef> => ({
 	},
 	'sunspec-type': {
 		id: 'sunspec-type',
-		label: 'Omvormer-type',
+		label: 'Omvormer',
 		advanced: false,
-		description:
-			'Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen.',
+		description: 'Kies je omvormer. De bridge past de gegevens aan op wat de omvormer verwacht.',
 		type: 'select',
 		options: [
 			{ value: 'none', label: 'Uit (geen omvormer)' },
-			{ value: 'solaredge', label: 'SolarEdge (SunSpec-meter)' },
-			{ value: 'growatt', label: 'Growatt (SDM630-meter)' },
-			{ value: 'generic', label: 'Generiek SunSpec (201/203)' }
+			{ value: 'solaredge', label: 'SolarEdge' },
+			{ value: 'growatt', label: 'Growatt' },
+			{ value: 'generic', label: 'Overig / generiek' }
 		],
 		get: () => bridge.pending.sunspecType ?? bridge.sunspecType,
 		save: (raw) => bridge.update({ sunspecType: raw as SunSpecType })
 	},
 	'sunspec-phases': {
 		id: 'sunspec-phases',
-		label: 'Fasen (SunSpec-model)',
+		label: 'Fasen',
 		advanced: true,
-		description:
-			'Welk SunSpec-metermodel wordt gebruikt: 201 (eenfasig) of 203 (driefasig). Automatisch kiest op basis van de P1-meting.',
+		description: 'Kies eenfasig of driefasig. Automatisch kiest op basis van de meting.',
 		type: 'select',
 		options: [
 			{ value: 'auto', label: 'Automatisch' },
-			{ value: 'single', label: 'Eenfasig (201)' },
-			{ value: 'three', label: 'Driefasig (203)' }
+			{ value: 'single', label: 'Eenfasig' },
+			{ value: 'three', label: 'Driefasig' }
 		],
 		get: () => bridge.pending.sunspecPhases ?? bridge.sunspecPhases,
 		save: (raw) => bridge.update({ sunspecPhases: raw as 'auto' | 'single' | 'three' })
@@ -309,8 +306,7 @@ const createSettings = (): Record<string, SettingDef> => ({
 		id: 'sunspec-parity',
 		label: 'Pariteit',
 		advanced: true,
-		description:
-			'Pariteit van de Modbus-verbinding. Kies dezelfde waarde als de omvormer gebruikt.',
+		description: 'Kies dezelfde pariteit als de omvormer.',
 		type: 'select',
 		options: [
 			{ value: 'none', label: 'Geen' },
@@ -321,10 +317,10 @@ const createSettings = (): Record<string, SettingDef> => ({
 	},
 	'sunspec-baud': {
 		id: 'sunspec-baud',
-		label: 'RS485-snelheid',
+		label: 'Snelheid',
 		advanced: true,
 		description:
-			'Automatisch meet de snelheid met de UART-auto-baud. Kies een vaste waarde als de omvormer dat nodig heeft.',
+			'Automatisch is meestal goed. Kies een vaste snelheid als de omvormer dat nodig heeft.',
 		type: 'select',
 		options: [
 			{ value: '0', label: 'Automatisch' },
@@ -339,9 +335,9 @@ const createSettings = (): Record<string, SettingDef> => ({
 	},
 	baudrate: {
 		id: 'baudrate',
-		label: 'P1 baudrate',
+		label: 'P1-snelheid',
 		advanced: true,
-		description: 'Snelheid van de bedrade P1-verbinding (DSMR).',
+		description: 'Snelheid van de P1-kabel.',
 		type: 'select',
 		options: [
 			{ value: '9600', label: '9600 baud' },
@@ -354,12 +350,12 @@ const createSettings = (): Record<string, SettingDef> => ({
 		id: 'p1-source',
 		label: 'P1-meter',
 		description:
-			'Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen.',
+			'Kies waar de bridge de meterstanden vandaan haalt. Meestal is de slimme meter (P1) de juiste keuze.',
 		type: 'select',
 		options: [
-			{ value: 'local', label: 'Ingebouwde P1' },
-			{ value: 'homewizard', label: 'HomeWizard P1' },
-			{ value: 'esphome', label: 'ESPHome / slimmelezer (MQTT)' },
+			{ value: 'local', label: 'Slimme meter (P1)' },
+			{ value: 'homewizard', label: 'HomeWizard' },
+			{ value: 'esphome', label: 'ESPHome' },
 			{ value: 'homeassistant', label: 'Home Assistant' },
 			{ value: 'espnow', label: 'ESP-NOW' }
 		],
@@ -368,9 +364,9 @@ const createSettings = (): Record<string, SettingDef> => ({
 	},
 	'p1-host': {
 		id: 'p1-host',
-		label: 'P1-host',
+		label: 'Adres',
 		description:
-			'Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123.',
+			'Adres van de meter of van je Home Assistant. HomeWizard: zet API v2 aan in de HomeWizard-app.',
 		type: 'text',
 		required: true,
 		placeholder: 'bijv. 192.168.1.50',
@@ -661,9 +657,11 @@ export function isAdvancedP1Source(source: P1Source): boolean {
  * al klopt voordat de firmware `get_p1_sources` heeft beantwoord (voorkomt een
  * korte flits van de ruwe id, zoals "homewizard").
  */
-export function formatP1Source(source: string): string {
+export function formatP1Source(source: string, fallback?: string): string {
 	return (
-		getSettings()['p1-source']?.options?.find((option) => option.value === source)?.label ?? source
+		getSettings()['p1-source']?.options?.find((option) => option.value === source)?.label ??
+		fallback ??
+		source
 	);
 }
 
@@ -680,9 +678,11 @@ export const sunspecTypeFields: Record<SunSpecType, string[]> = {
 };
 
 /** Weergavenaam voor een omvormer-profiel, met fallback naar de ruwe id. */
-export function formatSunSpecType(type: string): string {
+export function formatSunSpecType(type: string, fallback?: string): string {
 	return (
-		getSettings()['sunspec-type']?.options?.find((option) => option.value === type)?.label ?? type
+		getSettings()['sunspec-type']?.options?.find((option) => option.value === type)?.label ??
+		fallback ??
+		type
 	);
 }
 

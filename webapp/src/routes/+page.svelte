@@ -27,9 +27,8 @@
 	const p1ActualSource = $derived(
 		bridge.p1Valid && bridge.p1.source ? bridge.p1.source : bridge.p1Source
 	);
-	const p1ViaEspnow = $derived(p1ActualSource === 'espnow');
 	const p1SourceLabel = $derived(
-		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? formatP1Source(p1ActualSource)
+		formatP1Source(p1ActualSource, bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label)
 	);
 
 	const sunspecType = $derived(bridge.pending.sunspecType ?? bridge.sunspecType);
@@ -67,7 +66,7 @@
 <EnergyFlow
 	title={bridge.enabled ? 'Bridge actief' : 'Bridge gepauzeerd'}
 	p1={{
-		status: bridge.enabled ? (bridge.p1Valid ? (p1ViaEspnow ? 'ESP-NOW' : p1SourceLabel) : 'Geen P1-data') : 'Gepauzeerd',
+		status: bridge.enabled ? (bridge.p1Valid ? p1SourceLabel : 'Geen P1-data') : 'Gepauzeerd',
 		health: bridge.enabled ? (bridge.p1Valid ? 'ok' : 'warn') : 'off'
 	}}
 	device={{ status: bridge.enabled ? 'Actief' : 'Gepauzeerd', health: bridge.health }}

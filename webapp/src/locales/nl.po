@@ -27,6 +27,7 @@ msgid "Home Assistant"
 msgstr "Home Assistant"
 
 #: src/lib/settings.ts
+#: src/lib/settings.ts
 msgid "HomeWizard"
 msgstr "HomeWizard"
 
@@ -205,6 +206,7 @@ msgstr "{0} s"
 
 #: src/lib/components/EnergyFlow.svelte
 #: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
 msgid "Bron"
 msgstr "Bron"
 
@@ -336,7 +338,6 @@ msgstr "{0} baud · {1}"
 #: src/lib/settings.ts
 #: src/routes/apparaten/+page.svelte
 #: src/routes/instellingen/+page.svelte
-#: src/routes/instellingen/+page.svelte
 msgid "P1-meter"
 msgstr "P1-meter"
 
@@ -348,7 +349,9 @@ msgstr "Apparaat"
 
 #: src/lib/components/EnergyFlow.svelte
 #: src/lib/components/EnergyFlow.svelte
+#: src/lib/settings.ts
 #: src/routes/apparaten/+page.svelte
+#: src/routes/instellingen/+page.svelte
 #: src/routes/instellingen/+page.svelte
 msgid "Omvormer"
 msgstr "Omvormer"
@@ -462,21 +465,17 @@ msgstr "Upload mislukt ({0})"
 msgid "Verbinding verbroken tijdens upload"
 msgstr "Verbinding verbroken tijdens upload"
 
-#: src/routes/apparaten/+page.svelte
-msgid "ESPHome (MQTT)"
-msgstr "ESPHome (MQTT)"
+#~ msgid "ESPHome (MQTT)"
+#~ msgstr "ESPHome (MQTT)"
 
-#: src/routes/apparaten/+page.svelte
-msgid "HomeWizard (HTTP)"
-msgstr "HomeWizard (HTTP)"
+#~ msgid "HomeWizard (HTTP)"
+#~ msgstr "HomeWizard (HTTP)"
 
-#: src/routes/apparaten/+page.svelte
-msgid "ESP-NOW (2.4 GHz)"
-msgstr "ESP-NOW (2.4 GHz)"
+#~ msgid "ESP-NOW (2.4 GHz)"
+#~ msgstr "ESP-NOW (2.4 GHz)"
 
-#: src/routes/apparaten/+page.svelte
-msgid "Home Assistant (REST)"
-msgstr "Home Assistant (REST)"
+#~ msgid "Home Assistant (REST)"
+#~ msgstr "Home Assistant (REST)"
 
 #: src/routes/apparaten/+page.svelte
 msgid "Detecteren…"
@@ -490,9 +489,8 @@ msgstr "Apparaten · OpenP1Bridge"
 msgid "Geen data"
 msgstr "Geen data"
 
-#: src/routes/apparaten/+page.svelte
-msgid "Protocol"
-msgstr "Protocol"
+#~ msgid "Protocol"
+#~ msgstr "Protocol"
 
 #: src/routes/apparaten/+page.svelte
 msgid "Baudrate"
@@ -553,6 +551,7 @@ msgstr "Emulatie"
 msgid "Modbus"
 msgstr "Modbus"
 
+#: src/lib/settings.ts
 #: src/routes/apparaten/+page.svelte
 msgid "Modbus-adres"
 msgstr "Modbus-adres"
@@ -625,18 +624,15 @@ msgstr "{0} · {1} baud · UART{2} RX GPIO {3}"
 msgid "{0} LED · Helderheid {1}/255"
 msgstr "{0} LED · Helderheid {1}/255"
 
-#: src/routes/instellingen/+page.svelte
-msgid "Lees actuele P1-meterwaarden uit en stuur deze via SunSpec/Modbus (RS485) naar de omvormer."
-msgstr "Lees actuele P1-meterwaarden uit en stuur deze via SunSpec/Modbus (RS485) naar de omvormer."
+#~ msgid "Lees actuele P1-meterwaarden uit en stuur deze via SunSpec/Modbus (RS485) naar de omvormer."
+#~ msgstr "Lees actuele P1-meterwaarden uit en stuur deze via SunSpec/Modbus (RS485) naar de omvormer."
 
 #: src/lib/settings.ts
-#: src/routes/instellingen/+page.svelte
 msgid "P1 watchdog"
 msgstr "P1 watchdog"
 
-#: src/routes/instellingen/+page.svelte
-msgid "Zet teruglevering automatisch naar 0 W als er langer dan de ingestelde tijd geen geldig P1-telegram binnenkomt."
-msgstr "Zet teruglevering automatisch naar 0 W als er langer dan de ingestelde tijd geen geldig P1-telegram binnenkomt."
+#~ msgid "Zet teruglevering automatisch naar 0 W als er langer dan de ingestelde tijd geen geldig P1-telegram binnenkomt."
+#~ msgstr "Zet teruglevering automatisch naar 0 W als er langer dan de ingestelde tijd geen geldig P1-telegram binnenkomt."
 
 #: src/routes/instellingen/+page.svelte
 msgid "Access point-modus"
@@ -650,9 +646,8 @@ msgstr "Laat de bridge een eigen Wi-Fi-netwerk uitzenden om in te stellen, in pl
 msgid "ESP-NOW long range"
 msgstr "ESP-NOW long range"
 
-#: src/routes/instellingen/+page.svelte
-msgid "Gebruik 802.11 long-range rates voor ESP-NOW. Schakel dit op beide ESP-NOW-nodes in: de link werkt alleen als beide nodes dezelfde modus gebruiken."
-msgstr "Gebruik 802.11 long-range rates voor ESP-NOW. Schakel dit op beide ESP-NOW-nodes in: de link werkt alleen als beide nodes dezelfde modus gebruiken."
+#~ msgid "Gebruik 802.11 long-range rates voor ESP-NOW. Schakel dit op beide ESP-NOW-nodes in: de link werkt alleen als beide nodes dezelfde modus gebruiken."
+#~ msgstr "Gebruik 802.11 long-range rates voor ESP-NOW. Schakel dit op beide ESP-NOW-nodes in: de link werkt alleen als beide nodes dezelfde modus gebruiken."
 
 #: src/routes/instellingen/+page.svelte
 msgid "Open"
@@ -776,14 +771,11 @@ msgstr "Geavanceerde bron"
 msgid "Ontgrendel de geavanceerde instellingen om dit te wijzigen"
 msgstr "Ontgrendel de geavanceerde instellingen om dit te wijzigen"
 
-#: src/lib/settings.ts
-#: src/routes/instellingen/+page.svelte
-msgid "Omvormer-type"
-msgstr "Omvormer-type"
+#~ msgid "Omvormer-type"
+#~ msgstr "Omvormer-type"
 
-#: src/routes/instellingen/+page.svelte
-msgid "Watchdog-tijd"
-msgstr "Watchdog-tijd"
+#~ msgid "Watchdog-tijd"
+#~ msgstr "Watchdog-tijd"
 
 #: src/routes/instellingen/+page.svelte
 msgid "Bridgefuncties"
@@ -1286,101 +1278,80 @@ msgstr "Zet teruglevering naar 0 W als er langer dan deze tijd geen geldig P1-te
 msgid "Helderheid van de status-LED op de behuizing."
 msgstr "Helderheid van de status-LED op de behuizing."
 
-#: src/lib/settings.ts
-msgid "SunSpec ID"
-msgstr "SunSpec ID"
+#~ msgid "SunSpec ID"
+#~ msgstr "SunSpec ID"
 
-#: src/lib/settings.ts
-msgid "Modbus-adres van de nagebootste meter. Laat leeg voor automatisch: het adres wordt dan van de eerste geldige omvormer-aanvraag geleerd."
-msgstr "Modbus-adres van de nagebootste meter. Laat leeg voor automatisch: het adres wordt dan van de eerste geldige omvormer-aanvraag geleerd."
+#~ msgid "Modbus-adres van de nagebootste meter. Laat leeg voor automatisch: het adres wordt dan van de eerste geldige omvormer-aanvraag geleerd."
+#~ msgstr "Modbus-adres van de nagebootste meter. Laat leeg voor automatisch: het adres wordt dan van de eerste geldige omvormer-aanvraag geleerd."
 
-#: src/lib/settings.ts
-msgid "Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen."
-msgstr "Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen."
+#~ msgid "Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen."
+#~ msgstr "Kies welk merk/protocol de bridge op de RS485-bus nabootst. Elke omvormer heeft eigen instellingen."
 
 #: src/lib/settings.ts
 msgid "Uit (geen omvormer)"
 msgstr "Uit (geen omvormer)"
 
-#: src/lib/settings.ts
-msgid "SolarEdge (SunSpec-meter)"
-msgstr "SolarEdge (SunSpec-meter)"
+#~ msgid "SolarEdge (SunSpec-meter)"
+#~ msgstr "SolarEdge (SunSpec-meter)"
 
-#: src/lib/settings.ts
-msgid "Growatt (SDM630-meter)"
-msgstr "Growatt (SDM630-meter)"
+#~ msgid "Growatt (SDM630-meter)"
+#~ msgstr "Growatt (SDM630-meter)"
 
-#: src/lib/settings.ts
-msgid "Generiek SunSpec (201/203)"
-msgstr "Generiek SunSpec (201/203)"
+#~ msgid "Generiek SunSpec (201/203)"
+#~ msgstr "Generiek SunSpec (201/203)"
 
-#: src/lib/settings.ts
-msgid "Fasen (SunSpec-model)"
-msgstr "Fasen (SunSpec-model)"
+#~ msgid "Fasen (SunSpec-model)"
+#~ msgstr "Fasen (SunSpec-model)"
 
-#: src/lib/settings.ts
-msgid "Welk SunSpec-metermodel wordt gebruikt: 201 (eenfasig) of 203 (driefasig). Automatisch kiest op basis van de P1-meting."
-msgstr "Welk SunSpec-metermodel wordt gebruikt: 201 (eenfasig) of 203 (driefasig). Automatisch kiest op basis van de P1-meting."
+#~ msgid "Welk SunSpec-metermodel wordt gebruikt: 201 (eenfasig) of 203 (driefasig). Automatisch kiest op basis van de P1-meting."
+#~ msgstr "Welk SunSpec-metermodel wordt gebruikt: 201 (eenfasig) of 203 (driefasig). Automatisch kiest op basis van de P1-meting."
 
-#: src/lib/settings.ts
-msgid "Eenfasig (201)"
-msgstr "Eenfasig (201)"
+#~ msgid "Eenfasig (201)"
+#~ msgstr "Eenfasig (201)"
 
-#: src/lib/settings.ts
-msgid "Driefasig (203)"
-msgstr "Driefasig (203)"
+#~ msgid "Driefasig (203)"
+#~ msgstr "Driefasig (203)"
 
 #: src/lib/settings.ts
 msgid "Pariteit"
 msgstr "Pariteit"
 
-#: src/lib/settings.ts
-msgid "Pariteit van de Modbus-verbinding. Kies dezelfde waarde als de omvormer gebruikt."
-msgstr "Pariteit van de Modbus-verbinding. Kies dezelfde waarde als de omvormer gebruikt."
+#~ msgid "Pariteit van de Modbus-verbinding. Kies dezelfde waarde als de omvormer gebruikt."
+#~ msgstr "Pariteit van de Modbus-verbinding. Kies dezelfde waarde als de omvormer gebruikt."
 
 #: src/lib/settings.ts
 msgid "Even"
 msgstr "Even"
 
-#: src/lib/settings.ts
-msgid "RS485-snelheid"
-msgstr "RS485-snelheid"
+#~ msgid "RS485-snelheid"
+#~ msgstr "RS485-snelheid"
 
-#: src/lib/settings.ts
-msgid "Automatisch meet de snelheid met de UART-auto-baud. Kies een vaste waarde als de omvormer dat nodig heeft."
-msgstr "Automatisch meet de snelheid met de UART-auto-baud. Kies een vaste waarde als de omvormer dat nodig heeft."
+#~ msgid "Automatisch meet de snelheid met de UART-auto-baud. Kies een vaste waarde als de omvormer dat nodig heeft."
+#~ msgstr "Automatisch meet de snelheid met de UART-auto-baud. Kies een vaste waarde als de omvormer dat nodig heeft."
 
-#: src/lib/settings.ts
-msgid "P1 baudrate"
-msgstr "P1 baudrate"
+#~ msgid "P1 baudrate"
+#~ msgstr "P1 baudrate"
 
-#: src/lib/settings.ts
-msgid "Snelheid van de bedrade P1-verbinding (DSMR)."
-msgstr "Snelheid van de bedrade P1-verbinding (DSMR)."
+#~ msgid "Snelheid van de bedrade P1-verbinding (DSMR)."
+#~ msgstr "Snelheid van de bedrade P1-verbinding (DSMR)."
 
-#: src/lib/settings.ts
-msgid "Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen."
-msgstr "Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen."
+#~ msgid "Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen."
+#~ msgstr "Kies waar de bridge de P1-meterwaarden vandaan haalt. Elke bron heeft eigen instellingen."
 
-#: src/lib/settings.ts
-msgid "Ingebouwde P1"
-msgstr "Ingebouwde P1"
+#~ msgid "Ingebouwde P1"
+#~ msgstr "Ingebouwde P1"
 
-#: src/lib/settings.ts
-msgid "HomeWizard P1"
-msgstr "HomeWizard P1"
+#~ msgid "HomeWizard P1"
+#~ msgstr "HomeWizard P1"
 
-#: src/lib/settings.ts
-msgid "ESPHome / slimmelezer (MQTT)"
-msgstr "ESPHome / slimmelezer (MQTT)"
+#~ msgid "ESPHome / slimmelezer (MQTT)"
+#~ msgstr "ESPHome / slimmelezer (MQTT)"
 
-#: src/lib/settings.ts
-msgid "P1-host"
-msgstr "P1-host"
+#~ msgid "P1-host"
+#~ msgstr "P1-host"
 
-#: src/lib/settings.ts
-msgid "Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123."
-msgstr "Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123."
+#~ msgid "Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123."
+#~ msgstr "Adres van de bron. HomeWizard: IP of hostnaam van de meter (API v2 moet aan staan in de HomeWizard-app). Home Assistant: basis-URL inclusief poort, bijv. http://homeassistant.local:8123."
 
 #: src/lib/settings.ts
 msgid "Home Assistant-token"
@@ -1464,3 +1435,102 @@ msgstr "MQTT-topic waarop ESPHome de totale export in kWh publiceert."
 #: src/lib/settings.ts
 msgid "Let op: deze lijst gebruikt nog niet toegepaste Home Assistant-instellingen (host/token). Herstart de bridge om de actieve waarden te gebruiken."
 msgstr "Let op: deze lijst gebruikt nog niet toegepaste Home Assistant-instellingen (host/token). Herstart de bridge om de actieve waarden te gebruiken."
+
+#: src/lib/settings.ts
+msgid "Adres van de meter zoals de omvormer die ziet. Laat leeg voor automatisch."
+msgstr "Adres van de meter zoals de omvormer die ziet. Laat leeg voor automatisch."
+
+#: src/lib/settings.ts
+msgid "Kies je omvormer. De bridge past de gegevens aan op wat de omvormer verwacht."
+msgstr "Kies je omvormer. De bridge past de gegevens aan op wat de omvormer verwacht."
+
+#: src/lib/settings.ts
+msgid "SolarEdge"
+msgstr "SolarEdge"
+
+#: src/lib/settings.ts
+msgid "Growatt"
+msgstr "Growatt"
+
+#: src/lib/settings.ts
+msgid "Overig / generiek"
+msgstr "Overig / generiek"
+
+#: src/lib/settings.ts
+msgid "Fasen"
+msgstr "Fasen"
+
+#: src/lib/settings.ts
+msgid "Kies eenfasig of driefasig. Automatisch kiest op basis van de meting."
+msgstr "Kies eenfasig of driefasig. Automatisch kiest op basis van de meting."
+
+#: src/lib/settings.ts
+msgid "Eenfasig"
+msgstr "Eenfasig"
+
+#: src/lib/settings.ts
+msgid "Driefasig"
+msgstr "Driefasig"
+
+#: src/lib/settings.ts
+msgid "Kies dezelfde pariteit als de omvormer."
+msgstr "Kies dezelfde pariteit als de omvormer."
+
+#: src/lib/settings.ts
+msgid "Snelheid"
+msgstr "Snelheid"
+
+#: src/lib/settings.ts
+msgid "Automatisch is meestal goed. Kies een vaste snelheid als de omvormer dat nodig heeft."
+msgstr "Automatisch is meestal goed. Kies een vaste snelheid als de omvormer dat nodig heeft."
+
+#: src/lib/settings.ts
+msgid "P1-snelheid"
+msgstr "P1-snelheid"
+
+#: src/lib/settings.ts
+msgid "Snelheid van de P1-kabel."
+msgstr "Snelheid van de P1-kabel."
+
+#~ msgid "Kies waar de bridge de meterstanden vandaan haalt. Meestal is de P1-kabel de juiste keuze."
+#~ msgstr "Kies waar de bridge de meterstanden vandaan haalt. Meestal is de P1-kabel de juiste keuze."
+
+#: src/lib/settings.ts
+msgid "Slimme meter (P1)"
+msgstr "Slimme meter (P1)"
+
+#: src/lib/settings.ts
+msgid "ESPHome"
+msgstr "ESPHome"
+
+#: src/lib/settings.ts
+msgid "Adres"
+msgstr "Adres"
+
+#: src/lib/settings.ts
+msgid "Adres van de meter of van je Home Assistant. HomeWizard: zet API v2 aan in de HomeWizard-app."
+msgstr "Adres van de meter of van je Home Assistant. HomeWizard: zet API v2 aan in de HomeWizard-app."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Lees de meterstanden uit en stuur ze naar je omvormer."
+msgstr "Lees de meterstanden uit en stuur ze naar je omvormer."
+
+#: src/routes/instellingen/+page.svelte
+msgid "P1-bewaking"
+msgstr "P1-bewaking"
+
+#: src/routes/instellingen/+page.svelte
+msgid "Zet teruglevering automatisch naar 0 W als de meter een tijd geen gegevens stuurt."
+msgstr "Zet teruglevering automatisch naar 0 W als de meter een tijd geen gegevens stuurt."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Gebruik de long-range modus voor ESP-NOW. Zet dit op beide apparaten aan; de verbinding werkt alleen als beide dezelfde modus gebruiken."
+msgstr "Gebruik de long-range modus voor ESP-NOW. Zet dit op beide apparaten aan; de verbinding werkt alleen als beide dezelfde modus gebruiken."
+
+#: src/routes/instellingen/+page.svelte
+msgid "Time-out"
+msgstr "Time-out"
+
+#: src/lib/settings.ts
+msgid "Kies waar de bridge de meterstanden vandaan haalt. Meestal is de slimme meter (P1) de juiste keuze."
+msgstr "Kies waar de bridge de meterstanden vandaan haalt. Meestal is de slimme meter (P1) de juiste keuze."

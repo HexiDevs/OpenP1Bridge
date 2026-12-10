@@ -13,19 +13,9 @@
 		bridge.p1Valid && bridge.p1.source ? bridge.p1.source : bridge.p1Source
 	);
 	const p1SourceLabel = $derived(
-		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? formatP1Source(p1ActualSource)
+		formatP1Source(p1ActualSource, bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label)
 	);
-	const p1Protocol = $derived(
-		p1ActualSource === 'local'
-			? 'DSMR (UART)'
-			: p1ActualSource === 'esphome'
-				? 'ESPHome (MQTT)'
-				: p1ActualSource === 'homewizard'
-					? 'HomeWizard (HTTP)'
-					: p1ActualSource === 'espnow'
-						? 'ESP-NOW (2.4 GHz)'
-						: 'Home Assistant (REST)'
-	);
+	const advanced = $derived(bridge.advancedUnlocked);
 	const powerInputLabel = $derived(
 		bridge.powerInput.source === 'usb_c'
 			? 'USB-C'
@@ -39,7 +29,7 @@
 	const sunspecActive = $derived(sunspecType !== 'none');
 	const sunspecConnected = $derived(bridge.sunspec?.state === 'running');
 	const sunspecLabel = $derived(
-		bridge.sunspec?.label || formatSunSpecType(sunspecType) || 'Omvormer'
+		formatSunSpecType(sunspecType, bridge.sunspec?.label) || 'Omvormer'
 	);
 	const sunspecAddress = $derived.by(() => {
 		if (!sunspecActive) return '—';
@@ -91,8 +81,7 @@
 
 		<Card.Content class="space-y-2 pt-3">
 			<InfoRow label="Bron" value={p1SourceLabel} />
-			<InfoRow label="Protocol" value={p1Protocol} />
-			{#if p1ActualSource === 'local'}
+			{#if advanced && p1ActualSource === 'local'}
 				<InfoRow label="Baudrate" value={`${bridge.baudRate} baud`} />
 			{/if}
 			<InfoRow
@@ -103,7 +92,9 @@
 			<InfoRow label="Energie import" value={`${bridge.p1.energy_import_kwh.toFixed(3)} kWh`} />
 			<InfoRow label="Energie export" value={`${bridge.p1.energy_export_kwh.toFixed(3)} kWh`} />
 			<InfoRow label="Gasstand" value={`${bridge.p1.gas_m3.toFixed(3)} m³`} />
-			<InfoRow label="Watchdog" value={`< ${bridge.watchdogSec}s`} health="ok" />
+			{#if advanced}
+				<InfoRow label="Watchdog" value={`< ${bridge.watchdogSec}s`} health="ok" />
+			{/if}
 		</Card.Content>
 	</Card.Root>
 
@@ -181,13 +172,15 @@
 		</div>
 
 		<Card.Content class="space-y-2 pt-3">
-			<InfoRow label="Interface" value="Modbus RTU (RS485)" />
-			<InfoRow
-				label="Emulatie"
-				value={sunspecActive ? bridge.sunspec?.protocol || 'Modbus' : 'Uitgeschakeld'}
-			/>
-			<InfoRow label="Modbus-adres" value={sunspecAddress} />
-			<InfoRow label="RS485" value={sunspecLink} />
+			{#if advanced}
+				<InfoRow label="Interface" value="Modbus RTU (RS485)" />
+				<InfoRow
+					label="Emulatie"
+					value={sunspecActive ? bridge.sunspec?.protocol || 'Modbus' : 'Uitgeschakeld'}
+				/>
+				<InfoRow label="Modbus-adres" value={sunspecAddress} />
+				<InfoRow label="RS485" value={sunspecLink} />
+			{/if}
 			<InfoRow
 				label="Status"
 				value={sunspecActive

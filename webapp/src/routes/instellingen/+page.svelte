@@ -167,13 +167,12 @@
 
 	const bridgeToggle = {
 		label: 'Bridge actief',
-		description:
-			'Lees actuele P1-meterwaarden uit en stuur deze via SunSpec/Modbus (RS485) naar de omvormer.'
+		description: 'Lees de meterstanden uit en stuur ze naar je omvormer.'
 	};
 	const watchdogToggle = {
-		label: 'P1 watchdog',
+		label: 'P1-bewaking',
 		description:
-			'Zet teruglevering automatisch naar 0 W als er langer dan de ingestelde tijd geen geldig P1-telegram binnenkomt.'
+			'Zet teruglevering automatisch naar 0 W als de meter een tijd geen gegevens stuurt.'
 	};
 	const apToggle = {
 		label: 'Access point-modus',
@@ -183,7 +182,7 @@
 	const espnowLrToggle = {
 		label: 'ESP-NOW long range',
 		description:
-			'Gebruik 802.11 long-range rates voor ESP-NOW. Schakel dit op beide ESP-NOW-nodes in: de link werkt alleen als beide nodes dezelfde modus gebruiken.'
+			'Gebruik de long-range modus voor ESP-NOW. Zet dit op beide apparaten aan; de verbinding werkt alleen als beide dezelfde modus gebruiken.'
 	};
 
 	function displayValue(id: string): string {
@@ -495,11 +494,7 @@
 			<h2 class="shrink-0 text-sm font-semibold text-foreground">P1-meter</h2>
 			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
 		</div>
-		<SettingsLink
-			label="P1-meter"
-			value={settingValue('p1-source')}
-			href="/instellingen/p1-source"
-		/>
+		<SettingsLink label="Bron" value={settingValue('p1-source')} href="/instellingen/p1-source" />
 		{#if advanced || !p1SourceIsAdvanced}
 			{#each (p1SourceFields[p1Source] ?? []).filter((fieldId) => advanced || !settings[fieldId]?.advanced) as fieldId (fieldId)}
 				<SettingsLink
@@ -523,7 +518,7 @@
 			<span class="h-px flex-1 bg-border" aria-hidden="true"></span>
 		</div>
 		<SettingsLink
-			label="Omvormer-type"
+			label="Omvormer"
 			value={settingValue('sunspec-type')}
 			href="/instellingen/sunspec-type"
 		/>
@@ -560,7 +555,7 @@
 			/>
 
 			<SettingsLink
-				label="Watchdog-tijd"
+				label="Time-out"
 				value={settingValue('watchdog')}
 				href="/instellingen/watchdog"
 			/>

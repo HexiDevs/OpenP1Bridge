@@ -88,7 +88,7 @@
 		bridge.p1Valid && bridge.p1.source ? bridge.p1.source : bridge.p1Source
 	);
 	const p1SourceLabel = $derived(
-		bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label ?? formatP1Source(p1ActualSource)
+		formatP1Source(p1ActualSource, bridge.p1Sources.find((s) => s.id === p1ActualSource)?.label)
 	);
 	const powerInputLabel = $derived(
 		bridge.powerInput.source === 'usb_c'
@@ -186,9 +186,7 @@
 		},
 		{
 			label: 'RS485',
-			value: bridge.sunspec?.baud
-				? `${bridge.sunspec.baud} baud · ${bridge.sunspec.parity}`
-				: '—'
+			value: bridge.sunspec?.baud ? `${bridge.sunspec.baud} baud · ${bridge.sunspec.parity}` : '—'
 		},
 		{ label: 'Vermogen', value: formatWatts(bridge.p1.power_w) }
 	]);
